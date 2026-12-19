@@ -1,5 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { MODULE_LIST } from '../config/modules';
+
+// 四个子系统的路由由 src/config/modules.js 统一生成，地址不再写死在路由文件里
+const subsystemRoutes = MODULE_LIST.map((mod) => ({
+  path: mod.routePath.replace(/^\//, ''),
+  name: mod.routeName,
+  component: () => import('../components/IframeView.vue'),
+  props: { src: mod.url, title: mod.title, moduleKey: mod.key },
+  meta: { title: mod.title, icon: mod.icon, roles: mod.roles }
+}));
 
 const routes = [
   {
@@ -19,34 +29,7 @@ const routes = [
         component: () => import('../views/Dashboard.vue'),
         meta: { title: '综合概览', icon: '🏠' }
       },
-      {
-        path: 'teaching',
-        name: 'Teaching',
-        component: () => import('../components/IframeView.vue'),
-        props: { src: 'http://127.0.0.1:5174/', title: '教学管理' },
-        meta: { title: '教学管理', icon: '📚', roles: ['dean', 'admin', 'jw'] }
-      },
-      {
-        path: 'research',
-        name: 'Research',
-        component: () => import('../components/IframeView.vue'),
-        props: { src: '/research-app/', title: '科研管理' },
-        meta: { title: '科研管理', icon: '🔬', roles: ['dean', 'admin', 'ky'] }
-      },
-      {
-        path: 'hr',
-        name: 'HR',
-        component: () => import('../components/IframeView.vue'),
-        props: { src: 'http://127.0.0.1:3002/', title: '人事系统' },
-        meta: { title: '人事系统', icon: '🏢', roles: ['dean', 'admin', 'rs'] }
-      },
-      {
-        path: 'graduate',
-        name: 'Graduate',
-        component: () => import('../components/IframeView.vue'),
-        props: { src: 'http://127.0.0.1:3003/', title: '研究生管理' },
-        meta: { title: '研究生管理', icon: '🎓', roles: ['dean', 'admin', 'yjs'] }
-      },
+      ...subsystemRoutes,
       {
         path: 'knowledge',
         name: 'Knowledge',
