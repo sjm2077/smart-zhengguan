@@ -21,6 +21,11 @@ import config
 from agent import KB
 from search import BM25Index
 
+if '--llm' not in sys.argv:
+    # config 还兼容 PREDICTION_LLM_*，测试时也必须关闭该回退来源。
+    config.LLM_API_KEY = ''
+    config.LLM_PROXY = ''
+
 CASES = [
     # (问题, 期望标题/正文包含的关键词, 期望调用的工具)
     ('学院有多少在职教师？', '教师', ('stats',)),

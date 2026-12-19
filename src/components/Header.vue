@@ -2,7 +2,11 @@
   <header class="header">
     <div class="header-row">
       <div class="header-left">
-        <h1 class="system-title">山东大学政治学与公共管理学院</h1>
+        <div class="brand-lockup">
+          <img class="college-brand-logo" src="/assets/college-brand-gold.png" alt="山东大学政治学与公共管理学院" />
+          <h1 class="sr-only">山东大学政治学与公共管理学院</h1>
+          <span class="brand-subtitle">智慧政管综合门户 · 2026</span>
+        </div>
       </div>
 
       <div class="header-middle">
@@ -14,7 +18,7 @@
           </div>
           <div class="weather">
             <span class="weather-icon">☀️</span>
-            <span class="weather-text">晴 17°C</span>
+            <span class="weather-text">晴 6°C</span>
           </div>
         </div>
       </div>
@@ -283,6 +287,41 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 15px;
+}
+
+.college-brand-logo {
+  width: clamp(330px, 24vw, 430px);
+  height: 50px;
+  object-fit: contain;
+  object-position: left center;
+  /* 原始素材为金色，统一转成与大屏主色一致的冰蓝单色。 */
+  filter: brightness(0) saturate(100%) invert(84%) sepia(27%) saturate(1248%) hue-rotate(157deg) brightness(101%) contrast(93%) drop-shadow(0 0 10px rgba(85, 216, 244, .16));
+}
+
+.brand-lockup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.brand-subtitle {
+  padding-left: 67px;
+  color: rgba(181, 217, 235, .58);
+  font-size: 11px;
+  letter-spacing: 1.4px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 
@@ -667,5 +706,68 @@ onUnmounted(() => {
 @keyframes rotate {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+@media (max-width: 680px) {
+  .header {
+    min-height: auto;
+    padding: 9px 14px 10px;
+  }
+
+  .header-row {
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+
+  .header-left {
+    width: 100%;
+    min-width: 0;
+    gap: 9px;
+  }
+
+  .college-brand-logo {
+    width: min(300px, calc(100vw - 28px));
+    height: 42px;
+  }
+
+  .brand-lockup {
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .system-title {
+    overflow: hidden;
+    font-size: 14px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .brand-subtitle {
+    padding-left: 53px;
+    font-size: 9px;
+    letter-spacing: .6px;
+  }
+
+  .header-middle {
+    order: 3;
+    width: 100%;
+    flex: 0 0 100%;
+    padding: 0;
+  }
+
+  .header-middle :deep(.search-bar) {
+    width: 100%;
+    max-width: none;
+  }
+
+  .datetime-weather,
+  .header-right {
+    display: none;
+  }
+
+  .notification-panel {
+    width: min(360px, calc(100vw - 28px));
+  }
 }
 </style>

@@ -1,7 +1,22 @@
 from django.urls import path
 from . import views
+from . import pspa_portal as pspa
 
 urlpatterns = [
+    # ---- 学院官网真实数据（门户大屏 / 画像 / 词云 / 预警）----
+    path('real/pspa-college-overview', pspa.pspa_college_overview),
+    path('real/pspa-faculty-title-dist', pspa.pspa_faculty_title_dist),
+    path('real/pspa-profile', pspa.pspa_profile),
+    path('real/pspa-achievement-stats', pspa.pspa_achievement_stats),
+    path('real/pspa-faculty-portrait', pspa.pspa_faculty_portrait),
+    path('real/pspa-wordcloud', pspa.pspa_wordcloud),
+    path('real/pspa-notices', pspa.pspa_notices),
+    path('real/pspa-achievements', pspa.pspa_achievements),
+    path('real/pspa-leaders', pspa.pspa_leaders),
+    path('real/overview', pspa.real_overview),
+    path('real/paper-keywords', pspa.paper_keywords),
+    path('real/course-type-dist', pspa.course_type_dist),
+    path('real/grade-stat', pspa.grade_stat),
     path('stat/main-card', views.main_card),
     path('stat/mini-cards', views.mini_cards),
     path('trend/project-count', views.trend_project_count),

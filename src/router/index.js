@@ -23,28 +23,28 @@ const routes = [
         path: 'teaching',
         name: 'Teaching',
         component: () => import('../components/IframeView.vue'),
-        props: { src: 'http://localhost:5174/', title: '教学管理' },
+        props: { src: 'http://127.0.0.1:5174/', title: '教学管理' },
         meta: { title: '教学管理', icon: '📚', roles: ['dean', 'admin', 'jw'] }
       },
       {
         path: 'research',
         name: 'Research',
         component: () => import('../components/IframeView.vue'),
-        props: { src: 'http://localhost:8888/', title: '科研管理' },
+        props: { src: '/research-app/', title: '科研管理' },
         meta: { title: '科研管理', icon: '🔬', roles: ['dean', 'admin', 'ky'] }
       },
       {
         path: 'hr',
         name: 'HR',
         component: () => import('../components/IframeView.vue'),
-        props: { src: 'http://localhost:3002/', title: '人事系统' },
+        props: { src: 'http://127.0.0.1:3002/', title: '人事系统' },
         meta: { title: '人事系统', icon: '🏢', roles: ['dean', 'admin', 'rs'] }
       },
       {
         path: 'graduate',
         name: 'Graduate',
         component: () => import('../components/IframeView.vue'),
-        props: { src: 'http://localhost:3003/', title: '研究生管理' },
+        props: { src: 'http://127.0.0.1:3003/', title: '研究生管理' },
         meta: { title: '研究生管理', icon: '🎓', roles: ['dean', 'admin', 'yjs'] }
       },
       {
@@ -63,7 +63,7 @@ const routes = [
         path: 'portrait',
         name: 'Portrait',
         component: () => import('../views/Portrait.vue'),
-        meta: { title: '师生画像', icon: '👤', roles: ['dean', 'admin', 'rs'] }
+        meta: { title: '师生画像', icon: '👤', roles: ['dean', 'admin', 'jw', 'ky', 'rs', 'yjs', 'student'] }
       },
       {
         path: 'wordcloud',
