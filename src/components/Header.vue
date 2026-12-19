@@ -92,13 +92,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import SearchBar from './SearchBar.vue'
 import { fetchNotices, loadReadIds, saveReadIds } from '../services/noticeService'
 
-const emit = defineEmits(['refresh'])
+const emit = defineEmits(['refresh', 'notification-count'])
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -120,6 +120,11 @@ const uid = computed(() => authStore.userInfo?.username || String(authStore.user
 const unreadCount = computed(() => notifications.value.filter(n => !n.read).length)
 const userInfo = computed(() => authStore.userInfo)
 const unavailableNoticeSources = computed(() => noticeSources.value.filter(source => !source.ok))
+
+// 未读通知数变化时上报给 Layout，由 IframeView 同步给当前子系统页面
+watch(unreadCount, (count) => {
+  emit('notification-count', Number(count) || 0)
+}, { immediate: true })
 
 const formatNoticeTime = (value) => {
   if (!value) return ''

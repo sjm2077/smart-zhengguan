@@ -27,7 +27,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, inject, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { resolveModuleOrigin, isAllowedOrigin } from '../config/modules'
@@ -60,6 +60,8 @@ const router = useRouter()
 const iframeRef = ref(null)
 const loading = ref(true)
 const error = ref(false)
+// Layout 通过 provide 下发的未读通知数（响应式 ref）
+const notificationCount = inject('portalNotificationCount', null)
 
 // iframe 期望的消息源：来自统一模块配置（相对地址如 /research-app/ 按当前门户源解析）
 const targetOrigin = computed(() => resolveModuleOrigin(props.src))
@@ -90,6 +92,7 @@ const handleLoad = () => {
   loading.value = false
   error.value = false
   sendAuthMessage()
+  sendNotificationCount(notificationCount?.value || 0)
 }
 
 const handleError = () => {
@@ -129,6 +132,7 @@ const handleMessage = (event) => {
   switch (data.type) {
     case MESSAGE_TYPES.READY:
       sendAuthMessage()
+      sendNotificationCount(notificationCount?.value || 0)
       break
     case MESSAGE_TYPES.NAVIGATE_REQUEST:
       handleNavigateRequest(data.payload)
@@ -174,6 +178,13 @@ watch(() => props.src, () => {
   loading.value = true
   error.value = false
 })
+
+// Header 的未读通知数变化时同步给当前子系统页面
+if (notificationCount) {
+  watch(notificationCount, (count) => {
+    sendNotificationCount(count)
+  })
+}
 
 defineExpose({ sendAuthMessage, sendNotificationCount, sendNavigate })
 </script>

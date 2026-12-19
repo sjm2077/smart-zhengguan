@@ -1,7 +1,7 @@
 <template>
   <div class="layout">
     <div class="main-container">
-      <Header @refresh="handleRefresh" />
+      <Header @refresh="handleRefresh" @notification-count="handleNotificationCount" />
       <main class="main-content">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
@@ -29,7 +29,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, provide } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Header from './Header.vue'
 import AIAssistant from './AIAssistant.vue'
@@ -44,6 +44,13 @@ const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
 const dashboardStore = useDashboardStore()
+
+// 通知未读数：Header 上报 → Layout 通过 provide 下发给 IframeView → 子系统页面
+const notificationCount = ref(0)
+const handleNotificationCount = (count) => {
+  notificationCount.value = Number(count) || 0
+}
+provide('portalNotificationCount', notificationCount)
 
 const aiData = computed(() => ({
   students: dashboardStore.students,
