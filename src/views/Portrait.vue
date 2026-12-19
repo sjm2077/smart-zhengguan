@@ -77,6 +77,37 @@
             <div v-else class="empty-detail"><UserRoundSearch :size="34" /><h3>请选择一位教师</h3><p>右侧仅展示学院官网可核验的公开信息。</p></div>
           </section>
 
+          <section v-if="selectedTeacher" class="panel cross-system-panel">
+            <header class="panel-head"><div><h2>跨系统数据聚合</h2><p>按教师姓名关联人事档案、科研数据与教学数据</p></div></header>
+            <div v-if="crossSystemLoading" class="empty-small">正在聚合人事 / 科研 / 教学数据…</div>
+            <template v-else-if="crossSystem">
+              <dl class="public-fields">
+                <div class="wide">
+                  <dt>人事档案</dt>
+                  <dd v-if="crossSystem.hr">{{ crossSystem.hr.name }} · 工号 {{ crossSystem.hr.employeeNo || '—' }} · {{ crossSystem.hr.dept || '院系未标注' }}{{ crossSystem.hr.title ? ' · ' + crossSystem.hr.title : '' }}</dd>
+                  <dd v-else>暂无数据</dd>
+                </div>
+                <div class="wide">
+                  <dt>科研数据</dt>
+                  <dd v-if="crossSystem.research.length">
+                    <span v-for="item in crossSystem.research" :key="item.teacherId">科研教师 · 项目 {{ item.projectCount }} 项 / 成果 {{ item.achievementCount }} 项{{ item.dept ? ' · ' + item.dept : '' }}</span>
+                  </dd>
+                  <dd v-else>暂无数据</dd>
+                </div>
+                <div class="wide">
+                  <dt>教学数据</dt>
+                  <dd v-if="crossSystem.teaching.length">
+                    <span v-for="item in crossSystem.teaching" :key="item.id">教学教师 · {{ item.name }}{{ item.teacherNo ? '（工号 ' + item.teacherNo + '）' : '' }}{{ item.college ? ' · ' + item.college : '' }}</span>
+                  </dd>
+                  <dd v-else>暂无数据</dd>
+                </div>
+              </dl>
+              <div v-if="crossSystemUnavailable.length" class="map-note">
+                来源暂不可用：{{ crossSystemUnavailable.map(source => `${source.label}（${source.error}）`).join('；') }}
+              </div>
+            </template>
+          </section>
+
           <section class="panel radar-panel">
             <header class="panel-head"><div><h2>教师指标结构</h2><p>{{ SCORE_YEAR }} 年度 · 全院平均 vs {{ selectedTeacher?.name || '当前教师' }}</p></div></header>
             <div ref="teacherRadarRef" class="teacher-radar"></div>
@@ -251,6 +282,7 @@ import {
   Sparkles, TrendingUp, UserRound, UserRoundSearch, UsersRound
 } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
+import { fetchTeacherPortrait } from '../services/portraitService'
 import { teacherOriginData, teacherOriginTotal } from '../data/teacherOrigins'
 import teacherScoreDemo from '../../data/portrait_demo/teacher_score_2026_demo.json'
 
@@ -295,6 +327,11 @@ const teacherError = ref('')
 const teacherMeta = ref({})
 const teachers = ref([])
 const selectedTeacher = ref(null)
+const crossSystem = ref(null)
+const crossSystemLoading = ref(false)
+const crossSystemSources = ref([])
+let crossSystemSeq = 0
+const crossSystemUnavailable = computed(() => crossSystemSources.value.filter(source => !source.ok))
 const teacherFilters = ref({ keyword: '', title: '', dept: '' })
 const originMapRef = ref(null)
 let originMapChart = null
@@ -389,11 +426,36 @@ async function loadTeacherData() {
     teacherLoading.value = false
   }
 }
-watch(selectedTeacher, () => {
+watch(selectedTeacher, (teacher) => {
   if (activeTab.value !== 'teacher') return
   renderTeacherRadar()
   renderTeacherScatter()
+  loadCrossSystem(teacher)
 })
+
+async function loadCrossSystem(teacher) {
+  const seq = ++crossSystemSeq
+  if (!teacher) {
+    crossSystem.value = null
+    crossSystemSources.value = []
+    crossSystemLoading.value = false
+    return
+  }
+  crossSystemLoading.value = true
+  crossSystem.value = null
+  try {
+    const result = await fetchTeacherPortrait({ name: teacher.name })
+    if (seq !== crossSystemSeq) return
+    crossSystem.value = result
+    crossSystemSources.value = result.sources || []
+  } catch (error) {
+    if (seq !== crossSystemSeq) return
+    crossSystem.value = null
+    crossSystemSources.value = [{ key: 'all', label: '聚合接口', ok: false, error: '请求失败' }]
+  } finally {
+    if (seq === crossSystemSeq) crossSystemLoading.value = false
+  }
+}
 function titlePercent(value) {
   const max = Math.max(1, ...(teacherMeta.value.titles || []).map(item => item.value))
   return Math.round(Number(value || 0) / max * 100)
@@ -956,6 +1018,7 @@ watch(activeTab, async tab => {
     return
   }
   if (!teachers.value.length) return
+  loadCrossSystem(selectedTeacher.value)
   originMapChart?.dispose(); originMapChart = null
   teacherRadarChart?.dispose(); teacherRadarChart = null
   teacherScatterChart?.dispose(); teacherScatterChart = null

@@ -45,6 +45,8 @@
       </button>
     </nav>
 
+    <div v-if="subsystemNote" class="subsystem-note">{{ subsystemNote }}</div>
+
     <section class="warning-section">
       <header class="section-head">
         <div><h2>{{ activeCategoryInfo.label }}</h2><p>{{ activeCategoryInfo.description }}</p></div>
@@ -123,6 +125,7 @@ import {
   ChartNoAxesCombined, FileSearch, LoaderCircle, RefreshCw, ServerCrash, ShieldCheck, TrendingUp, UserRoundSearch, X
 } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
+import { fetchSubsystemWarnings } from '../services/warningService'
 
 const authStore = useAuthStore()
 const uid = computed(() => authStore.userInfo?.username || String(authStore.userInfo?.id || 'guest'))
@@ -131,13 +134,21 @@ const categories = [
   { key: 'business', label: '业务指标预警', icon: AlertTriangle, description: '仅由已接入的正式业务明细和公开规则触发。' },
   { key: 'student', label: '学生演示预警', icon: UserRoundSearch, description: 'D 级脱敏演示数据，用于展示学生风险规则、分布和画像联动。' },
   { key: 'data', label: '数据质量预警', icon: DatabaseZap, description: '检查数据覆盖、完整性、时效性和口径一致性。' },
-  { key: 'system', label: '系统服务预警', icon: ServerCrash, description: '检查主门户依赖的只读接口与知识库服务。' }
+  { key: 'system', label: '系统服务预警', icon: ServerCrash, description: '检查主门户依赖的只读接口与知识库服务。' },
+  { key: 'subsystem', label: '子系统预警', icon: AlertTriangle, description: '来自科研、教学、研究生系统接口的实时预警；处理需回到原系统。' }
 ]
 const activeCategory = ref('business')
 const warnings = ref([])
 const loading = ref(false)
 const lastUpdated = ref('')
 const dialog = ref(null)
+const subsystemSources = ref([])
+
+const subsystemNote = computed(() => {
+  const unavailable = subsystemSources.value.filter(source => !source.ok)
+  if (!unavailable.length) return ''
+  return '子系统预警来源暂不可用：' + unavailable.map(source => `${source.label}（${source.error}）`).join('；')
+})
 
 const activeCategoryInfo = computed(() => categories.find(item => item.key === activeCategory.value) || categories[0])
 const filteredWarnings = computed(() => warnings.value.filter(item => item.category === activeCategory.value))
@@ -146,9 +157,14 @@ const summary = computed(() => [
   { label: '学生演示', value: categoryCount('student'), icon: UserRoundSearch },
   { label: '业务指标', value: categoryCount('business'), icon: AlertTriangle },
   { label: '数据质量', value: categoryCount('data'), icon: DatabaseZap },
-  { label: '系统服务', value: categoryCount('system'), icon: ServerCrash }
+  { label: '系统服务', value: categoryCount('system'), icon: ServerCrash },
+  { label: '子系统', value: categoryCount('subsystem'), icon: ServerCrash }
 ])
-const emptyTitle = computed(() => activeCategory.value === 'business' ? '暂无可确认的业务预警' : '当前没有触发该类规则')
+const emptyTitle = computed(() => {
+  if (activeCategory.value === 'business') return '暂无可确认的业务预警'
+  if (activeCategory.value === 'subsystem') return '暂无子系统预警'
+  return '当前没有触发该类规则'
+})
 const emptyDescription = computed(() => activeCategory.value === 'business'
   ? '已接入的数据源未触发业务规则，演示项目经费执行表同样未命中阈值。'
   : '仅表示本次已接入的数据源未触发规则。')
@@ -283,7 +299,7 @@ function readStatuses() {
 }
 function applyStatuses(items) {
   const statuses = readStatuses()
-  return items.map(item => ({ ...item, status: statuses[item.id] || '待处理' }))
+  return items.map(item => ({ ...item, status: statuses[item.id] || item.status || '待处理' }))
 }
 function persistStatuses() {
   localStorage.setItem(statusKey.value, JSON.stringify(Object.fromEntries(warnings.value.map(item => [item.id, item.status]))))
@@ -314,10 +330,15 @@ async function loadWarnings() {
     { code: 'KB-001', name: '学院知识库服务', endpoint: '/kb/health', owner: '主门户管理员' },
     { code: 'RS-001', name: '科研只读接口', endpoint: '/api-research/api/real/pspa-faculty-portrait', owner: '科研系统负责人' }
   ]
-  const results = await Promise.all(services.map(checkJson))
+  const [results, subsystemResult] = await Promise.all([
+    Promise.all(services.map(checkJson)),
+    fetchSubsystemWarnings().catch(() => ({ items: [], sources: [] }))
+  ])
   const next = results.filter(item => !item.ok).map(item => systemWarning(item.service, '健康检查失败：' + item.error))
   next.push(...studentDemoWarnings())
   next.push(...generatedDemoWarnings())
+  subsystemSources.value = subsystemResult.sources || []
+  next.push(...(subsystemResult.items || []))
   const faculty = results.find(item => item.service.code === 'RS-001' && item.ok)
   if (faculty) {
     const overall = faculty.data?.overall || {}
@@ -381,7 +402,7 @@ h1 { margin: 4px 0 0; font-size: 27px; font-weight: 700; letter-spacing: .01em; 
 .header-actions button:disabled { opacity: .55; cursor: not-allowed; }
 .spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .summary article { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); transition: border-color .18s, transform .18s; }
 .summary article:hover { border-color: rgba(100,216,241,.4); transform: translateY(-1px); }
 .summary-icon { width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid rgba(100,216,241,.22); border-radius: 9px; color: #6fdcf6; background: radial-gradient(circle at 30% 25%, rgba(85,216,244,.24), rgba(85,216,244,.06)); }
@@ -498,4 +519,5 @@ h1 { margin: 4px 0 0; font-size: 27px; font-weight: 700; letter-spacing: .01em; 
 .demo-label { padding: 3px 8px; border: 1px solid rgba(232,184,95,.36); border-radius: 20px; color: #f2c66e; background: rgba(104,72,24,.18); font-size: 11px; }
 @media (max-width: 1100px) { .risk-overview { grid-template-columns: 1fr 1fr; } .risk-insight-card { grid-column: span 2; } }
 @media (max-width: 720px) { .risk-overview { grid-template-columns: 1fr; } .risk-insight-card { grid-column: auto; } }
+.subsystem-note { padding: 9px 13px; border: 1px dashed rgba(246,184,75,.34); border-radius: 7px; background: rgba(246,184,75,.06); color: rgba(255,224,160,.82); font-size: 12px; line-height: 1.6; }
 </style>

@@ -22,44 +22,57 @@
         </svg>
       </div>
     </div>
-    
+
     <transition name="fade">
-      <div v-if="showDropdown && filteredRoutes.length > 0" class="search-dropdown">
-        <div class="dropdown-list">
+      <div v-if="showDropdown" class="search-dropdown">
+        <div v-if="unifiedResults.length > 0" class="dropdown-list">
           <div
-            v-for="(item, index) in filteredRoutes"
-            :key="item.path"
+            v-for="(item, index) in unifiedResults"
+            :key="item.key"
             class="dropdown-item"
             :class="{ active: highlightedIndex === index }"
             @click="selectItem(item)"
             @mouseenter="highlightedIndex = index"
           >
-            <span class="item-icon">{{ item.icon }}</span>
-            <div class="item-content">
-              <span class="item-name">{{ item.name }}</span>
-              <span class="item-keywords">
-                <span v-for="kw in item.keywords.slice(0, 3)" :key="kw" class="keyword-tag">
-                  {{ kw }}
+            <template v-if="item.resultType === 'route'">
+              <span class="item-icon">{{ item.icon }}</span>
+              <div class="item-content">
+                <span class="item-name">{{ item.name }}</span>
+                <span class="item-keywords">
+                  <span v-for="kw in item.keywords.slice(0, 3)" :key="kw" class="keyword-tag">
+                    {{ kw }}
+                  </span>
                 </span>
-              </span>
-            </div>
-            <span class="item-shortcut">Enter</span>
+              </div>
+              <span class="item-shortcut">Enter</span>
+            </template>
+            <template v-else>
+              <span class="item-icon">{{ item.icon }}</span>
+              <div class="item-content">
+                <span class="item-name">{{ item.title }}</span>
+                <span class="item-sub">{{ item.kindLabel }} · {{ item.subtitle }}</span>
+              </div>
+              <span class="system-tag">{{ item.systemLabel }}</span>
+            </template>
           </div>
         </div>
-        <div class="dropdown-tip">
-          <span>按 ⬆/⬇ 选择，Enter 跳转</span>
-        </div>
-      </div>
-    </transition>
-    
-    <transition name="fade">
-      <div v-if="showNoMatch" class="search-dropdown no-match">
-        <div class="no-match-content">
+
+        <div v-if="dataLoading" class="search-status">正在检索四个子系统的业务数据…</div>
+
+        <div v-if="!dataLoading && unifiedResults.length === 0" class="no-match-content">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10"></circle>
             <path d="m15 9-6 6M9 9l6 6"></path>
           </svg>
-          <span>未找到对应功能页面</span>
+          <span>未找到对应功能页面或业务数据</span>
+        </div>
+
+        <div v-if="!dataLoading && unavailableSources.length > 0" class="search-status muted">
+          暂不可用：{{ unavailableSources.map(source => `${source.label}（${source.error}）`).join('；') }}
+        </div>
+
+        <div class="dropdown-tip">
+          <span>按 ⬆/⬇ 选择，Enter 跳转</span>
         </div>
       </div>
     </transition>
@@ -67,13 +80,14 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { searchAll } from '../services/platformSearch'
 
 const props = defineProps({
   placeholder: {
     type: String,
-    default: '搜索功能页面... (Ctrl+S)'
+    default: '搜索功能页面、教师、学生、项目… (Ctrl+S)'
   }
 })
 
@@ -97,9 +111,12 @@ const routeMap = [
 const searchValue = ref('')
 const isFocused = ref(false)
 const showDropdown = ref(false)
-const showNoMatch = ref(false)
 const highlightedIndex = ref(0)
-const debounceTimer = ref(null)
+const dataResults = ref([])
+const dataSources = ref([])
+const dataLoading = ref(false)
+let debounceTimer = null
+let searchSeq = 0
 
 const searchBarRef = ref(null)
 const inputRef = ref(null)
@@ -107,7 +124,7 @@ const inputRef = ref(null)
 const filteredRoutes = computed(() => {
   const kw = searchValue.value.trim().toLowerCase()
   if (!kw) return []
-  
+
   return routeMap.filter(item => {
     const nameMatch = item.name.toLowerCase().includes(kw)
     const keywordMatch = item.keywords.some(k => k.toLowerCase().includes(kw))
@@ -119,51 +136,77 @@ const filteredRoutes = computed(() => {
   })
 })
 
-const handleInput = () => {
-  if (debounceTimer.value) {
-    clearTimeout(debounceTimer.value)
+// 功能导航 + 四个子系统的业务数据搜索结果
+const unifiedResults = computed(() => [
+  ...filteredRoutes.value.map(item => ({ ...item, resultType: 'route', key: 'route:' + item.path })),
+  ...dataResults.value.map(item => ({ ...item, resultType: 'data', key: 'data:' + item.id }))
+])
+
+const unavailableSources = computed(() => dataSources.value.filter(source => !source.ok))
+
+const runDataSearch = async (keyword) => {
+  const seq = ++searchSeq
+  dataLoading.value = true
+  try {
+    const { items, sources } = await searchAll(keyword)
+    if (seq !== searchSeq) return
+    dataResults.value = items
+    dataSources.value = sources
+  } catch (error) {
+    if (seq !== searchSeq) return
+    dataResults.value = []
+    dataSources.value = []
+  } finally {
+    if (seq === searchSeq) dataLoading.value = false
   }
-  
-  debounceTimer.value = setTimeout(() => {
-    highlightedIndex.value = 0
-    if (searchValue.value.trim() && filteredRoutes.value.length === 0) {
-      showNoMatch.value = true
-      showDropdown.value = false
-    } else {
-      showNoMatch.value = false
-      showDropdown.value = filteredRoutes.value.length > 0
-    }
-  }, 300)
+}
+
+const handleInput = () => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  const keyword = searchValue.value.trim()
+  highlightedIndex.value = 0
+  if (!keyword) {
+    showDropdown.value = false
+    dataResults.value = []
+    dataSources.value = []
+    dataLoading.value = false
+    return
+  }
+  showDropdown.value = true
+  dataLoading.value = true
+  dataResults.value = []
+  dataSources.value = []
+  debounceTimer = setTimeout(() => runDataSearch(keyword), 260)
 }
 
 const handleKeydown = (e) => {
+  const total = unifiedResults.value.length
   if (e.key === 'Escape') {
     showDropdown.value = false
-    showNoMatch.value = false
     inputRef.value?.blur()
     return
   }
-  
+
   if (e.key === 'Enter') {
     e.preventDefault()
-    if (filteredRoutes.value.length > 0 && highlightedIndex.value < filteredRoutes.value.length) {
-      selectItem(filteredRoutes.value[highlightedIndex.value])
+    if (total > 0 && highlightedIndex.value < total) {
+      selectItem(unifiedResults.value[highlightedIndex.value])
     }
     return
   }
-  
+
   if (e.key === 'ArrowDown') {
     e.preventDefault()
-    if (filteredRoutes.value.length > 0) {
-      highlightedIndex.value = (highlightedIndex.value + 1) % filteredRoutes.value.length
+    if (total > 0) {
+      highlightedIndex.value = (highlightedIndex.value + 1) % total
     }
     return
   }
-  
+
   if (e.key === 'ArrowUp') {
     e.preventDefault()
-    if (filteredRoutes.value.length > 0) {
-      highlightedIndex.value = (highlightedIndex.value - 1 + filteredRoutes.value.length) % filteredRoutes.value.length
+    if (total > 0) {
+      highlightedIndex.value = (highlightedIndex.value - 1 + total) % total
     }
   }
 }
@@ -172,22 +215,26 @@ const handleBlur = () => {
   setTimeout(() => {
     isFocused.value = false
     showDropdown.value = false
-    showNoMatch.value = false
   }, 200)
 }
 
 const selectItem = (item) => {
+  const path = item.resultType === 'data' ? item.route : item.path
   searchValue.value = ''
   showDropdown.value = false
-  showNoMatch.value = false
+  dataResults.value = []
+  dataSources.value = []
+  dataLoading.value = false
   emit('select', item)
-  router.push(item.path)
+  if (path) router.push(path)
 }
 
 const clearSearch = () => {
   searchValue.value = ''
   showDropdown.value = false
-  showNoMatch.value = false
+  dataResults.value = []
+  dataSources.value = []
+  dataLoading.value = false
   inputRef.value?.focus()
 }
 
@@ -208,9 +255,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleGlobalKeydown)
-  if (debounceTimer.value) {
-    clearTimeout(debounceTimer.value)
-  }
+  if (debounceTimer) clearTimeout(debounceTimer)
 })
 
 defineExpose({
@@ -474,5 +519,40 @@ defineExpose({
   .item-keywords {
     display: none;
   }
+}
+
+.item-sub {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.system-tag {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  color: #6fe0ff;
+  border: 1px solid rgba(0, 212, 255, 0.28);
+  background: rgba(0, 212, 255, 0.08);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.search-status {
+  padding: 12px 20px;
+  font-size: 12px;
+  color: rgba(180, 235, 255, 0.72);
+  text-align: center;
+}
+
+.search-status.muted {
+  color: rgba(255, 255, 255, 0.45);
+  border-top: 1px solid rgba(0, 212, 255, 0.08);
+}
+
+.search-dropdown > .no-match-content {
+  padding: 30px 20px;
 }
 </style>
