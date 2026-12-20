@@ -1,4 +1,5 @@
 from django.db import models
+from pathlib import Path
 
 # Create your models here.
 
@@ -188,3 +189,160 @@ class RiskWarning(models.Model):
     reason = models.CharField(max_length=255)
     suggested_action = models.TextField()
     is_resolved = models.BooleanField(default=False)
+class ResearchPaper(models.Model):
+    """科研论文资料"""
+
+    source_key = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True,
+        verbose_name="来源记录键"
+    )
+
+    title = models.CharField(
+        max_length=500,
+        verbose_name="论文标题"
+    )
+
+    authors_raw = models.TextField(blank=True, default="")
+    journal = models.CharField(max_length=300, blank=True, default="")
+    publish_date = models.CharField(max_length=100, blank=True, default="")
+
+    publish_year = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        db_index=True
+    )
+
+    abstract = models.TextField(blank=True, default="")
+    keywords = models.TextField(blank=True, default="")
+    funding = models.TextField(blank=True, default="")
+
+    doi = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_index=True
+    )
+
+    cnki_url = models.TextField(blank=True, default="")
+    official_url = models.TextField(blank=True, default="")
+    source_flags = models.CharField(max_length=255, blank=True, default="")
+    source_line = models.CharField(max_length=100, blank=True, default="")
+
+    imported_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-publish_year", "title"]
+        verbose_name = "科研论文"
+        verbose_name_plural = "科研论文"
+
+        indexes = [
+            models.Index(
+                fields=["publish_year", "journal"],
+                name="paper_year_journal_idx"
+            )
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class TeacherEducation(models.Model):
+    """教师教育背景"""
+
+    MATCH_STATUS_CHOICES = [
+        ("matched", "已匹配"),
+        ("unmatched", "未匹配"),
+        ("ambiguous", "同名待核"),
+    ]
+
+    source_key = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True,
+        verbose_name="来源记录键"
+    )
+
+    teacher_name_raw = models.CharField(
+        max_length=150,
+        db_index=True,
+        verbose_name="教师原始姓名"
+    )
+
+    degree_stage = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        verbose_name="学历阶段"
+    )
+
+    institution_name = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="学校/机构"
+    )
+
+    longitude = models.DecimalField(
+        max_digits=10,
+        decimal_places=6,
+        null=True,
+        blank=True
+    )
+
+    latitude = models.DecimalField(
+        max_digits=10,
+        decimal_places=6,
+        null=True,
+        blank=True
+    )
+
+    source_file = models.CharField(
+        max_length=255,
+        blank=True,
+        default=""
+    )
+
+    source_note = models.TextField(blank=True, default="")
+
+    match_status = models.CharField(
+        max_length=12,
+        choices=MATCH_STATUS_CHOICES,
+        default="unmatched",
+        db_index=True
+    )
+
+    imported_at = models.DateTimeField(auto_now=True)
+
+    teacher = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="education_records"
+    )
+
+    class Meta:
+        ordering = [
+            "teacher_name_raw",
+            "degree_stage",
+            "institution_name"
+        ]
+
+        verbose_name = "教师教育背景"
+        verbose_name_plural = "教师教育背景"
+
+        indexes = [
+            models.Index(
+                fields=["match_status", "teacher_name_raw"],
+                name="edu_match_name_idx"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.teacher_name_raw} - "
+            f"{self.degree_stage} - "
+            f"{self.institution_name}"
+        )
