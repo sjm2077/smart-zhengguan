@@ -699,7 +699,6 @@ body {
     <link rel="stylesheet" href="/static/css/research-dept-drilldown-v1.css?v=20261123-dd1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
     <link rel="stylesheet" href="/static/css/research-dept-viz-v2.css?v=20261123-v2">
-    <script src="/static/js/research-dept-demo-data-v1.js?v=20261124-demo1"></script>
 </head>
 <body class="dept-viz-v2">
     <div class="top-nav">
@@ -897,7 +896,7 @@ body {
         </div>
     
 
-    <script src="/static/js/research-dept-viz-v2.js?v=20261123-v2"></script>
+    <script src="/static/js/research-dept-viz-v2.js?v=20261220-fix"></script>
 <script>
         let currentRole = localStorage.getItem('userRole') || 'admin';
         let lineTrendChart, barDirChart, pieSourceChart, radarChart, wordCloudChart, resultCompareChart;
@@ -944,13 +943,17 @@ body {
             icon.classList.toggle('rotate');
         }
 
-        async function loadAllData() {
+        let deptRequestSeq = 0;
+    const safeCell = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    async function loadAllData() {
+        const requestSeq = ++deptRequestSeq;
         const year = document.getElementById('year').value;
         const url = `/api/dept/public?year=${year}`;
         try {
             const res = await fetch(url);
             if (!res.ok) throw new Error(`请求失败：${res.status}`);
             const data = await res.json();
+                if (requestSeq !== deptRequestSeq) return;
 
             // 顶部卡片
             document.getElementById('govProjects').innerText = data.stat_cards.gov_projects;

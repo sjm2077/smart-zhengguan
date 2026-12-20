@@ -505,7 +505,7 @@
 
             <div class="data-grid">
                 <div class="data-card">
-                    <div class="label">累计到账金额</div>
+                    <div class="label">年度经费明细金额</div>
                     <div class="value">加载中...</div>
                     <div class="trend trend-up"><i class="fa fa-arrow-up"></i> 加载中...</div>
                 </div>
@@ -802,7 +802,7 @@
             fetch(`/api/fund/overview?year=${year}&subject=${subject}`)
                 .then(res => res.json())
                 .then(data => {
-                    // 累计到账金额
+                    // 年度经费明细金额
                     document.querySelector(
                         '.data-card:nth-child(1) .value'
                     ).innerText = `¥ ${data.total_amount} 万`;
@@ -829,6 +829,7 @@
                         '.data-card:nth-child(2) .trend'
                     );
 
+                    document.querySelector('.data-card:nth-child(2) .label').textContent = data.budget_available ? '预算执行率' : '经费明细数';
                     if (data.budget_available) {
                         executionValue.innerText =
                             `${data.execution_rate} %`;
@@ -851,10 +852,10 @@
                             trend2.className = 'trend';
                         }
                     } else {
-                        executionValue.innerText = '--';
+                        executionValue.innerText = data.fund_record_count + ' 条';
 
                         trend2.innerHTML =
-                            '<i class="fa fa-info-circle"></i> 暂无正式预算数据';
+                            '';
 
                         trend2.className = 'trend';
                     }
@@ -869,6 +870,7 @@
                         '.data-card:nth-child(3) .trend'
                     );
 
+                    document.querySelector('.data-card:nth-child(3) .label').textContent = data.budget_available ? '经费结余' : '关联项目数';
                     if (data.budget_available) {
                         surplusValue.innerText =
                             `¥ ${data.surplus} 万`;
@@ -887,10 +889,10 @@
                                 'trend trend-down';
                         }
                     } else {
-                        surplusValue.innerText = '--';
+                        surplusValue.innerText = data.fund_project_count + ' 项';
 
                         trend3.innerHTML =
-                            '<i class="fa fa-info-circle"></i> 暂无正式预算数据';
+                            '';
 
                         trend3.className = 'trend';
                     }
@@ -926,28 +928,12 @@
             fetch(`/api/fund/gauge?year=${year}&subject=${subject}`)
                 .then(res => res.json())
                 .then(data => {
+                    const heading = gaugeChart.getDom().parentElement.querySelector('.card-title');
+                    if (heading) heading.textContent = data.budget_available ? '年度预算执行情况' : '年度经费来源构成';
                     if (!data.budget_available) {
-                        gaugeChart.clear();
-                        gaugeChart.setOption({
-                            title: {
-                                text: '暂无正式预算数据',
-                                subtext: '当前年度尚未录入正式预算',
-                                left: 'center',
-                                top: '42%',
-                                textStyle: {
-                                    color: '#606266',
-                                    fontSize: 20,
-                                    fontWeight: 600
-                                },
-                                subtextStyle: {
-                                    color: '#909399',
-                                    fontSize: 13
-                                }
-                            }
-                        }, true);
+                        gaugeChart.setOption({tooltip:{trigger:'item'},legend:{bottom:0},series:[{type:'pie',radius:['30%','62%'],data:(data.source_totals||[]).map(x=>({name:x.source_type,value:Number(x.value)}))}]},true);
                         return;
                     }
-
                     gaugeChart.setOption(
                         {
                             tooltip: {

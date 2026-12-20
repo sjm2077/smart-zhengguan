@@ -113,7 +113,7 @@
     <link rel="stylesheet" href="/static/css/research-navigation-unify-v1.css?v=20261123-nav1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
     <link rel="stylesheet" href="/static/css/research-teacher-data-clean-v1.css?v=20261123-d1">
-</head>
+<style>[hidden]{display:none!important}</style></head>
 <body>
 
 <div class="top-nav">
@@ -182,41 +182,41 @@
                     <div class="teacher-detail">
                         <span><strong>职称：</strong><span id="teacherTitle">—</span></span>
                         <span style="margin-left:20px;"><strong>所属系：</strong><span id="teacherDept">—</span></span>
-                        <span style="margin-left:20px;"><strong>入职年份：</strong><span id="teacherJoinYear">暂无数据</span></span>
+                        <span hidden style="margin-left:20px;"><strong>入职年份：</strong><span id="teacherJoinYear">暂无数据</span></span>
                     </div>
                 </div>
                 <div style="margin-left:auto; display:flex; gap:20px; flex-wrap:wrap;">
-                    <div class="impact-metric"><div class="num" id="totalCitation">--</div><div class="label">总被引次数</div></div>
-                    <div class="impact-metric"><div class="num" id="hIndex">--</div><div class="label">H指数</div></div>
+                    <div hidden class="impact-metric"><div class="num" id="totalCitation">--</div><div class="label">总被引次数</div></div>
+                    <div hidden class="impact-metric"><div class="num" id="hIndex">--</div><div class="label">H指数</div></div>
                 </div>
             </div>
             <div id="profileStatus" class="profile-status">请从上方教师目录选择一位教师查看科研画像。</div>
             <hr style="margin:15px 0; border-color:#eee;">
             <div class="grid-3">
-                <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">综合得分<span id="scoreDemoBadge" class="demo-badge" hidden>演示数据</span></div><div><span id="comprehensiveScore" class="metric-value">--</span><span class="metric-unit">/ 100</span></div></div>
+                <div hidden class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">综合得分<span id="scoreDemoBadge" class="demo-badge" hidden>演示数据</span></div><div><span id="comprehensiveScore" class="metric-value">--</span><span class="metric-unit">/ 100</span></div></div>
                 <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">在研项目</div><div><span id="ongoingProjects" class="metric-value">--</span><span class="metric-unit">项</span></div></div>
                 <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">经费总额</div><div><span id="fundTotal" class="metric-value">--</span><span class="metric-unit">万元</span></div></div>
-                <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">成果总数</div><div><span id="achievementsCount" class="metric-value">--</span><span class="metric-unit">篇/项</span></div></div>
-                <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">合作记录<span id="cooperationDemoBadgeMetric" class="demo-badge" hidden>含演示数据</span></div><div><span id="cooperationCount" class="metric-value">—</span><span class="metric-unit">条</span></div></div>
-                <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">近3年增长率<span id="growthDemoBadge" class="demo-badge" hidden>含演示评分</span></div><div><span id="growthRate" class="metric-value">--</span><span class="metric-unit">%</span></div></div>
+                <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">科研记录数</div><div><span id="achievementsCount" class="metric-value">--</span><span class="metric-unit">篇/项</span></div></div>
+                <div class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">共同署名关系<span id="cooperationDemoBadgeMetric" class="demo-badge" hidden>含演示数据</span></div><div><span id="cooperationCount" class="metric-value">—</span><span class="metric-unit">条</span></div></div>
+                <div hidden class="personal-metric" style="border-bottom:none; padding:5px 0;"><div class="metric-label">近3年增长率<span id="growthDemoBadge" class="demo-badge" hidden>含演示评分</span></div><div><span id="growthRate" class="metric-value">--</span><span class="metric-unit">%</span></div></div>
             </div>
         </div>
 
         <!-- 趋势 + 雷达 -->
         <div class="grid-2">
             <div class="card">
-                <div class="card-title"><i class="fa fa-line-chart"></i> 历年综合得分趋势<span id="trendDemoBadge" class="demo-badge" hidden>含演示数据</span><select id="personalTrendRange" class="inline-filter" aria-label="趋势时间范围"><option value="5year">近5个有数据年份</option><option value="3year">近3个有数据年份</option><option value="all">全部有数据年份</option></select></div>
+                <div class="card-title"><i class="fa fa-line-chart"></i> 历年科研产出趋势<span id="trendDemoBadge" class="demo-badge" hidden>含演示数据</span><select id="personalTrendRange" class="inline-filter" aria-label="趋势时间范围"><option value="5year">近5个有数据年份</option><option value="3year">近3个有数据年份</option><option value="all">全部有数据年份</option></select></div>
                 <div id="scoreTrend" class="chart-half"></div>
             </div>
             <div class="card">
-                <div class="card-title"><i class="fa fa-radar"></i> 年度绩效维度<span id="abilityDemoBadge" class="demo-badge" hidden>演示数据</span><select id="personalAbilityYear" class="inline-filter" aria-label="选择年度"><option value="">暂无年份</option></select></div>
+                <div class="card-title"><i class="fa fa-radar"></i> 年度成果结构<span id="abilityDemoBadge" class="demo-badge" hidden>演示数据</span><select id="personalAbilityYear" class="inline-filter" aria-label="选择年度"><option value="">暂无年份</option></select></div>
                 <div id="abilityRadar" class="chart-half"></div>
             </div>
         </div>
 
         <!-- 合作网络 -->
         <div class="card">
-            <div class="card-title"><i class="fa fa-users"></i> 科研合作网络<span id="cooperationDemoBadge" class="demo-badge" hidden>含演示数据</span></div>
+            <div class="card-title"><i class="fa fa-users"></i> 科研共同署名网络<span id="cooperationDemoBadge" class="demo-badge" hidden>含演示数据</span></div>
             <div id="cooperationGraph" class="chart-full" style="height:380px;"></div>
             <div id="cooperationDemoLegend" class="demo-legend" hidden>图例：蓝色实线为原有合作记录；黄色虚线为演示合作关系。演示关系仅用于系统展示，不代表真实合作事实。</div>
         </div>
@@ -468,7 +468,7 @@
         const years = (data.years || []).slice().sort((a, b) => b - a);
         if (years.length) {
             yearSelect.innerHTML = years.map(year => `<option value="${Number(year)}">${Number(year)}年</option>`).join('');
-            yearSelect.value = String(data.score_year ?? data.latest_year ?? years[0]);
+            yearSelect.value = String(data.latest_year ?? years[0]);
         } else {
             yearSelect.innerHTML = '<option value="">暂无年份</option>';
         }
@@ -477,99 +477,19 @@
     }
     async function loadScoreTrend() {
         const range = document.getElementById('personalTrendRange').value || '5year';
-        const data = await fetchJson(teacherApi('trend', { type: range }));
-        const scoreIsDemo = data.score_is_demo || [];
-        const scoreDataSources = data.score_data_sources || [];
-        const hasDemoScores = scoreIsDemo.some(Boolean);
-        setBadgeVisible('trendDemoBadge', hasDemoScores);
-
-        if (!data.years || !data.years.length || !(data.scores || []).some(value => value !== null && value !== undefined)) {
-            showEmptyChart(scoreTrend, '暂无综合绩效趋势记录');
-            setBadgeVisible('trendDemoBadge', false);
-            return;
-        }
-
-        const seriesData = data.scores.map((value, index) => {
-            const isDemo = Boolean(scoreIsDemo[index]) && value !== null && value !== undefined;
-            return {
-                value,
-                is_demo: isDemo,
-                data_source: scoreDataSources[index] || null,
-                itemStyle: { color: isDemo ? '#E6A23C' : '#409EFF' },
-                symbol: isDemo ? 'diamond' : 'circle',
-            };
-        });
-
-        scoreTrend.setOption({
-            tooltip: {
-                trigger: 'axis',
-                formatter: params => {
-                    const items = Array.isArray(params) ? params : [params];
-                    if (!items.length) return '';
-                    const header = items[0].axisValueLabel || items[0].axisValue || '';
-                    const lines = items.map(item => {
-                        const raw = item.data && typeof item.data === 'object' ? item.data : {};
-                        const value = raw.value !== undefined ? raw.value : item.value;
-                        const formatted = value === null || value === undefined ? '暂无数据' : `${Number(value).toFixed(2)} 分`;
-                        const label = raw.is_demo ? '演示数据' : (value === null || value === undefined ? '无评分记录' : '原有记录');
-                        return `${item.marker || ''}${item.seriesName}：${formatted}（${label}）`;
-                    });
-                    return [header, ...lines].join('<br/>');
-                }
-            },
-            grid: { left: 45, right: 20, top: 25, bottom: 35 },
-            xAxis: { type: 'category', data: data.years.map(String), boundaryGap: false },
-            yAxis: { type: 'value', min: 0, max: 100, name: '得分' },
-            series: [{
-                type: 'line',
-                name: '综合得分',
-                data: seriesData,
-                connectNulls: false,
-                smooth: true,
-                color: '#409EFF',
-                lineStyle: { width: 3 },
-                symbolSize: 7
-            }]
-        }, true);
+        const d = await fetchJson(teacherApi('trend', {type:range}));
+        if (!d.years.length) { showEmptyChart(scoreTrend,'尚无科研记录'); return; }
+        scoreTrend.setOption({tooltip:{trigger:'axis'},grid:{left:40,right:15,top:20,bottom:35},
+            xAxis:{type:'category',data:d.years.map(String)},yAxis:{type:'value',minInterval:1},
+            series:[{type:'line',name:'科研记录',data:d.achievements,smooth:true,color:'#409EFF',symbolSize:7}]},true);
     }
     async function loadAbilityRadar() {
         const year = document.getElementById('personalAbilityYear').value;
-        if (!year) {
-            setBadgeVisible('abilityDemoBadge', false);
-            showEmptyChart(abilityRadar, '暂无绩效年份');
-            return;
-        }
-        const data = await fetchJson(teacherApi('ability', { year }));
-        if (!data.data || !data.data.length) {
-            setBadgeVisible('abilityDemoBadge', false);
-            showEmptyChart(abilityRadar, `${year} 年暂无绩效评分`);
-            return;
-        }
-
-        const isDemo = Boolean(data.is_demo);
-        setBadgeVisible('abilityDemoBadge', isDemo);
-        abilityRadar.setOption({
-            title: isDemo
-                ? { text: `${year} 年绩效维度（演示数据）`, left: 'center', top: 4, textStyle: { color: '#B88230', fontSize: 13, fontWeight: 'normal' } }
-                : { text: '' },
-            tooltip: {
-                formatter: params => {
-                    const name = params.name || `${year}年绩效`;
-                    return `${escapeHtml(name)}${isDemo ? '（演示数据）' : '（原有记录）'}`;
-                }
-            },
-            radar: { indicator: data.data.map(item => ({ name: item.name, max: 100 })), radius: '62%', center: ['50%', '56%'] },
-            series: [{
-                type: 'radar',
-                data: [{
-                    value: data.data.map(item => item.value),
-                    name: `${year}年${isDemo ? '演示评分' : '实际评分'}`,
-                    itemStyle: { color: isDemo ? '#E6A23C' : '#409EFF' },
-                    lineStyle: { color: isDemo ? '#E6A23C' : '#409EFF' },
-                    areaStyle: { color: isDemo ? 'rgba(230,162,60,0.20)' : 'rgba(64,158,255,0.2)' }
-                }]
-            }]
-        }, true);
+        const d = await fetchJson(teacherApi('achievement-types',year?{year}:{}));
+        if (!d.data.length) { showEmptyChart(abilityRadar,'本年度未收录科研成果'); return; }
+        abilityRadar.setOption({tooltip:{trigger:'axis'},grid:{left:110,right:20,bottom:35,top:15},
+            xAxis:{type:'value',minInterval:1},yAxis:{type:'category',data:d.data.map(x=>x.name)},
+            series:[{type:'bar',data:d.data.map(x=>x.value),itemStyle:{color:'#409EFF'}}]},true);
     }
     async function loadProjects() {
         const data = await fetchJson(teacherApi('projects-progress'));
@@ -658,12 +578,12 @@
                 formatter: params => {
                     if (params.dataType === 'edge') {
                         const item = params.data || {};
-                        const source = escapeHtml(item.source || '');
-                        const target = escapeHtml(item.target || '');
+                        const source = escapeHtml(item.source_name || item.source || '');
+                        const target = escapeHtml(item.target_name || item.target || '');
                         const count = Number(item.value || 1);
                         const sourceLabel = item.is_demo ? '演示数据' : '原有记录';
                         const project = item.project_name ? `<br>关联项目：${escapeHtml(item.project_name)}` : '';
-                        return `${source} → ${target}<br>合作次数：${count}<br>数据标记：${sourceLabel}${project}`;
+                        return `${source} → ${target}<br>共同署名记录：${count}`;
                     }
                     return escapeHtml(params.name);
                 }
@@ -755,99 +675,33 @@
         }
     }
     async function generatePersonalReport() {
-        if (!TEACHER_ID) {
-            alert('请先从教师目录选择一位教师。');
-            return;
-        }
-        const reportDiv = document.getElementById('personalAnalysisReport');
-        const contentDiv = document.getElementById('personalReportContent');
-        reportDiv.style.display = 'block';
-        contentDiv.textContent = '正在读取数据库记录...';
-        contentDiv.style.whiteSpace = 'pre-wrap';
+        if (!TEACHER_ID) return alert('请选择教师');
+        const report = document.getElementById('personalAnalysisReport');
+        const out = document.getElementById('personalReportContent');
+        report.style.display='block';out.style.whiteSpace='pre-wrap';out.textContent='正在生成报告…';
         try {
-            const year = document.getElementById('personalAbilityYear').value;
-            const [info, trend, ability, achievements, warnings] = await Promise.all([
-                fetchJson(teacherApi('info')),
-                fetchJson(teacherApi('trend', { type: '5year' })),
-                year ? fetchJson(teacherApi('ability', { year })) : Promise.resolve({ data: [], is_demo: false }),
-                year ? fetchJson(teacherApi('achievement-types', { year })) : Promise.resolve({ data: [] }),
-                fetchJson(teacherApi('risk-warnings'))
+            const year=document.getElementById('personalAbilityYear').value;
+            const [info,trend,types,network]=await Promise.all([
+                fetchJson(teacherApi('info')),fetchJson(teacherApi('trend',{type:'all'})),
+                fetchJson(teacherApi('achievement-types',year?{year}:{})),
+                fetchJson('/api/cooperation/network?teacher_id='+encodeURIComponent(TEACHER_ID))
             ]);
-
-            const scores = (trend.scores || []).map((value, index) => ({
-                year: trend.years[index],
-                value,
-                is_demo: Boolean((trend.score_is_demo || [])[index])
-            })).filter(item => item.value !== null && item.value !== undefined);
-
-            let scoreComparison = '绩效记录不足，无法计算年度变化。';
-            if (scores.length >= 2) {
-                const first = scores[0];
-                const last = scores[scores.length - 1];
-                const firstLabel = first.is_demo ? '演示数据' : '原有记录';
-                const lastLabel = last.is_demo ? '演示数据' : '原有记录';
-                scoreComparison = `${first.year} 年：${first.value} 分（${firstLabel}）；${last.year} 年：${last.value} 分（${lastLabel}）；变化 ${Number(last.value - first.value).toFixed(2)} 分。`;
-            } else if (scores.length === 1) {
-                const only = scores[0];
-                scoreComparison = `${only.year} 年：${only.value} 分（${only.is_demo ? '演示数据' : '原有记录'}）；只有一个有评分年份，无法计算年度变化。`;
-            }
-
-            const achievementLines = (achievements.data || []).length
-                ? achievements.data.map(item => `- ${item.name}：${item.value} 项（数据库已有成果记录）`).join('\n')
-                : '暂无该年度成果记录。';
-            const abilityLines = (ability.data || []).length
-                ? ability.data.map(item => `- ${item.name}：${item.value} 分${ability.is_demo ? '（演示数据）' : '（原有记录）'}`).join('\n')
-                : '暂无该年度绩效维度评分。';
-
-            const latestScoreLabel = info.comprehensive == null
-                ? '暂无数据'
-                : `${info.comprehensive} 分（${info.score_year} 年，${info.score_is_demo ? '演示数据' : '原有记录'}）`;
-            const growthLabel = info.growth_rate == null
-                ? '暂无足够记录计算'
-                : `${info.growth_rate}%${info.growth_rate_is_demo ? '（计算包含演示评分）' : ''}`;
-            const demoNotice = info.has_demo_data
-                ? '本报告包含模拟演示数据：演示年度评分或演示合作关系已逐项标注，不代表真实绩效考核或真实合作事实。'
-                : '本报告未发现该教师的演示评分或演示合作关系。';
-
-            const report = [
-                '教师科研画像报告',
-                `报告生成时间：${new Date().toLocaleDateString('zh-CN')}`,
-                `教师姓名：${info.real_name || '—'}`,
-                `职称：${info.title || '暂无数据'}`,
-                `所属系别：${info.dept || '未分配'}`,
-                `数据来源说明：${demoNotice}`,
-                '',
-                '一、核心指标',
-                `最新综合得分：${latestScoreLabel}`,
-                `在研项目：${info.ongoing_projects} 项（数据库已有项目记录）`,
-                `经费明细累计金额：${info.fund_total}（数据库已有经费记录，金额单位沿用系统口径）`,
-                `科研成果总数：${info.achievements_count} 项（数据库已有成果记录）`,
-                `总被引次数：${info.total_citation == null ? '暂无数据' : info.total_citation}`,
-                `H 指数：${info.h_index == null ? '暂无数据' : info.h_index}`,
-                `合作记录：${info.cooperation_count} 条（原有记录 ${info.existing_cooperation_count || 0} 条；演示关系 ${info.demo_cooperation_count || 0} 条）`,
-                `近三年综合得分变化率：${growthLabel}`,
-                '',
-                '二、绩效趋势',
-                scoreComparison,
-                '',
-                `三、${year || '所选年度'} 年成果分布`,
-                achievementLines,
-                '',
-                `四、${year || '所选年度'} 年绩效维度`,
-                abilityLines,
-                '',
-                '五、项目进度预警',
-                (warnings.warnings || []).length
-                    ? warnings.warnings.map(item => `- ${item.project_name}：进度 ${item.progress}%，${item.risk_level}风险；建议：${item.suggestion}`).join('\n')
-                    : '暂无符合当前预警规则的项目。',
-                '',
-                '说明：未记录的字段和指标不会被推算为真实值；演示评分和演示合作关系仅用于系统功能展示，不可作为真实考核、科研评价或合作事实的依据。'
-            ].join('\n');
-            contentDiv.textContent = report;
-        } catch (error) {
-            console.error('生成报告失败', error);
-            contentDiv.textContent = `报告生成失败：${error.message}`;
-        }
+            const annual=trend.years.map((y,i)=>({year:y,count:trend.achievements[i]}));
+            const ranked=annual.filter(r=>r.count>0).sort((a,b)=>b.count-a.count);
+            const relations=network.links.map(x=>({name:x.source===String(TEACHER_ID)?x.target_name:x.source_name,count:x.value}));
+            const lines=[
+                info.real_name+' · '+(info.dept||'')+' · '+(info.title||''),
+                '', '一、科研成果概况', '已收录科研记录：'+info.achievements_count+' 条；共同署名关系：'+network.total+' 对。',
+                '', '二、年度产出', ...annual.filter(r=>r.count>0).map(r=>r.year+' 年：'+r.count+' 条'),
+                ranked.length?'收录成果最集中的年份为 '+ranked[0].year+' 年，共 '+ranked[0].count+' 条。':'尚未收录可按年份统计的记录。',
+                '', '三、'+(year||'全部')+'年度成果结构', ...types.data.map(x=>x.name+'：'+x.value+' 条'),
+                '', '四、共同署名与研究交流', ...relations.map(x=>x.name+'：共同署名 '+x.count+' 条'),
+                relations.length?'可通过共同署名成果了解既有研究交流方向。':'当前档案未收录学院内部共同署名记录。',
+                '', '五、教育背景与研究主题', ...(info.education_records||[]).map(x=>x.degree_stage+' · '+x.institution_name),
+                (info.research_keywords||[]).length?'成果关键词：'+info.research_keywords.map(x=>x.name).join('、'):'',
+                '', '六、科研发展建议', '结合既有成果与研究方向，梳理代表性成果、拓展跨团队学术交流，并定期更新项目与成果档案。'
+            ];out.textContent=lines.join('\n');
+        }catch(e){out.textContent='报告生成失败，请重试。';}
     }
 
     // ==================== 初始化 ====================

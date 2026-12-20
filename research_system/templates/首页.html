@@ -640,9 +640,6 @@
     <div class="menu-item" onclick="location.href='/achievement/'">
         <i class="fa fa-trophy"></i> 科研成果
     </div>
-    <div class="menu-item" onclick="location.href='/real-research/'">
-        <i class="fa fa-database"></i> 真实科研数据
-    </div>
     <div class="menu-item" onclick="goToSmartAnalysis()">
         <i class="fa fa-lightbulb-o"></i> 智能分析
     </div>
@@ -684,12 +681,12 @@
                     <div id="mini-chart1" class="mini-chart"></div>
                 </div>
                 <div class="data-card">
-                    <div class="data-label"><i class="fa fa-money"></i> 科研经费总额</div>
+                    <div class="data-label"><i class="fa fa-money"></i> 2024年经费明细金额</div>
                     <div class="data-num">—</div>
                     <div id="mini-chart2" class="mini-chart"></div>
                 </div>
                 <div class="data-card">
-                    <div class="data-label"><i class="fa fa-trophy"></i> 科研成果总数</div>
+                    <div class="data-label"><i class="fa fa-trophy"></i> 2024年收录科研记录</div>
                     <div class="data-num">—</div>
                     <div id="mini-chart3" class="mini-chart"></div>
                 </div>
@@ -697,23 +694,23 @@
 
             <div class="grid-6">
                 <div class="mini-card">
-                    <div class="label">国家级项目</div>
+                    <div class="label">2024年国家级立项</div>
                     <div class="value">—</div>
                 </div>
                 <div class="mini-card">
-                    <div class="label">省部级项目</div>
+                    <div class="label">2024年省部级立项</div>
                     <div class="value">—</div>
                 </div>
                 <div class="mini-card">
-                    <div class="label">横向项目</div>
+                    <div class="label">2024年横向立项</div>
                     <div class="value">—</div>
                 </div>
                 <div class="mini-card">
-                    <div class="label">CSSCI论文</div>
+                    <div class="label">2024年CSSCI论文</div>
                     <div class="value">—</div>
                 </div>
                 <div class="mini-card">
-                    <div class="label">专著/教材</div>
+                    <div class="label">2024年学术著作</div>
                     <div class="value">—</div>
                 </div>
                 <div class="mini-card">
@@ -722,12 +719,17 @@
                 </div>
             </div>
 
+<section class="card" style="padding:20px;margin:18px 0;background:white;border-radius:10px">
+<h2 style="font-size:18px;margin-bottom:12px">科研项目与成果</h2>
+<div style="display:flex;gap:18px;flex-wrap:wrap"><a href="/project/#published-projects">学院公开立项项目</a><a href="/achievement/#archive-analytics">科研成果分析</a><a href="/real-research/#records">成果与教师查询</a></div>
+</section>
+<details style="margin:16px 0"><summary style="cursor:pointer;font-weight:600;padding:10px">业务台账查询与待办</summary>
 <section class="research-workbench" id="researchWorkbench">
                 <div class="workbench-query-card">
                     <div class="workbench-query-head">
                         <div>
                             <div class="workbench-title">科研查询与待办</div>
-                            <div class="workbench-subtitle">在科研总览基础上进一步筛选、定位记录，并集中查看需要关注的科研事项。</div>
+
                         </div>
                         <div class="workbench-meta" id="workbenchMeta">正在加载筛选项…</div>
                     </div>
@@ -763,7 +765,7 @@
                         <div class="workbench-rule-note" id="wbRuleNote"></div>
                     </div>
                 </div>
-            </section>
+            </section></details>
 
             <div class="grid-2-1">
                 <div class="card">
@@ -786,7 +788,7 @@
             <!-- 网络图 + 桑基图 并排一行 -->
             <div class="grid-1-2">
                 <div class="card">
-                    <div class="card-title"><i class="fa fa-users"></i> 科研合作网络</div>
+                    <div class="card-title"><i class="fa fa-users"></i> 科研共同署名网络</div>
                     <div id="chart_network" class="chart"></div>
                 </div>
                 <div class="card">
@@ -967,7 +969,8 @@
     }
 
     function renderMiniCards(mini) {
-        const miniValues = [mini.national, mini.provincial, mini.horizontal, mini.cssci, mini.monograph, mini.ongoing_rate];
+        const p = mini.published_annual || {};
+        const miniValues = [p.national, p.provincial, p.horizontal, p.cssci, p.monograph, mini.ongoing_rate];
         document.querySelectorAll('.grid-6 .mini-card .value').forEach((el, idx) => {
             el.innerText = idx === 5 ? miniValues[idx] + '%' : miniValues[idx];
         });
@@ -1117,7 +1120,7 @@
     function renderNetwork(data) {
         const chartNetwork = echarts.init(document.getElementById('chart_network'));
         chartNetwork.setOption({
-            tooltip: { trigger: 'item', formatter: params => `${params.name}<br/>合作次数：${params.value || 0}` },
+            tooltip: { trigger: 'item', formatter: params => params.dataType === 'edge' ? (params.data.source_name+' / '+params.data.target_name+'：'+params.data.value+' 条') : params.name },
             series: [{
                 type: 'graph', layout: 'force', force: { repulsion: 300, edgeLength: 100 },
                 roam: true, label: { show: true, position: 'right' },
@@ -1165,7 +1168,7 @@
 
         // 定义所有需要加载的数据接口
         const apiCalls = {
-            mainCard: fetch('/api/stat/main-card?year=2025').then(res => res.json()),
+            mainCard: fetch('/api/stat/main-card?year=2024').then(res => res.json()),
             miniCards: fetch('/api/stat/mini-cards?year=2025').then(res => res.json()),
             trendProjectFund: fetch('/api/trend/project-fund?years=2021,2022,2023,2024,2025').then(res => res.json()),
             teacherTop: fetch('/api/teacher/top-projects?limit=10').then(res => res.json()),

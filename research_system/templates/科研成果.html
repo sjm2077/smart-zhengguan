@@ -462,7 +462,7 @@
     <script src="/static/js/research-chart-theme-v2.js?v=20261122-v2"></script>
     <link rel="stylesheet" href="/static/css/research-final-polish-v4.css?v=20261123-v4">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
-</head>
+<style>[hidden]{display:none!important}</style></head>
 <body>
 
     <div class="top-nav">
@@ -501,9 +501,6 @@
     <div class="menu-item" onclick="location.href='/achievement/'">
         <i class="fa fa-trophy"></i> 科研成果
     </div>
-    <div class="menu-item" onclick="location.href='/real-research/'">
-        <i class="fa fa-database"></i> 真实科研数据
-    </div>
     <div class="menu-item" onclick="goToSmartAnalysis()">
         <i class="fa fa-lightbulb-o"></i> 智能分析
     </div>
@@ -534,7 +531,18 @@
                 <i class="fa fa-trophy" style="color:#409EFF"></i> 科研成果管理
             </div>
 
-            <div class="card achievement-management-card">
+            <section id="archive-analytics" class="card">
+<div class="card-title"><i class="fa fa-bar-chart"></i> 科研成果分析</div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;margin:10px 0"><a href="/real-research/">成果检索、教师画像与教育背景</a></div>
+<div id="archiveStats" style="display:flex;gap:24px;flex-wrap:wrap;margin:18px 0"></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px">
+<div><h3>年度科研记录趋势</h3><div id="archiveAnnual" style="height:300px"></div></div>
+<div><h3>科研成果类型分布</h3><div id="archiveType" style="height:300px"></div></div>
+</div>
+<h3>最新科研成果</h3><div id="archiveRecent"></div>
+</section>
+<details style="margin:14px 0"><summary style="cursor:pointer;padding:12px;font-weight:bold">成果业务台账</summary>
+<div class="card achievement-management-card">
                 <div class="card-title">
                     <i class="fa fa-database"></i> 成果台账
                     <span id="achievementTotalBadge" style="margin-left:auto;color:#6b7f99;font-size:13px;font-weight:normal;">正在加载成果记录…</span>
@@ -600,6 +608,7 @@
                 <button type="button" class="achievement-modal-close" id="btnCloseAchievementModal" aria-label="关闭">×</button>
             </div>
             <form id="achievementForm">
+                {% csrf_token %}
                 <input type="hidden" id="achievementRecordId">
                 <div class="achievement-form-grid">
                     <label class="span-2">成果名称（必填）
@@ -845,7 +854,7 @@
             try {
                 payload = await response.json();
             } catch (error) {
-                throw new Error('服务器返回的数据不是有效 JSON');
+                throw new Error(response.status === 403 ? '请求验证失败，请刷新页面后重试' : '保存请求失败（HTTP ' + response.status + '）');
             }
             if (!response.ok) throw new Error(payload.error || `请求失败（HTTP ${response.status}）`);
             return payload;
@@ -1155,7 +1164,7 @@
                 try {
                     const result = await achievementFetchJson('/api/achievement/save', {
                         method: recordId ? 'PUT' : 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('#achievementForm input[name=csrfmiddlewaretoken]').value },
                         body: JSON.stringify(payload),
                     });
                     closeAchievementModal();
@@ -1198,7 +1207,25 @@
     </script>
 <script src="/static/js/search.js"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
-</body>
+<script>
+window.addEventListener('load', async () => {
+ try {
+  const response = await fetch('/api/real-research/overview/');
+  if(!response.ok) throw Error('科研统计读取失败');
+  const d = await response.json();
+  document.getElementById('archiveStats').textContent = '独立科研记录 '+d.canonical_records+' 条　　关联教师 '+d.teachers_with_records+' 位　　作者关联 '+d.canonical_author_pairs+' 条';
+  const annual = echarts.init(document.getElementById('archiveAnnual'));
+  const types = echarts.init(document.getElementById('archiveType'));
+  const years=d.by_year.filter(x=>x.year!==null);
+  annual.setOption({tooltip:{trigger:'axis'},grid:{left:45,right:15,bottom:50,top:20},xAxis:{type:'category',data:years.map(x=>x.year),axisLabel:{rotate:45}},yAxis:{type:'value'},series:[{type:'bar',data:years.map(x=>x.count),itemStyle:{color:'#409EFF'}}]});
+  types.setOption({tooltip:{trigger:'item'},legend:{bottom:0},series:[{type:'pie',radius:['30%','58%'],center:['50%','43%'],label:{show:false},data:d.by_type.map(x=>({name:x.label,value:x.count}))}]});
+  window.addEventListener('resize',()=>{annual.resize();types.resize();});
+  const records=await fetch('/api/real-research/records/?page_size=8').then(r=>{if(!r.ok)throw Error('读取失败');return r.json()});
+  const list=document.getElementById('archiveRecent');
+  for(const item of records.items){const row=document.createElement('p');row.style.cssText='padding:10px 0;border-bottom:1px solid #edf0f5;';row.textContent=item.title+'　·　'+(item.publish_year||'年份未载');list.append(row);}
+ } catch(e) {document.getElementById('archiveStats').textContent='科研成果读取失败，请刷新页面。';}
+});
+</script></body>
 </html>
 
 

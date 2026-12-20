@@ -584,7 +584,6 @@ body {
     <link rel="stylesheet" href="/static/css/research-dept-drilldown-v1.css?v=20261123-dd1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
     <link rel="stylesheet" href="/static/css/research-dept-viz-v2.css?v=20261123-v2">
-    <script src="/static/js/research-dept-demo-data-v1.js?v=20261124-demo1"></script>
 </head>
 <body class="dept-viz-v2">
 
@@ -671,7 +670,7 @@ body {
     </div>
 </div>
 
-<script src="/static/js/research-dept-viz-v2.js?v=20261123-v2"></script>
+<script src="/static/js/research-dept-viz-v2.js?v=20261220-fix"></script>
 <script>
     let currentRole = localStorage.getItem('userRole') || 'admin';
     function switchRole(role) {
@@ -693,13 +692,17 @@ body {
 
     let pieType, barLevel, wordcloud, lineTrend, bubbleTeacher;
 
+    let deptRequestSeq = 0;
+    const safeCell = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
     async function loadData() {
+        const requestSeq = ++deptRequestSeq;
         const year = document.getElementById('year').value;
         const url = `/api/dept/science?year=${year}`;
         try {
             const res = await fetch(url);
             if (!res.ok) throw new Error(`请求失败：${res.status}`);
             const data = await res.json();
+                if (requestSeq !== deptRequestSeq) return;
 
             // 顶部卡片
             document.getElementById('teacherCount').innerText = data.stat_cards.teacher_count;
@@ -755,7 +758,7 @@ body {
                         tr.title = '查看成果详情';
                         tr.addEventListener('click', () => { window.location.href = `/achievement-detail/?id=${encodeURIComponent(row.id)}`; });
                     }
-                    tr.innerHTML = `<td>${row.序号}</td><td>${row.成果名称}</td><td>${row.负责人}</td><td>${row.类型}</td><td>${row.年份}</td>`;
+                    tr.innerHTML = `<td>${safeCell(row.序号)}</td><td>${safeCell(row.成果名称)}</td><td>${safeCell(row.负责人)}</td><td>${safeCell(row.类型)}</td><td>${safeCell(row.年份)}</td>`;
                     achievementsBody.appendChild(tr);
                 });
             }
@@ -772,7 +775,7 @@ body {
                         tr.title = '查看项目综合详情';
                         tr.addEventListener('click', () => { window.location.href = `/project-detail/?id=${encodeURIComponent(proj.id)}`; });
                     }
-                    tr.innerHTML = `<td>${proj.项目名称}</td><td>${proj.负责人}</td><td>${proj.级别}</td><td>${proj.进度}</td><td>${proj.状态}</td>`;
+                    tr.innerHTML = `<td>${safeCell(proj.项目名称)}</td><td>${safeCell(proj.负责人)}</td><td>${safeCell(proj.级别)}</td><td>${safeCell(proj.进度)}</td><td>${safeCell(proj.状态)}</td>`;
                     projectsBody.appendChild(tr);
                 });
             }

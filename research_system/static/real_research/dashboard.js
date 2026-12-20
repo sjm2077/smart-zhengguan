@@ -54,10 +54,10 @@
       try{
         const d=await get("overview/");if(!current())return;state.overview=d;
         const metrics=[
-          ["独立科研记录",d.canonical_records,"原始 "+d.raw_records+" 条 · 重复标记 "+d.marked_duplicates+" 条"],
-          ["教师作者关联",d.canonical_author_pairs,"关联 "+d.records_with_linked_teachers+" 条独立记录"],
-          ["已关联科研记录的教师",d.teachers_with_records,"统一标识教师 "+d.roster_teachers+" 位"],
-          ["教师教育背景",d.education_records,"匹配 "+d.matched_education_records+" 条 · "+d.teachers_with_education+" 位教师"]
+          ["科研记录",d.canonical_records,"条"],
+          ["教师作者关联",d.canonical_author_pairs,"条"],
+          ["拥有已收录科研成果的教师",d.teachers_with_records,"位"],
+          ["教师教育背景",d.matched_education_records,"条已关联记录"]
         ];
         $("kpis").replaceChildren(...metrics.map(([label,value,desc])=>{const n=el("div",null,"kpi");n.append(el("span",label),el("strong",num(value)),el("small",desc));return n;}));
         const years=d.by_year.filter(r=>r.year!==null),unknown=d.by_year.find(r=>r.year===null);
@@ -210,4 +210,5 @@
   $("close-detail").addEventListener("click",()=>$("detail").close());
   $("refresh").addEventListener("click",()=>{state.loaded.clear();loadOverview();loadTeachers();if(state.tab==="records")loadRecords();if(state.tab==="teacher")loadTeacher();if(state.tab==="network")loadNetwork();if(state.tab==="education")loadEducation();});
   loadOverview();loadTeachers();
+  const initial=location.hash.slice(1);if(["records","teacher","network","education"].includes(initial))setTab(initial);
 })();

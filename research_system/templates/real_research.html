@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>真实科研数据 · 智慧政管科研系统</title>
+<title>科研成果分析 · 智慧政管科研系统</title>
 <link rel="stylesheet" href="{% static 'real_research/dashboard.css' %}">
 <script defer src="{% static 'real_research/dashboard.js' %}"></script>
 </head>
@@ -12,10 +12,10 @@
 <header class="top"><a href="/" class="brand">政治学与公共管理学院 <small>科研系统</small></a><a href="/achievement/">返回成果管理</a></header>
 <div class="shell">
 <aside><nav aria-label="科研系统导航">
-<a href="/">科研总览</a><a href="/project/">科研项目</a><a href="/fund/">科研经费</a><a href="/achievement/">科研成果</a><a href="/real-research/" aria-current="page">真实科研数据</a><a href="/research-query/">综合查询</a>
+<a href="/">科研总览</a><a href="/project/">科研项目</a><a href="/fund/">科研经费</a><a href="/achievement/">科研成果</a><a href="/real-research/" aria-current="page">科研成果分析</a><a href="/research-query/">综合查询</a>
 </nav></aside>
 <main>
-<div class="heading"><div><h1>真实科研数据</h1><p>基于导入原始资料、去重记录与统一教师标识。与原有业务台账分开统计。</p></div><button id="refresh" class="secondary">刷新数据</button></div>
+<div class="heading"><div><h1>科研成果分析</h1></div><button id="refresh" class="secondary">刷新数据</button></div>
 <p id="overview-status" role="status" class="status">正在读取数据库…</p>
 <section class="kpis" aria-label="科研数据指标" id="kpis"></section>
 <div class="tabs" role="tablist" aria-label="数据视图">
@@ -26,8 +26,8 @@
 <button role="tab" aria-selected="false" aria-controls="education" id="tab-education" data-tab="education">教育背景</button>
 </div>
 <section id="overview" role="tabpanel" aria-labelledby="tab-overview">
-<div class="two"><article class="panel"><h2>科研记录年度分布</h2><p class="muted" id="year-note"></p><div id="year-chart" class="bars"></div></article>
-<article class="panel"><h2>来源标记类型</h2><p class="muted">未标记类型不等同于已确认的期刊论文。</p><div id="type-chart" class="bars"></div><h2 class="subheading">教师关联覆盖</h2><div id="coverage"></div></article></div>
+<div class="two"><article class="panel"><h2>科研记录年度分布</h2><p class="muted" id="year-note" hidden></p><div id="year-chart" class="bars"></div></article>
+<article class="panel"><h2>科研记录类型</h2><div id="type-chart" class="bars"></div><h2 class="subheading">教师科研成果覆盖</h2><div id="coverage"></div></article></div>
 </section>
 <section id="records" role="tabpanel" aria-labelledby="tab-records" hidden>
 <article class="panel"><h2>科研成果检索</h2>

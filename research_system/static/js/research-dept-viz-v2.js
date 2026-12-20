@@ -61,7 +61,7 @@
     chart.setOption({
       tooltip:{trigger:'item',formatter:'{b}<br>{c}（{d}%）'},
       legend:{bottom:4,left:'center'},
-      series:[{type:'pie',radius:['38%','66%'],center:['50%','44%'],avoidLabelOverlap:true,data:data,label:{formatter:'{b}\\n{c}'},itemStyle:{borderColor:'#fff',borderWidth:2}}]
+      series:[{type:'pie',radius:['38%','66%'],center:['50%','44%'],avoidLabelOverlap:true,data:data,label:{formatter:'{b}：{c}'},itemStyle:{borderColor:'#fff',borderWidth:2}}]
     },true);
   }
 
