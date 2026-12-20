@@ -236,7 +236,20 @@ class ResearchPaper(models.Model):
 
     imported_at = models.DateTimeField(auto_now=True)
 
+    # Preserve the imported source row; confirmed duplicate points to a root.
+    duplicate_of = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="duplicate_records"
+    )
+    duplicate_evidence = models.TextField(blank=True, default="")
+
     class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(id=models.F("duplicate_of")),
+                name="paper_not_own_duplicate"
+            )
+        ]
         ordering = ["-publish_year", "title"]
         verbose_name = "科研论文"
         verbose_name_plural = "科研论文"
