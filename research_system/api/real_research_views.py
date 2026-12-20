@@ -221,6 +221,12 @@ def coordinates(row):
 
 
 @require_GET
+def teachers(request):
+    items = [teacher_payload(t) for t in roster().select_related("dept").order_by("real_name", "pk")]
+    return response({"total": len(items), "items": items})
+
+
+@require_GET
 def teacher_detail(request, employee_no):
     snap = Snapshot()
     teacher = next((t for t in snap.teachers.values() if t.employee_no == employee_no), None)

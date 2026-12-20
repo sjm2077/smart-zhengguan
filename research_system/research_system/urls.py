@@ -14,6 +14,7 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.views.generic import TemplateView
 from django.contrib import admin
 from django.urls import path
 from django.urls import path, include
@@ -28,6 +29,7 @@ from drf_yasg import openapi
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('api.urls')),
+    path('real-research/', TemplateView.as_view(template_name='real_research.html'), name='real_research_page'),
     path('', views.index, name='index'),
     path('research-query/', views.research_query_page, name='research_query_page'),
     path('project-detail/', views.project_overview_page, name='project_overview_page'),

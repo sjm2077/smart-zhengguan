@@ -60,6 +60,12 @@ class RealResearchApiTests(TestCase):
         self.assertEqual(data["sources"][1]["official_url"], "")
         self.get("real_research_record_detail", [99999], status=404)
 
+    def test_teacher_directory(self):
+        data = self.get("real_research_teachers")
+        self.assertEqual(data["total"], 2)
+        self.assertEqual({t["employee_no"] for t in data["items"]}, {"T1", "T2"})
+        self.assertTrue(all("password" not in t for t in data["items"]))
+
     def test_teacher_network_and_map(self):
         data = self.get("real_research_teacher", ["T2"])
         self.assertEqual(data["record_count"], 2)
