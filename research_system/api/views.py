@@ -4085,3 +4085,115 @@ def research_query_search_v2(request):
         },
         'rows': rows,
     })
+
+
+# 主门户科研整合只读 API；内部 is_demo/data_source 不对业务前端输出。
+from django.views.decorators.http import require_GET
+
+
+def _platform_teacher_payload(teacher):
+    metrics = teacher_research_metrics(teacher)
+    return {
+        "employee_no": teacher.employee_no or "",
+        "name": teacher.real_name,
+        "department": teacher.dept.dept_name if teacher.dept else "未分配",
+        "title": teacher.title or "",
+        "project_count": metrics["project_count"],
+        "ongoing_projects": metrics["ongoing_projects"],
+        "achievement_count": metrics["achievements_count"],
+        "total_citation": metrics["total_citation"],
+        "h_index": metrics["h_index"],
+        "fund_total": metrics["fund_total"],
+        "cooperation_count": metrics["cooperation_count"],
+    }
+
+
+@require_GET
+def platform_teacher_directory(request):
+    query = request.GET.get("q", "").strip()
+    employee_no = request.GET.get("employee_no", "").strip()
+    qs = User.objects.filter(role="teacher").select_related("dept")
+    if employee_no:
+        qs = qs.filter(employee_no=employee_no)
+    if query:
+        qs = qs.filter(Q(real_name__icontains=query) | Q(employee_no__icontains=query)
+                       | Q(title__icontains=query) | Q(dept__dept_name__icontains=query))
+    teachers = qs.order_by("dept__dept_name", "real_name", "id")[:200]
+    items = [_platform_teacher_payload(t) for t in teachers]
+    return JsonResponse({"items": items, "total": len(items)})
+
+
+@require_GET
+def platform_teacher_summary(request, employee_no):
+    try:
+        teacher = User.objects.select_related("dept").get(role="teacher", employee_no=employee_no.strip())
+    except User.DoesNotExist:
+        return JsonResponse({"error": "未找到对应教师"}, status=404)
+    except User.MultipleObjectsReturned:
+        return JsonResponse({"error": "教师工号重复，请先核查映射"}, status=409)
+    return JsonResponse(_platform_teacher_payload(teacher))
+
+
+@require_GET
+def platform_search(request):
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("type", "all").strip()
+    if kind not in {"all", "teacher", "project", "achievement"}:
+        return JsonResponse({"error": "type 参数无效"}, status=400)
+    if not query:
+        return JsonResponse({"items": [], "total": 0})
+    items = []
+    if kind in ("all", "teacher"):
+        for t in User.objects.filter(role="teacher").filter(
+            Q(real_name__icontains=query) | Q(employee_no__icontains=query)
+        ).select_related("dept").order_by("real_name")[:20]:
+            items.append({"id": f"teacher-{t.id}", "type": "teacher", "title": t.real_name,
+                          "subtitle": t.dept.dept_name if t.dept else "",
+                          "employee_no": t.employee_no or "", "source": "research",
+                          "detail_url": f"/analysis/teacher/?teacher_id={t.id}"})
+    if kind in ("all", "project"):
+        for p in Project.objects.select_related("leader", "dept").filter(
+            Q(project_name__icontains=query) | Q(project_no__icontains=query)
+            | Q(leader__real_name__icontains=query) | Q(leader__employee_no__icontains=query)
+        ).order_by("-start_date", "-id")[:20]:
+            items.append({"id": f"project-{p.id}", "type": "project", "title": p.project_name,
+                          "subtitle": p.project_no or "", "employee_no": p.leader.employee_no or "",
+                          "source": "research", "detail_url": f"/project-detail/?id={p.id}"})
+    if kind in ("all", "achievement"):
+        for a in Achievement.objects.select_related("author", "dept").filter(
+            Q(title__icontains=query) | Q(author__real_name__icontains=query)
+            | Q(author__employee_no__icontains=query)
+        ).order_by("-publish_year", "-id")[:20]:
+            items.append({"id": f"achievement-{a.id}", "type": "achievement", "title": a.title,
+                          "subtitle": a.achievement_type, "employee_no": a.author.employee_no or "",
+                          "source": "research", "detail_url": f"/achievement-detail/?id={a.id}"})
+    items = items[:50]
+    return JsonResponse({"items": items, "total": len(items)})
+
+
+@require_GET
+def platform_warnings(request):
+    today = date.today()
+    qs = Project.objects.filter(status__in=["在研", "立项"]).select_related("leader").order_by("end_date", "project_name")
+    items = []
+    for project in qs:
+        risk = _get_project_risk_info(project, today)
+        if risk is None:
+            continue
+        items.append({
+            "id": f"research-project-{project.id}", "type": "project_risk",
+            "title": "科研项目风险预警", "object_id": project.id,
+            "object_name": project.project_name,
+            "employee_no": project.leader.employee_no or "",
+            "severity": {"高": "high", "中": "medium", "低": "low"}.get(risk["risk_level"], "medium"),
+            "status": "pending", "summary": risk["risk_reason"],
+            "suggestion": risk["suggestion"], "end_date": risk["end_date"],
+            "days_remaining": risk["days_remaining"],
+            "detail_url": f"/project-detail/?id={project.id}",
+        })
+    items.sort(key=lambda x: (0 if x["severity"] == "high" else 1,
+                              x["days_remaining"] if x["days_remaining"] is not None else 999999))
+    return JsonResponse({"items": items, "total": len(items),
+                         "high_risk_count": sum(x["severity"] == "high" for x in items),
+                         "medium_risk_count": sum(x["severity"] == "medium" for x in items),
+                         "check_date": today.isoformat()})

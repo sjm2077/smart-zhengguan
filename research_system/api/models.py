@@ -1,4 +1,4 @@
-﻿from django.db import models
+from django.db import models
 
 # Create your models here.
 
@@ -6,13 +6,15 @@ class Dept(models.Model):
     dept_name = models.CharField(max_length=50, verbose_name="系别名称")
 
     class Meta:
-        db_table = 'dept'
+        db_table = 'api_dept'
 
 class User(models.Model):
     ROLE_CHOICES = [('admin', '管理员'), ('teacher', '教师')]
     username = models.CharField(max_length=50, unique=True)
     password = models.CharField(max_length=255)  # 实际开发应加密
     real_name = models.CharField(max_length=50)
+    # 跨系统统一教师标识；待人事工号表到位后映射。
+    employee_no = models.CharField(max_length=32, null=True, blank=True, db_index=True,unique=True,verbose_name="统一教师工号")
     role = models.CharField(max_length=10, choices=ROLE_CHOICES)
     title = models.CharField(max_length=50, blank=True)
     dept = models.ForeignKey(Dept, on_delete=models.SET_NULL, null=True)
@@ -21,6 +23,9 @@ class Project(models.Model):
     TYPE_CHOICES = [('国家级','国家级'),('省部级','省部级'),('横向','横向'),('校级','校级')]
     STATUS_CHOICES = [('在研','在研'),('结题','结题'),('立项','立项'),('审核中','审核中')]
     project_no = models.CharField(max_length=50)
+    # 内部数据治理字段，不在正常业务页面展示。
+    is_demo = models.BooleanField(default=False, db_index=True, verbose_name="是否为演示数据")
+    data_source = models.CharField(max_length=50, default="legacy", db_index=True, verbose_name="数据来源")
     project_name = models.CharField(max_length=200)
     leader = models.ForeignKey(User, on_delete=models.CASCADE, related_name='projects')
     dept = models.ForeignKey(Dept, on_delete=models.SET_NULL, null=True)
@@ -46,6 +51,8 @@ class FundDetail(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     year = models.IntegerField()
     usage_type = models.CharField(max_length=20, choices=USAGE_CHOICES)
+    is_demo = models.BooleanField(default=False, db_index=True, verbose_name="是否为演示数据")
+    data_source = models.CharField(max_length=50, default="legacy", db_index=True, verbose_name="数据来源")
 
 
 class FundBudget(models.Model):
@@ -103,6 +110,9 @@ class FundBudget(models.Model):
 class Achievement(models.Model):
     TYPE_CHOICES = [('期刊论文','期刊论文'),('学术著作','学术著作'),('研究报告','研究报告'),('专利','专利'),('获奖','获奖'),('决策咨询','决策咨询')]
     title = models.CharField(max_length=200)
+    # 内部数据治理字段，不在正常业务页面展示。
+    is_demo = models.BooleanField(default=False, db_index=True, verbose_name="是否为演示数据")
+    data_source = models.CharField(max_length=50, default="legacy", db_index=True, verbose_name="数据来源")
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='achievements')
     dept = models.ForeignKey(Dept, on_delete=models.SET_NULL, null=True)
     achievement_type = models.CharField(max_length=20, choices=TYPE_CHOICES)

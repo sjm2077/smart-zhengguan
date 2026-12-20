@@ -1,7 +1,12 @@
-﻿from django.urls import path
+from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("platform/search/", views.platform_search, name="platform_search"),
+    path("platform/teachers/", views.platform_teacher_directory, name="platform_teacher_directory"),
+    path("platform/teachers/<str:employee_no>/summary/", views.platform_teacher_summary, name="platform_teacher_summary"),
+    path("platform/warnings/", views.platform_warnings, name="platform_warnings"),
+
     path('admin/teacher-status', views.admin_teacher_status, name='admin_teacher_status'),
     path('stat/main-card', views.main_card),
     path('stat/mini-cards', views.mini_cards),
