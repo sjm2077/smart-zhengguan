@@ -1,7 +1,8 @@
-from django.urls import path
+from django.urls import include, path
 from . import views
 
 urlpatterns = [
+    path("real-research/", include("api.real_research_urls")),
     path("platform/search/", views.platform_search, name="platform_search"),
     path("platform/teachers/", views.platform_teacher_directory, name="platform_teacher_directory"),
     path("platform/teachers/<str:employee_no>/summary/", views.platform_teacher_summary, name="platform_teacher_summary"),
