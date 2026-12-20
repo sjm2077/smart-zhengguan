@@ -205,6 +205,10 @@ class ResearchPaper(models.Model):
     )
 
     authors_raw = models.TextField(blank=True, default="")
+    authors = models.ManyToManyField(
+        User, through="ResearchPaperAuthor",
+        related_name="research_papers", blank=True
+    )
     journal = models.CharField(max_length=300, blank=True, default="")
     publish_date = models.CharField(max_length=100, blank=True, default="")
 
@@ -346,3 +350,22 @@ class TeacherEducation(models.Model):
             f"{self.degree_stage} - "
             f"{self.institution_name}"
         )
+
+
+class ResearchPaperAuthor(models.Model):
+    """Paper-to-teacher association; an exact name is not identity proof."""
+    paper = models.ForeignKey(ResearchPaper, on_delete=models.CASCADE,
+                              related_name="author_links")
+    teacher = models.ForeignKey(User, on_delete=models.CASCADE,
+                                related_name="paper_author_links")
+    raw_author_name = models.TextField()
+    author_order = models.PositiveIntegerField()
+    match_method = models.CharField(max_length=32)
+    evidence = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["paper_id", "author_order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["paper", "teacher"],
+                                    name="uniq_researchpaper_teacher")
+        ]
