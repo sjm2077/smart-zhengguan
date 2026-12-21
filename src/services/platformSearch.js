@@ -3,6 +3,7 @@
 // 每个系统独立请求、独立失败：某个系统不可用时只标记该来源不可用，不影响其它系统。
 
 import { API_BASE } from '../config/api'
+import { normalizeResearchDetailPath } from '../config/modules'
 import { describeError, requestJson } from './http'
 
 const PER_SOURCE_LIMIT = 6
@@ -18,65 +19,30 @@ function normalize(text) {
   return String(text || '').trim().toLowerCase()
 }
 
-/* ---------- 科研系统：工作台搜索（项目 / 成果 / 教师） ---------- */
+/* ---------- 科研系统：标准平台搜索接口（教师 / 项目 / 成果，带详情跳转） ---------- */
+const RESEARCH_TYPE_LABELS = { teacher: '教师', project: '项目', achievement: '成果' }
+
 async function searchResearch(keyword) {
   const q = encodeURIComponent(keyword)
-  const base = `${API_BASE.research}/api`
-  const requests = [
-    requestJson(`${base}/workbench/search?type=project&keyword=${q}&page_size=4`),
-    requestJson(`${base}/workbench/search?type=achievement&keyword=${q}&page_size=4`),
-    requestJson(`${base}/workbench/search?type=teacher&keyword=${q}&page_size=4`)
-  ]
-  const settled = await Promise.allSettled(requests)
-  const fulfilled = settled.filter((item) => item.status === 'fulfilled')
-  if (!fulfilled.length) throw settled[0].reason
-
-  const items = []
-  const [projects, achievements, teachers] = settled
-
-  if (projects.status === 'fulfilled') {
-    for (const row of (projects.value?.rows || []).slice(0, 3)) {
-      items.push({
-        id: `research-project-${row.id}`,
-        icon: '🔬',
-        system: 'research',
-        systemLabel: '科研管理',
-        kindLabel: '项目',
-        title: safeText(row.project_name) || '未命名项目',
-        subtitle: `编号 ${safeText(row.project_no) || '—'} · 负责人 ${safeText(row.leader) || '—'}`,
-        route: '/research'
-      })
+  const data = await requestJson(`${API_BASE.research}/api/platform/search/?q=${q}&type=all`)
+  const rows = Array.isArray(data?.items) ? data.items : []
+  return rows.slice(0, PER_SOURCE_LIMIT).map((row, index) => {
+    const detailUrl = normalizeResearchDetailPath(row.detail_url)
+    const subtitleParts = []
+    if (row.subtitle) subtitleParts.push(safeText(row.subtitle))
+    if (row.employee_no) subtitleParts.push(`工号 ${safeText(row.employee_no)}`)
+    return {
+      id: `research-${safeText(row.id) || `${row.type || 'item'}-${index}`}`,
+      icon: '🔬',
+      system: 'research',
+      systemLabel: '科研管理',
+      kindLabel: RESEARCH_TYPE_LABELS[row.type] || '记录',
+      title: safeText(row.title) || '未命名记录',
+      subtitle: subtitleParts.join(' · ') || '科研业务数据',
+      route: '/research',
+      detailUrl
     }
-  }
-  if (achievements.status === 'fulfilled') {
-    for (const row of (achievements.value?.rows || []).slice(0, 3)) {
-      items.push({
-        id: `research-achievement-${row.id}`,
-        icon: '🔬',
-        system: 'research',
-        systemLabel: '科研管理',
-        kindLabel: '成果',
-        title: safeText(row.title) || '未命名成果',
-        subtitle: `${safeText(row.author) || '—'} · ${safeText(row.achievement_type) || '科研成果'}${row.publish_year ? ` · ${row.publish_year}` : ''}`,
-        route: '/research'
-      })
-    }
-  }
-  if (teachers.status === 'fulfilled') {
-    for (const row of (teachers.value?.rows || []).slice(0, 3)) {
-      items.push({
-        id: `research-teacher-${row.id}`,
-        icon: '🔬',
-        system: 'research',
-        systemLabel: '科研管理',
-        kindLabel: '教师',
-        title: safeText(row.real_name) || '未命名教师',
-        subtitle: `${safeText(row.dept) || '院系未标注'}${row.title ? ` · ${row.title}` : ''}`,
-        route: '/research'
-      })
-    }
-  }
-  return items
+  })
 }
 
 /* ---------- 人事系统：人员数据（前端按姓名 / 工号过滤） ---------- */

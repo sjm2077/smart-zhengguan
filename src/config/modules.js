@@ -84,3 +84,24 @@ export function getAllowedOrigins(baseOrigin) {
 export function isAllowedOrigin(origin, baseOrigin) {
   return !!origin && getAllowedOrigins(baseOrigin).includes(origin)
 }
+
+// 科研系统详情页路径白名单：搜索结果 / 预警 / 画像只允许进入这些同源页面
+const RESEARCH_DETAIL_PREFIXES = [
+  '/project-detail/', '/project/', '/achievement-detail/', '/achievement/',
+  '/analysis/', '/fund/', '/research-query/'
+]
+
+export function normalizeResearchDetailPath(value) {
+  if (typeof value !== 'string') return ''
+  const raw = value.trim()
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return ''
+  const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost'
+  try {
+    const url = new URL(raw, base)
+    if (url.origin !== base) return ''
+    if (!RESEARCH_DETAIL_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return ''
+    return url.pathname + url.search + url.hash
+  } catch (e) {
+    return ''
+  }
+}

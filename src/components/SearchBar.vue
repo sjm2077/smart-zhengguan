@@ -219,14 +219,22 @@ const handleBlur = () => {
 }
 
 const selectItem = (item) => {
-  const path = item.resultType === 'data' ? item.route : item.path
   searchValue.value = ''
   showDropdown.value = false
   dataResults.value = []
   dataSources.value = []
   dataLoading.value = false
   emit('select', item)
-  if (path) router.push(path)
+  if (item.resultType === 'data') {
+    if (!item.route) return
+    if (item.detailUrl) {
+      router.push({ path: item.route, query: { open: item.detailUrl } })
+    } else {
+      router.push(item.route)
+    }
+    return
+  }
+  if (item.path) router.push(item.path)
 }
 
 const clearSearch = () => {

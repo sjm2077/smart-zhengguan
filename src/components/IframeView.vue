@@ -17,7 +17,7 @@
 
     <iframe
       ref="iframeRef"
-      :src="src"
+      :src="iframeSrc"
       :title="title"
       frameborder="0"
       @load="handleLoad"
@@ -28,9 +28,9 @@
 
 <script setup>
 import { ref, computed, inject, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { resolveModuleOrigin, isAllowedOrigin } from '../config/modules'
+import { resolveModuleOrigin, isAllowedOrigin, normalizeResearchDetailPath } from '../config/modules'
 import {
   PLATFORM_SOURCE,
   MESSAGE_TYPES,
@@ -57,6 +57,7 @@ const emit = defineEmits(['notification-count', 'status-update'])
 
 const authStore = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const iframeRef = ref(null)
 const loading = ref(true)
 const error = ref(false)
@@ -65,6 +66,16 @@ const notificationCount = inject('portalNotificationCount', null)
 
 // iframe 期望的消息源：来自统一模块配置（相对地址如 /research-app/ 按当前门户源解析）
 const targetOrigin = computed(() => resolveModuleOrigin(props.src))
+
+// 科研搜索结果 / 预警的详情深链：只允许门户同源且在白名单内的科研页面路径
+const openDetailPath = computed(() => (
+  props.moduleKey === 'research' ? normalizeResearchDetailPath(route.query.open) : ''
+))
+
+const iframeSrc = computed(() => {
+  const base = props.src.replace(/\/$/, '')
+  return openDetailPath.value ? base + openDetailPath.value : props.src
+})
 
 const authPayload = () => ({
   token: authStore.token,
@@ -104,7 +115,7 @@ const retry = () => {
   loading.value = true
   error.value = false
   if (iframeRef.value) {
-    iframeRef.value.src = props.src
+    iframeRef.value.src = iframeSrc.value
   }
 }
 
@@ -174,7 +185,7 @@ watch(
   }
 )
 
-watch(() => props.src, () => {
+watch(iframeSrc, () => {
   loading.value = true
   error.value = false
 })

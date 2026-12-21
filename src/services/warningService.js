@@ -3,6 +3,7 @@
 // 每个系统独立请求、独立降级：接口不可用只标记来源不可用，不补造业务预警。
 
 import { API_BASE } from '../config/api'
+import { normalizeResearchDetailPath } from '../config/modules'
 import { describeError, requestJson } from './http'
 
 const SEVERITY_MAP = {
@@ -32,38 +33,40 @@ function valueToText(value) {
   }
 }
 
-/* ---------- 科研系统：全院科研风险项目 ---------- */
+/* ---------- 科研系统：标准平台预警接口 ---------- */
 async function loadResearchWarnings() {
-  const data = await requestJson(`${API_BASE.research}/api/admin/risk-projects`)
-  const rows = Array.isArray(data?.data) ? data.data : []
+  const data = await requestJson(`${API_BASE.research}/api/platform/warnings/`)
+  const rows = Array.isArray(data?.items) ? data.items : []
   return rows.slice(0, 20).map((row) => {
-    const high = row.risk_level === '高'
     const daysLeft = row.days_remaining
     const currentValue = daysLeft == null
-      ? `进度 ${row.progress ?? '—'}%`
+      ? '—'
       : (daysLeft < 0 ? `逾期 ${Math.abs(daysLeft)} 天` : `剩余 ${daysLeft} 天`)
+    const detailUrl = normalizeResearchDetailPath(row.detail_url)
 
     return {
-      id: `sub-research-${row.project_id}`,
+      id: row.id || `sub-research-${row.object_id}`,
       category: 'subsystem',
       typeLabel: '科研项目风险预警',
-      severity: high ? 'high' : 'medium',
-      object: row.project_name || row.project_no || '未命名项目',
-      summary: row.risk_reason || '科研系统按项目实际进度与计划结题日期判定风险。',
+      severity: toSeverity(row.severity),
+      object: row.object_name || '未命名项目',
+      summary: row.summary || '科研系统按项目实际进度与计划结题日期判定风险。',
       currentValue,
       threshold: '进度低于 50% 或临近 / 超出计划结题日期',
       triggeredAt: data?.check_date ? `${data.check_date}T00:00:00` : new Date().toISOString(),
-      source: '科研管理系统（admin/risk-projects）',
+      source: '科研管理系统（platform/warnings）',
       dataGrade: '实时业务数据',
       ownerRole: '科研项目负责人',
-      ruleId: `RSK-${row.project_no || row.project_id}`,
-      ruleText: '项目实际进度低于阈值或临近、超出计划结题日期时触发',
+      ruleId: `RSK-${row.object_id}`,
+      ruleText: row.title || '科研项目风险预警',
+      status: toStatus(row.status),
       isDemo: false,
-      explanation: `项目编号 ${row.project_no || '—'}，当前进度 ${row.progress ?? '—'}%，截止日期 ${row.end_date || '—'}，状态 ${row.status || '—'}。`,
+      explanation: row.summary || '科研系统按项目实际进度与计划结题日期计算的预警。',
       actions: [row.suggestion || '核对项目进度与结题安排。', '在原科研系统中确认并处理该风险。'],
       sourceKey: 'research',
       sourceLabel: '科研管理',
-      route: '/research'
+      route: '/research',
+      detailUrl
     }
   })
 }

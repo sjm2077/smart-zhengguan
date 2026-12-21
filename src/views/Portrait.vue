@@ -78,20 +78,46 @@
           </section>
 
           <section v-if="selectedTeacher" class="panel cross-system-panel">
-            <header class="panel-head"><div><h2>跨系统数据聚合</h2><p>按教师姓名关联人事档案、科研数据与教学数据</p></div></header>
+            <header class="panel-head"><div><h2>跨系统数据聚合（按教师工号）</h2><p>以工号为唯一关联依据，聚合人事档案、科研摘要与教学数据</p></div></header>
+            <div class="cross-query-row">
+              <input
+                v-model="crossEmployeeInput"
+                class="cross-input"
+                placeholder="输入教师工号后查询（如 20190001）"
+                @keyup.enter="submitCrossEmployee"
+              />
+              <button class="cross-btn" @click="submitCrossEmployee">按工号查询</button>
+            </div>
+            <div v-if="crossCandidatesLoading" class="empty-small">正在检索科研系统教师候选…</div>
+            <div v-else-if="crossCandidates.length" class="cross-candidates">
+              <span class="cross-candidates-label">候选教师（点击确认工号，不自动按姓名匹配）：</span>
+              <button
+                v-for="item in crossCandidates"
+                :key="item.employeeNo"
+                class="cross-chip"
+                :class="{ active: item.employeeNo === crossEmployeeNo }"
+                @click="chooseCrossCandidate(item)"
+              >
+                {{ item.name }} · {{ item.employeeNo }} · {{ item.department || '院系未标注' }}
+              </button>
+            </div>
+            <div v-if="crossCandidateNote" class="map-note">{{ crossCandidateNote }}</div>
+
             <div v-if="crossSystemLoading" class="empty-small">正在聚合人事 / 科研 / 教学数据…</div>
             <template v-else-if="crossSystem">
               <dl class="public-fields">
                 <div class="wide">
-                  <dt>人事档案</dt>
-                  <dd v-if="crossSystem.hr">{{ crossSystem.hr.name }} · 工号 {{ crossSystem.hr.employeeNo || '—' }} · {{ crossSystem.hr.dept || '院系未标注' }}{{ crossSystem.hr.title ? ' · ' + crossSystem.hr.title : '' }}</dd>
-                  <dd v-else>暂无数据</dd>
+                  <dt>科研摘要（{{ crossEmployeeNo }}）</dt>
+                  <dd v-if="crossSystem.research">
+                    {{ crossSystem.research.name || '—' }} · {{ crossSystem.research.department || '院系未标注' }}{{ crossSystem.research.title ? ' · ' + crossSystem.research.title : '' }}：
+                    项目总量 {{ crossSystem.research.projectCount }} 项（在研 {{ crossSystem.research.ongoingProjects }}）、成果 {{ crossSystem.research.achievementCount }} 项、经费 {{ crossSystem.research.fundTotal }} 万元、总被引 {{ crossSystem.research.totalCitation }}、H 指数 {{ crossSystem.research.hIndex }}、科研合作 {{ crossSystem.research.cooperationCount }}
+                  </dd>
+                  <dd v-else-if="crossResearchSource && !crossResearchSource.ok">科研接口暂不可用：{{ crossResearchSource.error }}</dd>
+                  <dd v-else>未找到该工号对应的科研教师（不按姓名自动匹配）</dd>
                 </div>
                 <div class="wide">
-                  <dt>科研数据</dt>
-                  <dd v-if="crossSystem.research.length">
-                    <span v-for="item in crossSystem.research" :key="item.teacherId">科研教师 · 项目 {{ item.projectCount }} 项 / 成果 {{ item.achievementCount }} 项{{ item.dept ? ' · ' + item.dept : '' }}</span>
-                  </dd>
+                  <dt>人事档案</dt>
+                  <dd v-if="crossSystem.hr">{{ crossSystem.hr.name }} · 工号 {{ crossSystem.hr.employeeNo || '—' }} · {{ crossSystem.hr.dept || '院系未标注' }}{{ crossSystem.hr.title ? ' · ' + crossSystem.hr.title : '' }}</dd>
                   <dd v-else>暂无数据</dd>
                 </div>
                 <div class="wide">
@@ -282,7 +308,7 @@ import {
   Sparkles, TrendingUp, UserRound, UserRoundSearch, UsersRound
 } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
-import { fetchTeacherPortrait } from '../services/portraitService'
+import { fetchTeacherPortrait, fetchTeacherCandidates } from '../services/portraitService'
 import { teacherOriginData, teacherOriginTotal } from '../data/teacherOrigins'
 import teacherScoreDemo from '../../data/portrait_demo/teacher_score_2026_demo.json'
 
@@ -327,11 +353,18 @@ const teacherError = ref('')
 const teacherMeta = ref({})
 const teachers = ref([])
 const selectedTeacher = ref(null)
+const crossEmployeeInput = ref('')
+const crossEmployeeNo = ref('')
+const crossCandidates = ref([])
+const crossCandidatesLoading = ref(false)
+const crossCandidateNote = ref('')
 const crossSystem = ref(null)
 const crossSystemLoading = ref(false)
 const crossSystemSources = ref([])
 let crossSystemSeq = 0
+let crossCandidatesSeq = 0
 const crossSystemUnavailable = computed(() => crossSystemSources.value.filter(source => !source.ok))
+const crossResearchSource = computed(() => crossSystemSources.value.find(source => source.key === 'research') || null)
 const teacherFilters = ref({ keyword: '', title: '', dept: '' })
 const originMapRef = ref(null)
 let originMapChart = null
@@ -430,28 +463,62 @@ watch(selectedTeacher, (teacher) => {
   if (activeTab.value !== 'teacher') return
   renderTeacherRadar()
   renderTeacherScatter()
-  loadCrossSystem(teacher)
+  loadCrossCandidates(teacher)
 })
 
-async function loadCrossSystem(teacher) {
-  const seq = ++crossSystemSeq
-  if (!teacher) {
-    crossSystem.value = null
-    crossSystemSources.value = []
-    crossSystemLoading.value = false
+async function loadCrossCandidates(teacher) {
+  const seq = ++crossCandidatesSeq
+  crossCandidates.value = []
+  crossCandidateNote.value = ''
+  crossCandidatesLoading.value = false
+  crossEmployeeInput.value = ''
+  crossEmployeeNo.value = ''
+  crossSystem.value = null
+  crossSystemSources.value = []
+  crossSystemLoading.value = false
+  if (!teacher) return
+  crossCandidatesLoading.value = true
+  const result = await fetchTeacherCandidates(teacher.name)
+  if (seq !== crossCandidatesSeq) return
+  crossCandidatesLoading.value = false
+  if (!result.ok) {
+    crossCandidateNote.value = '科研教师目录暂不可用：' + result.error + '（可手动输入工号查询）'
     return
   }
+  crossCandidates.value = result.items.slice(0, 6)
+  if (!result.items.length) {
+    crossCandidateNote.value = '科研系统中未找到该姓名教师，请手动输入教师工号查询。'
+  } else {
+    crossCandidateNote.value = '请点击候选教师确认工号后再查询，不按姓名自动关联。'
+  }
+}
+
+function chooseCrossCandidate(candidate) {
+  if (!candidate || !candidate.employeeNo) return
+  crossEmployeeInput.value = candidate.employeeNo
+  queryCrossSystem(candidate.employeeNo)
+}
+
+function submitCrossEmployee() {
+  queryCrossSystem(crossEmployeeInput.value)
+}
+
+async function queryCrossSystem(employeeNo) {
+  const no = String(employeeNo || '').trim()
+  if (!no) return
+  const seq = ++crossSystemSeq
+  crossEmployeeNo.value = no
   crossSystemLoading.value = true
   crossSystem.value = null
   try {
-    const result = await fetchTeacherPortrait({ name: teacher.name })
+    const result = await fetchTeacherPortrait({ employeeNo: no })
     if (seq !== crossSystemSeq) return
     crossSystem.value = result
     crossSystemSources.value = result.sources || []
   } catch (error) {
     if (seq !== crossSystemSeq) return
     crossSystem.value = null
-    crossSystemSources.value = [{ key: 'all', label: '聚合接口', ok: false, error: '请求失败' }]
+    crossSystemSources.value = [{ key: 'all', label: '画像聚合接口', ok: false, error: '请求失败' }]
   } finally {
     if (seq === crossSystemSeq) crossSystemLoading.value = false
   }
@@ -1018,7 +1085,7 @@ watch(activeTab, async tab => {
     return
   }
   if (!teachers.value.length) return
-  loadCrossSystem(selectedTeacher.value)
+  loadCrossCandidates(selectedTeacher.value)
   originMapChart?.dispose(); originMapChart = null
   teacherRadarChart?.dispose(); teacherRadarChart = null
   teacherScatterChart?.dispose(); teacherScatterChart = null
@@ -1682,4 +1749,14 @@ tbody tr:hover { background: rgba(76,164,205,.08); }
   .student-analytics-grid > .panel { grid-column: auto; }
 }
 
+
+.cross-query-row { display: flex; gap: 10px; margin: 8px 0 10px; align-items: center; }
+.cross-input { flex: 1; height: 38px; padding: 0 12px; border-radius: 6px; border: 1px solid rgba(100,216,241,.35); background: rgba(6,24,48,.55); color: #eaf7ff; font-size: 14px; outline: none; }
+.cross-input:focus { border-color: #5fd8f4; }
+.cross-btn { height: 38px; padding: 0 16px; border: 1px solid rgba(100,216,241,.5); border-radius: 6px; background: rgba(24,102,126,.45); color: #dff7ff; font-size: 14px; cursor: pointer; }
+.cross-btn:hover { background: rgba(32,130,158,.6); }
+.cross-candidates { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 6px; }
+.cross-candidates-label { font-size: 12px; color: rgba(210,238,255,.72); }
+.cross-chip { padding: 5px 10px; border: 1px solid rgba(100,216,241,.32); border-radius: 14px; background: rgba(24,102,126,.2); color: #c9f5ff; font-size: 12px; cursor: pointer; }
+.cross-chip:hover, .cross-chip.active { border-color: #5fd8f4; background: rgba(32,130,158,.38); color: #ffffff; }
 </style>

@@ -80,6 +80,8 @@
           </div>
           <footer class="card-actions">
             <button v-if="warning.category === 'student'" @click="openPortrait(warning)"><UserRoundSearch :size="15" />查看画像</button>
+            <button v-if="warning.detailUrl" @click="openSource(warning)"><ExternalLink :size="15" />进入科研项目</button>
+            <button v-else-if="warning.category === 'subsystem' && warning.route" @click="openSource(warning)"><ExternalLink :size="15" />进入原系统</button>
             <button @click="openDialog('evidence', warning)"><FileSearch :size="15" />查看依据</button>
             <button @click="openDialog('explanation', warning)"><BrainCircuit :size="15" />规则解释</button>
             <button class="process" :class="{ done: warning.status === '已处理' }" @click="toggleStatus(warning)">
@@ -124,9 +126,11 @@ import {
   AlertTriangle, BrainCircuit, Check, CircleCheckBig, Clock3, DatabaseZap, ExternalLink,
   ChartNoAxesCombined, FileSearch, LoaderCircle, RefreshCw, ServerCrash, ShieldCheck, TrendingUp, UserRoundSearch, X
 } from '@lucide/vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { fetchSubsystemWarnings } from '../services/warningService'
 
+const router = useRouter()
 const authStore = useAuthStore()
 const uid = computed(() => authStore.userInfo?.username || String(authStore.userInfo?.id || 'guest'))
 const statusKey = computed(() => 'zg:warning:status:v1:' + uid.value)
@@ -374,6 +378,14 @@ function openPortrait(warning) {
   const params = new URLSearchParams({ tab: 'student' })
   if (warning?.object) params.set('student', warning.object.split(' · ').at(-1) || '')
   window.location.href = '/portrait?' + params.toString()
+}
+function openSource(warning) {
+  if (!warning) return
+  if (warning.detailUrl && warning.route) {
+    router.push({ path: warning.route, query: { open: warning.detailUrl } })
+    return
+  }
+  if (warning.route) router.push(warning.route)
 }
 onMounted(() => {
   if (new URLSearchParams(window.location.search).get('scope') === 'student') activeCategory.value = 'student'

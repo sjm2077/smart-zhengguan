@@ -1,6 +1,6 @@
 // 主门户教师综合画像服务
-// 以教师工号（或姓名）为查询条件，聚合人事基本档案、科研项目成果、教学授课信息。
-// 各来源独立请求、独立降级；某个系统没有数据时返回空，不使用模拟数据。
+// 以教师工号（employee_no）作为跨系统关联唯一依据，不再按姓名自动匹配教师。
+// 科研数据来自科研系统标准接口：/api/platform/teachers/ 与 /api/platform/teachers/{employee_no}/summary/
 
 import { API_BASE } from '../config/api'
 import { describeError, requestJson } from './http'
@@ -32,34 +32,57 @@ function buildHrSummary(person) {
   }
 }
 
-async function lookupHr(employeeNo, name) {
+async function lookupHr(employeeNo) {
   const personnel = await loadPersonnel()
-  const byNo = employeeNo && personnel.find((item) => String(item.id || '') === String(employeeNo))
-  if (byNo) return buildHrSummary(byNo)
-  const byName = name && personnel.find((item) => String(item.name || '') === String(name))
-  return buildHrSummary(byName) || null
+  const match = personnel.find((item) => String(item.id || '') === String(employeeNo))
+  return buildHrSummary(match) || null
 }
 
-async function lookupResearch(name) {
-  if (!name) return []
-  const data = await requestJson(`${API_BASE.research}/api/workbench/search?type=teacher&keyword=${encodeURIComponent(name)}&page_size=5`)
-  const rows = Array.isArray(data?.rows) ? data.rows : []
-  return rows
-    .filter((row) => !name || String(row.real_name || '') === String(name))
-    .map((row) => ({
-      teacherId: row.id,
-      name: row.real_name,
-      dept: row.dept || '',
-      title: row.title || '',
-      projectCount: row.project_count ?? 0,
-      achievementCount: row.achievement_count ?? 0
-    }))
+function normalizeTeacher(item) {
+  return {
+    employeeNo: item.employee_no || '',
+    name: item.name || '',
+    department: item.department || '',
+    title: item.title || '',
+    projectCount: Number(item.project_count ?? 0),
+    ongoingProjects: Number(item.ongoing_projects ?? 0),
+    achievementCount: Number(item.achievement_count ?? 0),
+    fundTotal: Number(item.fund_total ?? 0),
+    totalCitation: Number(item.total_citation ?? 0),
+    hIndex: Number(item.h_index ?? 0),
+    cooperationCount: Number(item.cooperation_count ?? 0)
+  }
 }
 
-async function lookupTeaching(employeeNo, name) {
-  const keyword = employeeNo || name
-  if (!keyword) return []
-  const data = await requestJson(`${API_BASE.teaching}/api/teachers/?search=${encodeURIComponent(keyword)}&page_size=5`)
+/**
+ * 按姓名检索科研教师候选（仅用于列出候选者，由用户确认工号，不自动匹配）
+ */
+export async function fetchTeacherCandidates(name) {
+  const keyword = String(name || '').trim()
+  if (!keyword) return { items: [], ok: true, error: '' }
+  try {
+    const data = await requestJson(`${API_BASE.research}/api/platform/teachers/?q=${encodeURIComponent(keyword)}`)
+    const items = Array.isArray(data?.items) ? data.items : []
+    return { items: items.map(normalizeTeacher), ok: true, error: '' }
+  } catch (error) {
+    return { items: [], ok: false, error: describeError(error) }
+  }
+}
+
+async function lookupResearchSummary(employeeNo) {
+  try {
+    const data = await requestJson(`${API_BASE.research}/api/platform/teachers/${encodeURIComponent(employeeNo)}/summary/`)
+    return { found: true, teacher: normalizeTeacher(data || {}) }
+  } catch (error) {
+    // 404=该工号在科研系统无教师记录（未找到，不是零值）；其它错误按来源不可用处理
+    if (error.status === 404) return { found: false, teacher: null }
+    throw error
+  }
+}
+
+async function lookupTeaching(employeeNo) {
+  if (!employeeNo) return []
+  const data = await requestJson(`${API_BASE.teaching}/api/teachers/?search=${encodeURIComponent(employeeNo)}&page_size=5`)
   const rows = Array.isArray(data?.results) ? data.results : []
   return rows.map((row) => ({
     id: row.id,
@@ -71,33 +94,50 @@ async function lookupTeaching(employeeNo, name) {
 }
 
 /**
- * 获取教师综合画像
- * @param {{ employeeNo?: string, name?: string }} query
- * @returns {{ identity, hr, research, teaching, sources }}
+ * 按教师工号获取跨系统画像
+ * @param {{ employeeNo: string }} query
+ * @returns {{ identity, hr, research, researchFound, teaching, sources }}
  */
-export async function fetchTeacherPortrait({ employeeNo = '', name = '' } = {}) {
-  const identity = { employeeNo: String(employeeNo || '').trim(), name: String(name || '').trim() }
-  if (!identity.employeeNo && !identity.name) {
-    return { identity, hr: null, research: [], teaching: [], sources: [] }
+export async function fetchTeacherPortrait({ employeeNo = '' } = {}) {
+  const no = String(employeeNo || '').trim()
+  const identity = { employeeNo: no }
+  if (!no) {
+    return { identity, hr: null, research: null, researchFound: false, teaching: [], sources: [] }
   }
 
   const defs = [
-    { key: 'hr', label: '人事系统', load: () => lookupHr(identity.employeeNo, identity.name) },
-    { key: 'research', label: '科研管理', load: () => lookupResearch(identity.name) },
-    { key: 'teaching', label: '教学管理', load: () => lookupTeaching(identity.employeeNo, identity.name) }
+    { key: 'hr', label: '人事系统', load: () => lookupHr(no) },
+    { key: 'research', label: '科研管理', load: () => lookupResearchSummary(no) },
+    { key: 'teaching', label: '教学管理', load: () => lookupTeaching(no) }
   ]
   const settled = await Promise.allSettled(defs.map((def) => def.load()))
 
-  const result = { identity, hr: null, research: [], teaching: [], sources: [] }
+  const result = { identity, hr: null, research: null, researchFound: false, teaching: [], sources: [] }
   settled.forEach((item, index) => {
     const def = defs[index]
     if (item.status === 'fulfilled') {
-      result[def.key] = item.value ?? (def.key === 'hr' ? null : [])
-      const count = def.key === 'hr' ? (result.hr ? 1 : 0) : (Array.isArray(result[def.key]) ? result[def.key].length : 0)
-      result.sources.push({ key: def.key, label: def.label, ok: true, count })
+      if (def.key === 'research') {
+        const lookup = item.value || {}
+        result.research = lookup.teacher || null
+        result.researchFound = !!lookup.found
+        result.sources.push({ key: 'research', label: def.label, ok: true, count: result.research ? 1 : 0, notFound: !lookup.found })
+      } else if (def.key === 'hr') {
+        result.hr = item.value ?? null
+        result.sources.push({ key: 'hr', label: def.label, ok: true, count: result.hr ? 1 : 0 })
+      } else {
+        result.teaching = Array.isArray(item.value) ? item.value : []
+        result.sources.push({ key: 'teaching', label: def.label, ok: true, count: result.teaching.length })
+      }
+    } else if (def.key === 'research') {
+      result.research = null
+      result.researchFound = false
+      result.sources.push({ key: 'research', label: def.label, ok: false, count: 0, error: describeError(item.reason) })
+    } else if (def.key === 'hr') {
+      result.hr = null
+      result.sources.push({ key: 'hr', label: def.label, ok: false, count: 0, error: describeError(item.reason) })
     } else {
-      result[def.key] = def.key === 'hr' ? null : []
-      result.sources.push({ key: def.key, label: def.label, ok: false, count: 0, error: describeError(item.reason) })
+      result.teaching = []
+      result.sources.push({ key: 'teaching', label: def.label, ok: false, count: 0, error: describeError(item.reason) })
     }
   })
   return result
