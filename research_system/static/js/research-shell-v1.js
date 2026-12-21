@@ -12,7 +12,7 @@
       series:Object.entries(groups).map(([name,data])=>({name,type:'scatter',data,symbolSize:v=>10+Math.max(0,Math.min(100,v[2]))*.16,itemStyle:{opacity:.72,borderColor:'#fff',borderWidth:1},emphasis:{scale:1.3}}))};
   };
   function activate(){
-    const path=location.pathname;
+    const path=location.pathname==='/research-app/'?'/':location.pathname;
     const active=path==='/project-detail/'?'/project/':path==='/achievement-detail/'?'/achievement/':path;
     document.querySelectorAll('.research-sidebar [data-route]').forEach(el=>{
       const yes=el.dataset.route===active;

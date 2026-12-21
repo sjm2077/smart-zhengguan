@@ -32,6 +32,8 @@ urlpatterns = [
     path('api/', include('api.urls')),
     path('real-research/', RedirectView.as_view(url='/achievement/#archive-analytics', permanent=False), name='real_research_page'),
     path('', views.index, name='index'),
+    # A stable home URL for both direct access and the portal's same-origin proxy.
+    path('research-app/', views.index, name='research_embedded_home'),
     path('research-query/', views.research_query_page, name='research_query_page'),
     path('project-detail/', views.project_overview_page, name='project_overview_page'),
     path('project/', display_read(views.project_page), name='project_page'),

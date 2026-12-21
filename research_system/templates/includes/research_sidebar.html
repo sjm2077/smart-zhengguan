@@ -1,5 +1,5 @@
 <nav class="sidebar research-sidebar" aria-label="科研系统导航">
-  <a class="menu-item" href="/" data-route="/"><i class="fa fa-dashboard"></i>科研总览</a>
+  <a class="menu-item" href="/research-app/" data-route="/"><i class="fa fa-dashboard"></i>科研总览</a>
   <a class="menu-item" href="/project/" data-route="/project/"><i class="fa fa-folder-open"></i>科研项目</a>
   <a class="menu-item" href="/fund/" data-route="/fund/"><i class="fa fa-money"></i>科研经费</a>
   <a class="menu-item" href="/achievement/" data-route="/achievement/"><i class="fa fa-trophy"></i>科研成果</a>
@@ -22,7 +22,7 @@
             document.documentElement.dataset.projectDataMode='showcase';
             // Keep the presentation canvas clean; identify the session in the tab and exports.
             if(!document.title.includes('课程演示'))document.title += ' · 课程演示';
-            if(location.pathname==='/'){const title=document.querySelector('#rankChart')?.parentElement?.querySelector('.card-title');if(title)title.textContent='项目负责人主持项目 TOP10';}
+            if(['/','/research-app/'].includes(location.pathname)){const title=document.querySelector('#rankChart')?.parentElement?.querySelector('.card-title');if(title)title.textContent='项目负责人主持项目 TOP10';}
             // Disable editing through the display UI; server-side save APIs also use formal scope only.
             const guard=e=>{const button=e.target.closest('button,a');if(!button)return;const t=button.textContent.trim(),fn=button.getAttribute('onclick')||'';
                 if((location.pathname==='/project/'||location.pathname==='/fund/')&&(/新增|新建|登记经费|编辑项目|^编辑$/.test(t)||/editFundDetail|openFundModal\('create'/.test(fn))){
