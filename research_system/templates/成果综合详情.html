@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/static/css/research-final-polish-v4.css?v=20261123-v4">
 <link rel="stylesheet" href="/static/css/research-achievement-overview-v1.css?v=20261123-ad1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
+<link rel="stylesheet" href="/static/css/research-shell-v1.css?v=2">
 </head>
 <body>
 <div class="top-nav">
@@ -23,21 +24,7 @@
   </div>
 </div>
 <div class="container">
-  <div class="sidebar">
-    <div class="menu-item" onclick="location.href='/'"><i class="fa fa-dashboard"></i> 科研总览</div>
-    <div class="menu-item" onclick="location.href='/research-query/'"><i class="fa fa-search"></i> 综合查询</div>
-    <div class="menu-item" onclick="location.href='/project/'"><i class="fa fa-folder-open"></i> 科研项目</div>
-    <div class="menu-item" onclick="location.href='/fund/'"><i class="fa fa-money"></i> 科研经费</div>
-    <div class="menu-item active" onclick="location.href='/achievement/'"><i class="fa fa-trophy"></i> 科研成果</div>
-    <div class="menu-item" onclick="goToSmartAnalysis()"><i class="fa fa-lightbulb-o"></i> 智能分析</div>
-    <div class="menu-item" onclick="toggleSubmenu(this)"><i class="fa fa-book"></i> 学科分析<i class="fa fa-angle-down" style="margin-left:auto;"></i></div>
-    <div class="submenu">
-      <div class="menu-item" onclick="location.href='/dept/science/'"><i class="fa fa-angle-right"></i> 科学社会主义系</div>
-      <div class="menu-item" onclick="location.href='/dept/political/'"><i class="fa fa-angle-right"></i> 政治学系</div>
-      <div class="menu-item" onclick="location.href='/dept/international/'"><i class="fa fa-angle-right"></i> 国际政治系</div>
-      <div class="menu-item" onclick="location.href='/dept/public/'"><i class="fa fa-angle-right"></i> 公共管理系</div>
-    </div>
-  </div>
+  {% include "includes/research_sidebar.html" %}
   <main class="content achievement-overview-page">
     <div class="achievement-overview-head">
       <div>
@@ -85,5 +72,6 @@
 <script src="/static/js/research-achievement-overview-v1.js?v=20261123-ad1"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
     <script src="/static/js/research-detail-navigation-v1.js?v=20261123-v1"></script>
+<script src="/static/js/research-shell-v1.js?v=3"></script>
 </body>
 </html>

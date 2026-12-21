@@ -46,3 +46,9 @@ smartzhengguan/backups/
 
 # 外部克隆项目，保持本地独立
 教学系统/frontend/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.bak
+.venv/
+venv/
