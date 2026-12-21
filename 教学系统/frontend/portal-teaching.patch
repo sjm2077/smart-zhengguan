@@ -1,0 +1,213 @@
+diff --git a/src/components/Header.vue b/src/components/Header.vue
+index 8840a25..9bbb01c 100644
+--- a/src/components/Header.vue
++++ b/src/components/Header.vue
+@@ -221,6 +221,10 @@ const handleNotificationClick = (item) => {
+   noticeReadIds.value.add(item.id)
+   persistReadState()
+   showNotifications.value = false
++  if (typeof item.teachingSource === 'string' && item.teachingSource.startsWith('https://pspa.sdu.edu.cn/')) {
++    window.open(item.teachingSource, '_blank', 'noopener,noreferrer')
++    return
++  }
+   if (item.route) {
+     router.push(item.route)
+   }
+diff --git a/src/components/SearchBar.vue b/src/components/SearchBar.vue
+index 2f81b37..d2303e2 100644
+--- a/src/components/SearchBar.vue
++++ b/src/components/SearchBar.vue
+@@ -225,6 +225,10 @@ const selectItem = (item) => {
+   dataSources.value = []
+   dataLoading.value = false
+   emit('select', item)
++  if (typeof item.teachingSource === 'string' && item.teachingSource.startsWith('https://pspa.sdu.edu.cn/')) {
++    window.open(item.teachingSource, '_blank', 'noopener,noreferrer')
++    return
++  }
+   if (item.resultType === 'data') {
+     if (!item.route) return
+     if (item.detailUrl) {
+diff --git a/src/services/noticeService.js b/src/services/noticeService.js
+index c9c7c85..ffabda9 100644
+--- a/src/services/noticeService.js
++++ b/src/services/noticeService.js
+@@ -45,17 +45,11 @@ async function loadPspaNotices(limit) {
+ }
+ 
+ async function loadTeachingNotices(limit) {
+-  const data = await requestJson(`${API_BASE.teaching}/api/notices/?page_size=${limit}&ordering=-created_at`)
+-  const rows = Array.isArray(data?.results) ? data.results : []
+-  return rows.map((row) => ({
+-    id: `teaching-${row.id}`,
+-    icon: '📚',
+-    title: row.title || '教学通知',
+-    description: plainText(row.content) || (row.notice_type ? `${row.notice_type}通知` : '教学管理通知'),
+-    time: row.created_at || '',
+-    sourceKey: 'teaching',
+-    sourceLabel: '教学管理',
+-    route: '/teaching'
++  const data = await requestJson(`${API_BASE.teaching}/api/platform/notices/?limit=${limit}`)
++  if (data.meta?.available === false) throw new Error(data.meta.reason)
++  return data.items.map(row => ({
++    id: 'teaching-' + row.id, icon: '📚', title: row.title, description: row.description,
++    time: row.time, sourceKey: 'teaching', sourceLabel: '教学管理', teachingSource: row.sourceUrl, route: '/teaching'
+   }))
+ }
+ 
+diff --git a/src/services/platformSearch.js b/src/services/platformSearch.js
+index 1415375..d2c79ef 100644
+--- a/src/services/platformSearch.js
++++ b/src/services/platformSearch.js
+@@ -78,61 +78,13 @@ async function searchHr(keyword) {
+ 
+ /* ---------- 教学系统：教师 / 学生 / 课程搜索（DRF search 过滤） ---------- */
+ async function searchTeaching(keyword) {
+-  const q = encodeURIComponent(keyword)
+-  const base = `${API_BASE.teaching}/api`
+-  const settled = await Promise.allSettled([
+-    requestJson(`${base}/teachers/?search=${q}&page_size=3`),
+-    requestJson(`${base}/students/?search=${q}&page_size=3`),
+-    requestJson(`${base}/courses/?search=${q}&page_size=3`)
+-  ])
+-  const fulfilled = settled.filter((item) => item.status === 'fulfilled')
+-  if (!fulfilled.length) throw settled[0].reason
+-
+-  const items = []
+-  const [teachers, students, courses] = settled
+-  if (teachers.status === 'fulfilled') {
+-    for (const row of (teachers.value?.results || []).slice(0, 3)) {
+-      items.push({
+-        id: `teaching-teacher-${row.id}`,
+-        icon: '📚',
+-        system: 'teaching',
+-        systemLabel: '教学管理',
+-        kindLabel: '教师',
+-        title: safeText(row.name) || '未命名教师',
+-        subtitle: `工号 ${safeText(row.teacher_no) || '—'}${row.college_name ? ` · ${row.college_name}` : ''}`,
+-        route: '/teaching'
+-      })
+-    }
+-  }
+-  if (students.status === 'fulfilled') {
+-    for (const row of (students.value?.results || []).slice(0, 3)) {
+-      items.push({
+-        id: `teaching-student-${row.id}`,
+-        icon: '📚',
+-        system: 'teaching',
+-        systemLabel: '教学管理',
+-        kindLabel: '学生',
+-        title: safeText(row.name) || '未命名学生',
+-        subtitle: `学号 ${safeText(row.student_no) || '—'}${row.class_name ? ` · ${row.class_name}` : ''}`,
+-        route: '/teaching'
+-      })
+-    }
+-  }
+-  if (courses.status === 'fulfilled') {
+-    for (const row of (courses.value?.results || []).slice(0, 3)) {
+-      items.push({
+-        id: `teaching-course-${row.id}`,
+-        icon: '📚',
+-        system: 'teaching',
+-        systemLabel: '教学管理',
+-        kindLabel: '课程',
+-        title: safeText(row.name) || '未命名课程',
+-        subtitle: `课程编号 ${safeText(row.code) || '—'}${row.college_name ? ` · ${row.college_name}` : ''}`,
+-        route: '/teaching'
+-      })
+-    }
+-  }
+-  return items
++  const data = await requestJson(`${API_BASE.teaching}/api/platform/search/?q=${encodeURIComponent(keyword)}&limit=10`)
++  if (data.meta?.available === false) throw new Error(data.meta.reason)
++  return data.items.map(row => ({
++    id: 'teaching-' + row.id, icon: '📚', system: 'teaching', systemLabel: '教学管理',
++    kindLabel: row.typeLabel, title: row.title, subtitle: row.subtitle,
++    teachingSource: row.sourceUrl, route: '/teaching'
++  }))
+ }
+ 
+ /* ---------- 研究生系统：统一搜索 ---------- */
+diff --git a/src/services/portraitService.js b/src/services/portraitService.js
+index f90f2cd..a6fb7f1 100644
+--- a/src/services/portraitService.js
++++ b/src/services/portraitService.js
+@@ -82,15 +82,15 @@ async function lookupResearchSummary(employeeNo) {
+ 
+ async function lookupTeaching(employeeNo) {
+   if (!employeeNo) return []
+-  const data = await requestJson(`${API_BASE.teaching}/api/teachers/?search=${encodeURIComponent(employeeNo)}&page_size=5`)
+-  const rows = Array.isArray(data?.results) ? data.results : []
+-  return rows.map((row) => ({
+-    id: row.id,
+-    teacherNo: row.teacher_no || '',
+-    name: row.name || '',
+-    college: row.college_name || '',
+-    email: row.email || ''
+-  }))
++  try {
++    const row = await requestJson(`${API_BASE.teaching}/api/platform/teachers/${encodeURIComponent(employeeNo)}/summary/`)
++    if (row.employee_no !== String(employeeNo) || row.is_demo !== false) return []
++    return [{ id: row.id, teacherNo: row.employee_no, name: row.name, college: row.college_name,
++      term: row.semester, classes: row.class_count, courses: row.course_count }]
++  } catch (error) {
++    if (error.status === 404) return []
++    throw error
++  }
+ }
+ 
+ /**
+diff --git a/src/services/warningService.js b/src/services/warningService.js
+index 8ad6488..ffb695b 100644
+--- a/src/services/warningService.js
++++ b/src/services/warningService.js
+@@ -73,30 +73,12 @@ async function loadResearchWarnings() {
+ 
+ /* ---------- 教学系统：AI 学业预警 ---------- */
+ async function loadTeachingWarnings() {
+-  const data = await requestJson(`${API_BASE.teaching}/api/ai/warnings/?limit=20`)
+-  const rows = Array.isArray(data?.results) ? data.results : []
+-  return rows.slice(0, 20).map((row) => ({
+-    id: `sub-teaching-${row.id}`,
+-    category: 'subsystem',
+-    typeLabel: '教学学业预警',
+-    severity: toSeverity(row.severity),
+-    object: row.title || '教学预警事项',
+-    summary: row.description || '教学系统按学业规则识别的预警事项。',
+-    currentValue: row.status_label || valueToText(row.status),
+-    threshold: `按规则 ${row.rule_code || '—'} 判定`,
+-    triggeredAt: row.created_at || row.updated_at || new Date().toISOString(),
+-    source: '教学管理系统（ai/warnings）',
+-    dataGrade: '实时业务数据',
+-    ownerRole: row.handler || '教学管理员 / 辅导员',
+-    ruleId: row.rule_code || `TCH-${row.id}`,
+-    ruleText: row.title || '教学学业风险规则',
+-    status: toStatus(row.status, row.source_cleared_at),
+-    isDemo: false,
+-    explanation: row.description || '该事项由教学系统 AI 预警规则生成。',
+-    actions: ['进入教学管理系统查看预警详情并处理。', '处理完成后回到门户刷新获取最新状态。'],
+-    sourceKey: 'teaching',
+-    sourceLabel: '教学管理',
+-    route: '/teaching'
++  const data = await requestJson(`${API_BASE.teaching}/api/platform/warnings/?limit=100`)
++  if (data.meta?.available !== true) throw new Error(data.meta?.reason || '教学预警尚未接入')
++  return data.items.map(row => ({
++    ...row, id: 'sub-teaching-' + row.id, category: 'subsystem', source: '本科教学运行（按规则分组）',
++    dataGrade: '核验汇总', status: toStatus(row.status), severity: toSeverity(row.severity),
++    detailUrl: undefined, sourceKey: 'teaching', sourceLabel: '教学管理', route: '/teaching'
+   }))
+ }
+ 
+diff --git a/src/views/Portrait.vue b/src/views/Portrait.vue
+index d3462d1..7840e75 100644
+--- a/src/views/Portrait.vue
++++ b/src/views/Portrait.vue
+@@ -123,7 +123,7 @@
+                 <div class="wide">
+                   <dt>教学数据</dt>
+                   <dd v-if="crossSystem.teaching.length">
+-                    <span v-for="item in crossSystem.teaching" :key="item.id">教学教师 · {{ item.name }}{{ item.teacherNo ? '（工号 ' + item.teacherNo + '）' : '' }}{{ item.college ? ' · ' + item.college : '' }}</span>
++                    <span v-for="item in crossSystem.teaching" :key="item.id">教学教师 · {{ item.name }}{{ item.teacherNo ? '（工号 ' + item.teacherNo + '）' : '' }}{{ item.college ? ' · ' + item.college : '' }} · {{ item.term }} · {{ item.classes == null ? '暂无核验授课记录' : item.courses + ' 门课 / ' + item.classes + ' 个教学班' }}</span>
+                   </dd>
+                   <dd v-else>暂无数据</dd>
+                 </div>

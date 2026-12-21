@@ -111,6 +111,19 @@ export function getDashboardAlerts(): Promise<{ results: DashboardAlertItem[] }>
   return api.get("/dashboard/alerts/") as unknown as Promise<{ results: DashboardAlertItem[] }>;
 }
 
+// TEACHING_WARNING_UNIFY_V1: only the management dashboard uses this unified read-only preview.
+export interface UnifiedWarningPreview {
+  semester: { id: number; name: string } | null;
+  demo_data?: boolean;
+  rule_total: number;
+  rules_complete: boolean;
+  rule_preview: Array<{ key: string; severity: string; title: string; description: string }>;
+}
+
+export function getUnifiedWarningPreview(): Promise<UnifiedWarningPreview> {
+  return api.get("/ai/overview/") as unknown as Promise<UnifiedWarningPreview>;
+}
+
 /** GET /api/dashboard/live-feed/ */
 export function getDashboardLiveFeed(params?: { limit?: number }): Promise<{ results: DashboardLiveItem[] }> {
   return api.get("/dashboard/live-feed/", { params }) as unknown as Promise<{ results: DashboardLiveItem[] }>;
