@@ -1,24 +1,28 @@
 """Read-only research source APIs, independent of legacy/demo analytics."""
 import re
+import csv
 from collections import Counter, defaultdict
 from itertools import combinations
 from urllib.parse import urlsplit
 
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_GET
 
-from .models import ResearchPaper, ResearchPaperAuthor, TeacherEducation, User
+from .models import ResearchPaper, ResearchPaperAuthor, TeacherEducation, User, Dept
+from .year_scope import DISPLAY_YEARS
 from .research_data import canonical_author_pairs, canonical_papers
 
 
 TYPE_LABELS = {
-    "unclassified": "未标记类型", "paper": "论文（来源标记）",
+    "unclassified": "其他科研记录", "paper": "期刊论文",
     "book": "著作", "translation": "译著", "award": "奖项",
     "project": "项目", "conflicting": "类型待核",
+    "report": "研究报告", "consultation": "决策咨询", "standard": "标准",
 }
 _TAGS = {"论文": "paper", "著作": "book", "编著": "book",
-         "译著": "translation", "奖项": "award", "项目": "project"}
-_TAG_RE = re.compile(r"[\[【]\s*(论文|著作|编著|译著|奖项|项目)\s*[\]】]")
+         "译著": "translation", "奖项": "award", "项目": "project",
+         "研究报告": "report", "决策咨询": "consultation", "标准": "standard"}
+_TAG_RE = re.compile(r"[\[【]\s*(论文|著作|编著|译著|奖项|项目|研究报告|决策咨询|标准)\s*[\]】]")
 SCOPE = "canonical_imported_records"
 FIELDS = ("id", "duplicate_of_id", "title", "authors_raw", "journal",
           "publish_date", "publish_year", "keywords", "doi", "source_flags")
@@ -29,14 +33,26 @@ def roster():
 
 
 def teacher_payload(teacher):
-    return {"employee_no": teacher.employee_no, "name": teacher.real_name,
+    return {"id": teacher.pk, "employee_no": teacher.employee_no, "name": teacher.real_name,
             "title": teacher.title, "department": teacher.dept.dept_name if teacher.dept else ""}
 
 
 def record_type(sources):
     tags = {_TAGS[tag] for row in sources for field in ("authors_raw", "title")
             for tag in _TAG_RE.findall(row[field] or "")}
-    return "conflicting" if len(tags) > 1 else next(iter(tags), "unclassified")
+    if len(tags) > 1:
+        return "conflicting"
+    if tags:
+        kind = next(iter(tags))
+        if kind == "book" and any(re.search(r"著[，,、 ]*[^，,、]{2,12}译(?:$|[，,、])", r.get("authors_raw", "")) for r in sources):
+            return "translation"
+        return kind
+    # Journal metadata or explicit paper/abstract source identifies a paper,
+    # not a journal tier or a citation count.
+    if any((row.get("journal") or "").strip() or "论文全文摘要表" in (row.get("source_flags") or "")
+           for row in sources):
+        return "paper"
+    return "unclassified"
 
 
 class Snapshot:
@@ -69,6 +85,13 @@ class Snapshot:
                                          "publish_date", "publish_year", "keywords", "doi")},
                 "record_type": kind, "record_type_label": TYPE_LABELS[kind],
                 "source_count": len(self.sources[pk]), "linked_teachers": self.authors(pk)}
+
+    def matches_text(self, pk, query):
+        q = query.strip().casefold()
+        return not q or any(q in (row[field] or "").casefold() for row in self.sources[pk]
+                            for field in ("title", "authors_raw", "journal", "keywords", "doi")) or any(
+            q in self.teachers[tid].real_name.casefold() or q in self.teachers[tid].employee_no.casefold()
+            for tid in self.author_ids.get(pk, ()))
 
     def sorted_ids(self, ids):
         return sorted(ids, key=lambda pk: (-(self.records[pk]["publish_year"] or 0),
@@ -117,6 +140,9 @@ def overview(request):
     matched_count = education.count()
     teachers_with_records = set().union(*snap.author_ids.values())
     return response({
+        "available_years": DISPLAY_YEARS,
+        "departments": list(Dept.objects.order_by("dept_name").values_list("dept_name",flat=True)),
+        "record_types": [{"type":k,"label":v} for k,v in TYPE_LABELS.items()],
         "raw_records": raw_count, "canonical_records": len(snap.records),
         "marked_duplicates": ResearchPaper.objects.filter(duplicate_of__isnull=False).count(),
         "raw_author_links": ResearchPaperAuthor.objects.count(),
@@ -146,8 +172,20 @@ def records(request):
     if len(q) > 300:
         return error("q 参数过长")
     employee_no = request.GET.get("employee_no", "").strip()
+    dept = request.GET.get("dept", "").strip()
+    try:
+        teacher_id = positive_int(request, "teacher_id", None, 2147483647)
+    except ValueError as exc:
+        return error(str(exc))
     snap = Snapshot()
     ids = set(snap.records)
+    if request.GET.get("record_scope") == "achievement":
+        ids = {pk for pk in ids if snap.types[pk] != "project"}
+    if dept or teacher_id is not None:
+        teacher_ids = {pk for pk,t in snap.teachers.items()
+                       if (not dept or (t.dept and t.dept.dept_name == dept))
+                       and (teacher_id is None or pk == teacher_id)}
+        ids = {pk for pk in ids if snap.author_ids.get(pk,set()) & teacher_ids}
     if employee_no:
         teacher_ids = {pk for pk, t in snap.teachers.items() if t.employee_no == employee_no}
         if not teacher_ids:
@@ -158,16 +196,29 @@ def records(request):
     if kind:
         ids = {pk for pk in ids if snap.types.get(pk, "unclassified") == kind}
     if q:
-        def matches(pk):
-            return any(q in (row[field] or "").casefold() for row in snap.sources[pk]
-                       for field in ("title", "authors_raw", "journal", "keywords", "doi")) or any(
-                q in snap.teachers[tid].real_name.casefold() or
-                q in snap.teachers[tid].employee_no.casefold()
-                for tid in snap.author_ids.get(pk, ()))
-        ids = {pk for pk in ids if matches(pk)}
+        ids = {pk for pk in ids if snap.matches_text(pk, q)}
     ranked = snap.sorted_ids(ids)
+    if request.GET.get("format") == "csv":
+        result = HttpResponse(content_type="text/csv; charset=utf-8")
+        result["Content-Disposition"] = 'attachment; filename="research-achievements.csv"'
+        result.write("\ufeff")
+        writer = csv.writer(result)
+        def safe(value):
+            value = "" if value is None else str(value)
+            return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t","\r","\n")) else value
+        writer.writerow(["成果名称","作者","所属系别","成果类型","发表年份","期刊/来源","关键词","DOI"])
+        for pk in ranked:
+            item = snap.item(pk)
+            teachers = item["linked_teachers"]
+            writer.writerow([safe(v) for v in (item["title"],item["authors_raw"] or "、".join(t["name"] for t in teachers),
+                "、".join(sorted({t["department"] for t in teachers if t["department"]})),
+                item["record_type_label"],item["publish_year"],item["journal"],item["keywords"],item["doi"])])
+        return result
     start = (page - 1) * page_size
     return response({"total": len(ranked), "page": page, "page_size": page_size,
+                     "matched_teachers": len(set().union(*(snap.author_ids.get(pk,set()) for pk in ranked))),
+                     "author_pairs": sum(len(snap.author_ids.get(pk,())) for pk in ranked),
+                     **distribution(snap, ranked),
                      "items": [snap.item(pk) for pk in ranked[start:start+page_size]]})
 
 

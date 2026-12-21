@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -415,9 +415,8 @@
             align-items: stretch;
         }
 
-        .fund-core-grid .card {
-            min-width: 0;
-        }
+        .fund-core-grid .card { min-width: 0; }
+        .fund-core-grid .card:last-child {grid-column:1/-1}
 
         .fund-core-grid .chart {
             height: 340px !important;
@@ -434,6 +433,7 @@
     <link rel="stylesheet" href="/static/css/research-final-polish-v4.css?v=20261123-v4">
     <link rel="stylesheet" href="/static/css/research-navigation-unify-v1.css?v=20261123-nav1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
+<link rel="stylesheet" href="/static/css/research-shell-v1.css?v=2">
 </head>
 <body>
 
@@ -456,47 +456,7 @@
     </div>
 
     <div class="container">
-        <div class="sidebar">
-    <div class="menu-item" onclick="location.href='/'">
-        <i class="fa fa-dashboard"></i> 科研总览
-    </div>
-            <div class="menu-item" onclick="location.href='/research-query/'">
-                <i class="fa fa-search"></i> 综合查询
-            </div>
-
-    <div class="menu-item" onclick="location.href='/project/'">
-        <i class="fa fa-folder-open"></i> 科研项目
-    </div>
-    <div class="menu-item" onclick="location.href='/fund/'">
-        <i class="fa fa-money"></i> 科研经费
-    </div>
-    <div class="menu-item" onclick="location.href='/achievement/'">
-        <i class="fa fa-trophy"></i> 科研成果
-    </div>
-    <div class="menu-item" onclick="goToSmartAnalysis()">
-        <i class="fa fa-lightbulb-o"></i> 智能分析
-    </div>
-
-    <!-- 子学科菜单 -->
-    <div class="menu-item" onclick="toggleSubmenu(this)">
-        <i class="fa fa-book"></i> 学科分析
-        <i class="fa fa-angle-down" style="margin-left:auto;"></i>
-    </div>
-    <div class="submenu">
-        <div class="menu-item" onclick="location.href='/dept/science/'">
-            <i class="fa fa-angle-right"></i> 科学社会主义系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/political/'">
-            <i class="fa fa-angle-right"></i> 政治学系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/international/'">
-            <i class="fa fa-angle-right"></i> 国际政治系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/public/'">
-            <i class="fa fa-angle-right"></i> 公共管理系
-        </div>
-    </div>
-</div>
+        {% include "includes/research_sidebar.html" %}
 
         <div class="content">
             <div class="page-title">
@@ -544,6 +504,10 @@
             </div>
 
             <div class="grid fund-core-grid">
+                <div class="card">
+                    <div class="card-title"><i class="fa fa-pie-chart"></i> 年度经费来源构成</div>
+                    <div id="sourceChart" class="chart"></div>
+                </div>
                 <div class="card">
                     <div class="card-title"><i class="fa fa-dashboard"></i> 年度预算执行情况</div>
                     <div id="gaugeChart" class="chart"></div>
@@ -596,7 +560,7 @@
                         <div class="fund-form-field full"><label for="fundProject">关联科研项目 *</label><select id="fundProject" required><option value="">正在加载项目……</option></select></div>
                         <div class="fund-form-field"><label for="fundYear">经费年度 *</label><input id="fundYear" type="number" min="1900" max="2100" required></div>
                         <div class="fund-form-field"><label for="fundAmount">经费金额（万元） *</label><input id="fundAmount" type="number" min="0.01" step="0.01" required placeholder="请输入金额"></div>
-                        <div class="fund-form-field"><label for="fundSource">经费来源 *</label><select id="fundSource" required><option value="国家社科">国家社科</option><option value="教育部">教育部</option><option value="省级项目">省级项目</option><option value="横向课题">横向课题</option><option value="政府委托">政府委托</option></select></div>
+                        <div class="fund-form-field"><label for="fundSource">经费来源 *</label><select id="fundSource" required><option value="国家社科">国家社科</option><option value="教育部">教育部</option><option value="省级项目">省级项目</option><option value="横向课题">横向课题</option><option value="政府委托">政府委托</option><option value="校级项目">校级项目</option></select></div>
                         <div class="fund-form-field"><label for="fundUsage">经费用途 *</label><select id="fundUsage" required><option value="设备费">设备费</option><option value="业务费">业务费</option><option value="劳务费">劳务费</option><option value="会议费">会议费</option><option value="出版费">出版费</option><option value="其他">其他</option></select></div>
                         <div class="fund-modal-actions">
                             <button type="button" class="fund-btn-secondary" onclick="closeFundModal()">取消</button>
@@ -667,12 +631,14 @@
         // ==============================================
         // 经费页面图表与数据加载
         // ==============================================
-        let gaugeChart, barChart;
+        let gaugeChart, barChart, sourceChart;
 
         function initCharts() {
+            sourceChart = echarts.init(document.getElementById('sourceChart'));
             gaugeChart = echarts.init(document.getElementById('gaugeChart'));
             barChart = echarts.init(document.getElementById('barChart'));
             window.addEventListener('resize', () => {
+                sourceChart.resize();
                 gaugeChart.resize();
                 barChart.resize();
             });
@@ -710,7 +676,7 @@
                 });
 
                 // 默认选中数据库最新年份
-                yearSelect.value = String(data.latest_year);
+                yearSelect.value = String(data.latest_year ?? data.years[0]);
 
                 return true;
             } catch (error) {
@@ -802,6 +768,11 @@
             fetch(`/api/fund/overview?year=${year}&subject=${subject}`)
                 .then(res => res.json())
                 .then(data => {
+                    const sourceData=data.source_totals||[];
+                    sourceChart.setOption({tooltip:{trigger:'item',formatter:'{b}: {c} 万元 ({d}%)'},
+                        legend:{bottom:0},title:{show:!sourceData.length,text:'本年度未登记经费',left:'center',top:'middle',textStyle:{fontSize:13,color:'#8492a6'}},
+                        series:[{type:'pie',radius:['40%','68%'],center:['50%','44%'],showEmptyCircle:false,data:sourceData}]},true);
+
                     // 年度经费明细金额
                     document.querySelector(
                         '.data-card:nth-child(1) .value'
@@ -811,7 +782,7 @@
                         '.data-card:nth-child(1) .trend'
                     );
 
-                    trend1.innerHTML = data.growth_rate >= 0
+                    trend1.innerHTML = data.growth_rate == null ? "暂无可比年度" : data.growth_rate >= 0
                         ? `<i class="fa fa-arrow-up"></i> 同比增长 ${data.growth_rate}%`
                         : `<i class="fa fa-arrow-down"></i> 同比下降 ${Math.abs(data.growth_rate)}%`;
 
@@ -901,7 +872,7 @@
                     // 增长趋势
                     document.querySelector(
                         '.data-card:nth-child(4) .value'
-                    ).innerText = data.growth_rate >= 0
+                    ).innerText = data.growth_rate == null ? "暂无可比年度" : data.growth_rate >= 0
                         ? '稳步上升'
                         : '有所下降';
 
@@ -909,7 +880,7 @@
                         '.data-card:nth-child(4) .trend'
                     );
 
-                    trend4.innerHTML = data.growth_rate >= 0
+                    trend4.innerHTML = data.growth_rate == null ? "暂无可比年度" : data.growth_rate >= 0
                         ? `<i class="fa fa-arrow-up"></i> 同比增长 ${data.growth_rate}%`
                         : `<i class="fa fa-arrow-down"></i> 同比下降 ${Math.abs(data.growth_rate)}%`;
 
@@ -929,9 +900,9 @@
                 .then(res => res.json())
                 .then(data => {
                     const heading = gaugeChart.getDom().parentElement.querySelector('.card-title');
-                    if (heading) heading.textContent = data.budget_available ? '年度预算执行情况' : '年度经费来源构成';
+                    if (heading) heading.textContent = '年度预算执行情况';
                     if (!data.budget_available) {
-                        gaugeChart.setOption({tooltip:{trigger:'item'},legend:{bottom:0},series:[{type:'pie',radius:['30%','62%'],data:(data.source_totals||[]).map(x=>({name:x.source_type,value:Number(x.value)}))}]},true);
+                        gaugeChart.setOption({title:{text:'尚未登记年度预算',left:'center',top:'middle',textStyle:{fontSize:14,color:'#8492a6'}},series:[]},true);
                         return;
                     }
                     gaugeChart.setOption(
@@ -994,17 +965,18 @@
                 .then(data => {
                     barChart.setOption({
                         tooltip: { trigger: 'axis' },
-                        legend: { data: ['设备费', '业务费', '劳务费'] },
+                        legend: { data: ['设备费', '业务费', '劳务费', ...(data.other?.some(v=>v!==0)?['其他支出']:[])] },
                         grid: { left: '3%', right: '4%', bottom: '5%', containLabel: true },
                         xAxis: { type: 'category', data: data.years.map(y => y + '年') },
                         yAxis: { type: 'value', name: '经费（万元）' },
-                        color: ['#409EFF', '#D4AF37', '#67C23A'],
+                        color: ['#409EFF', '#D4AF37', '#67C23A', '#94A3B8'],
                         series: [
                             { name: '设备费', type: 'bar', data: data.device },
                             { name: '业务费', type: 'bar', data: data.business },
-                            { name: '劳务费', type: 'bar', data: data.labor }
+                            { name: '劳务费', type: 'bar', data: data.labor },
+                            ...(data.other?.some(v=>v!==0)?[{ name:'其他支出',type:'bar',data:data.other }]:[])
                         ]
-                    });
+                    }, true);
                 })
                 .catch(err => console.error('加载柱状图失败', err));
 
@@ -1066,7 +1038,7 @@
                 const subjectLabel = subject === 'all' ? '全部学科' : subject;
 
                 link.href = downloadUrl;
-                link.download = `科研经费明细_${year}_${subjectLabel}.csv`;
+                link.download = `${response.headers.get('X-Research-Project-Mode')==='showcase'?'展示样例_':''}科研经费明细_${year}_${subjectLabel}.csv`;
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
@@ -1282,6 +1254,7 @@
     </script>
 <script src="/static/js/search.js"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
+<script src="/static/js/research-shell-v1.js?v=3"></script>
 </body>
 </html>
 

@@ -16,8 +16,9 @@ PUBLIC_2024 = {
 
 def teacher_records(teacher):
     pairs = canonical_author_pairs().filter(teacher_id=teacher.pk)
+    from django.db.models import Q
     return ResearchPaper.objects.filter(pk__in=pairs.values("canonical_paper_id"),
-                                        duplicate_of__isnull=True)
+                                        duplicate_of__isnull=True).exclude(Q(authors_raw__contains="[项目]") | Q(title__contains="[项目]"))
 
 
 def coauthor_graph(teacher_id=None, year=None):
@@ -50,7 +51,7 @@ def real_record_distribution(teacher=None, year=None):
     from .real_research_views import Snapshot, TYPE_LABELS
     snap = Snapshot()
     ids = [pk for pk in snap.records
-           if (teacher is None or teacher.pk in snap.author_ids.get(pk, ()))
+           if snap.types[pk] != "project" and (teacher is None or teacher.pk in snap.author_ids.get(pk, ()))
            and (year is None or snap.records[pk]["publish_year"] == year)]
     count = Counter(snap.types[pk] for pk in ids)
     return [{"name": TYPE_LABELS[k], "value": v} for k, v in count.most_common()]
@@ -58,23 +59,41 @@ def real_record_distribution(teacher=None, year=None):
 
 def department_archive(dept, year=None):
     from .real_research_views import Snapshot, TYPE_LABELS
-    from .research_analysis import infer_direction, keyword_cloud
+    from .research_analysis import archive_directions, keyword_cloud, geo_mentions
     from types import SimpleNamespace
     snap = Snapshot()
     ids = [pk for pk, tids in snap.author_ids.items()
            if any(snap.teachers[tid].dept_id == dept.pk for tid in tids)
            and (year is None or snap.records[pk]["publish_year"] == year)]
-    ids = snap.sorted_ids(ids)
+    ids = snap.sorted_ids([pk for pk in ids if snap.types[pk] != "project"])
     rows = [snap.records[pk] for pk in ids]
     kinds = Counter(snap.types[pk] for pk in ids)
     years = Counter(r["publish_year"] for r in rows)
-    directions = Counter(infer_direction(dept.dept_name, r["title"]+" "+(r["keywords"] or "")) for r in rows)
+    # Count each canonical work once per matching direction, including richer duplicate source metadata.
+    direction_by_id = {pk: archive_directions(dept.dept_name, " ".join(" ".join((r.get("title") or "", r.get("keywords") or "")) for r in snap.sources[pk])) for pk in ids}
+    directions = Counter(label for labels in direction_by_id.values() for label in labels)
+    by_year_type = Counter((snap.records[pk]["publish_year"], snap.types[pk]) for pk in ids)
+    structure_data = [{"name": TYPE_LABELS[k], "value": kinds[k]} for k in ("paper", "book", "translation", "report", "consultation", "award", "standard", "unclassified", "conflicting") if kinds[k] or k not in {"unclassified", "conflicting"}]
+    if not ids:
+        structure_data = []
+    structure_title = "科研成果类型占比"
+    # Merge keywords from source rows once per canonical work.
+    enriched_rows = [SimpleNamespace(title=snap.records[pk]["title"],
+                      keywords="；".join(dict.fromkeys(r.get("keywords") or "" for r in snap.sources[pk])))
+                     for pk in ids]
+    geo_by_id = {pk: geo_mentions(" ".join((r.get("title") or "")+" "+(r.get("keywords") or "") for r in snap.sources[pk])) for pk in ids}
+    locations = set(name for matches in geo_by_id.values() for name in matches)
+    regions = Counter(region for matches in geo_by_id.values() for region in set(matches.values()) if region)
+    teacher_ids = {tid for pk in ids for tid in snap.author_ids[pk] if snap.teachers[tid].dept_id == dept.pk}
     return {
+        "by_year_type": by_year_type,
+        "regions": regions, "locations": sorted(locations), "teacher_ids":teacher_ids,
         "count": len(ids),
         "types": [{"name": TYPE_LABELS[k], "value": v} for k, v in kinds.most_common()],
-        "directions": directions,
+        "directions": directions, "classified_count": sum(bool(v) for v in direction_by_id.values()),
+        "structure_data": structure_data, "structure_title": structure_title,
         "years": years,
-        "cloud": keyword_cloud([SimpleNamespace(**r) for r in rows]),
+        "cloud": keyword_cloud(enriched_rows, department=dept.dept_name),
         "recent": [{"序号":i, "成果名称":snap.records[pk]["title"],
                     "负责人":"、".join(t["name"] for t in snap.authors(pk)),
                     "成果类型":TYPE_LABELS[snap.types[pk]], "类型":TYPE_LABELS[snap.types[pk]],

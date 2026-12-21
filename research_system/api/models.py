@@ -10,7 +10,7 @@ class Dept(models.Model):
         db_table = 'api_dept'
 
 class User(models.Model):
-    ROLE_CHOICES = [('admin', '管理员'), ('teacher', '教师')]
+    ROLE_CHOICES = [('admin', '管理员'), ('teacher', '教师'), ('showcase', '展示负责人')]
     username = models.CharField(max_length=50, unique=True)
     password = models.CharField(max_length=255)  # 实际开发应加密
     real_name = models.CharField(max_length=50)
@@ -45,7 +45,7 @@ class Project(models.Model):
 
 
 class FundDetail(models.Model):
-    SOURCE_CHOICES = [('国家社科','国家社科'),('教育部','教育部'),('省级项目','省级项目'),('横向课题','横向课题'),('政府委托','政府委托')]
+    SOURCE_CHOICES = [('国家社科','国家社科'),('教育部','教育部'),('省级项目','省级项目'),('横向课题','横向课题'),('政府委托','政府委托'),('校级项目','校级项目')]
     USAGE_CHOICES = [('设备费','设备费'),('业务费','业务费'),('劳务费','劳务费'),('会议费','会议费'),('出版费','出版费'),('其他','其他')]
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='funds')
     source_type = models.CharField(max_length=20, choices=SOURCE_CHOICES)
@@ -382,3 +382,37 @@ class ResearchPaperAuthor(models.Model):
             models.UniqueConstraint(fields=["paper", "teacher"],
                                     name="uniq_researchpaper_teacher")
         ]
+
+
+class ProjectAwardArchive(models.Model):
+    """Public funding announcement facts; never substitute for an executed contract."""
+    source_key = models.CharField(max_length=64, unique=True)
+    title = models.CharField(max_length=500)
+    leader_name = models.CharField(max_length=100)
+    official_no = models.CharField(max_length=100, blank=True, default='', db_index=True)
+    category = models.CharField(max_length=200)
+    level = models.CharField(max_length=20, blank=True, default='')
+    award_year = models.PositiveSmallIntegerField(null=True, blank=True, db_index=True)
+    announcement_year = models.PositiveSmallIntegerField()
+    award_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    status_at_announcement = models.CharField(max_length=20, blank=True, default='')
+    source_url = models.URLField(max_length=500)
+    # A source can be recorded even when the operational project lacks required dates.
+    project = models.ForeignKey(Project, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='award_evidence')
+    teacher = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='public_project_awards')
+    number_evidence = models.TextField(blank=True, default='')
+
+    class Meta:
+        ordering = ['-announcement_year', 'source_key']
+
+
+class ProjectAwardPaper(models.Model):
+    """A paper acknowledges an award number, not necessarily author ownership."""
+    award = models.ForeignKey(ProjectAwardArchive, on_delete=models.CASCADE, related_name='paper_links')
+    paper = models.ForeignKey(ResearchPaper, on_delete=models.CASCADE, related_name='award_links')
+    source_key = models.CharField(max_length=64)
+    evidence_url = models.URLField(max_length=500)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['award','paper'], name='unique_award_paper_link')]

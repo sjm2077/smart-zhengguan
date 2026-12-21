@@ -1,0 +1,36 @@
+<nav class="sidebar research-sidebar" aria-label="科研系统导航">
+  <a class="menu-item" href="/" data-route="/"><i class="fa fa-dashboard"></i>科研总览</a>
+  <a class="menu-item" href="/project/" data-route="/project/"><i class="fa fa-folder-open"></i>科研项目</a>
+  <a class="menu-item" href="/fund/" data-route="/fund/"><i class="fa fa-money"></i>科研经费</a>
+  <a class="menu-item" href="/achievement/" data-route="/achievement/"><i class="fa fa-trophy"></i>科研成果</a>
+  <a class="menu-item" href="/research-query/" data-route="/research-query/"><i class="fa fa-search"></i>综合查询</a>
+  <div class="research-nav-group"><i class="fa fa-lightbulb-o"></i> 智能分析</div>
+  <a class="menu-item research-nav-child" href="/analysis/admin/" data-route="/analysis/admin/"><i class="fa fa-angle-right"></i>管理员分析</a>
+  <a class="menu-item research-nav-child" href="/analysis/teacher/" data-route="/analysis/teacher/"><i class="fa fa-angle-right"></i>教师画像</a>
+  <div class="research-nav-group"><i class="fa fa-book"></i> 学科分析</div>
+  <a class="menu-item research-nav-child" href="/dept/science/" data-route="/dept/science/"><i class="fa fa-angle-right"></i>科学社会主义系</a>
+  <a class="menu-item research-nav-child" href="/dept/political/" data-route="/dept/political/"><i class="fa fa-angle-right"></i>政治学系</a>
+  <a class="menu-item research-nav-child" href="/dept/international/" data-route="/dept/international/"><i class="fa fa-angle-right"></i>国际政治系</a>
+  <a class="menu-item research-nav-child" href="/dept/public/" data-route="/dept/public/"><i class="fa fa-angle-right"></i>公共管理系</a>
+</nav>
+<script>
+(function(){
+    const sidebar=document.currentScript.previousElementSibling;
+    if(!sidebar)return;
+    fetch('/api/project-data-mode',{cache:'no-store'}).then(r=>r.json()).then(data=>{
+        if(data.mode==='showcase'){
+            document.documentElement.dataset.projectDataMode='showcase';
+            // Keep the presentation canvas clean; identify the session in the tab and exports.
+            if(!document.title.includes('课程演示'))document.title += ' · 课程演示';
+            if(location.pathname==='/'){const title=document.querySelector('#rankChart')?.parentElement?.querySelector('.card-title');if(title)title.textContent='项目负责人主持项目 TOP10';}
+            // Disable editing through the display UI; server-side save APIs also use formal scope only.
+            const guard=e=>{const button=e.target.closest('button,a');if(!button)return;const t=button.textContent.trim(),fn=button.getAttribute('onclick')||'';
+                if((location.pathname==='/project/'||location.pathname==='/fund/')&&(/新增|新建|登记经费|编辑项目|^编辑$/.test(t)||/editFundDetail|openFundModal\('create'/.test(fn))){
+                    e.preventDefault();e.stopImmediatePropagation();alert('展示样例为只读。请在实际业务数据环境中登记或维护数据。');
+                }
+            };
+            document.addEventListener('click',guard,true);
+        }
+    }).catch(()=>{});
+})();
+</script>

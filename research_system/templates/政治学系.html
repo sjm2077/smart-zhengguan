@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -613,6 +613,7 @@ body {
     <link rel="stylesheet" href="/static/css/research-dept-drilldown-v1.css?v=20261123-dd1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
     <link rel="stylesheet" href="/static/css/research-dept-viz-v2.css?v=20261123-v2">
+<link rel="stylesheet" href="/static/css/research-shell-v1.css?v=2">
 </head>
 <body class="dept-viz-v2">
 
@@ -635,46 +636,7 @@ body {
 
 
 <div class="container">
-    <div class="sidebar">
-    <div class="menu-item" onclick="location.href='/'">
-        <i class="fa fa-dashboard"></i> 科研总览
-    </div>
-            <div class="menu-item" onclick="location.href='/research-query/'">
-                <i class="fa fa-search"></i> 综合查询
-            </div>
-
-    <div class="menu-item" onclick="location.href='/project/'">
-        <i class="fa fa-folder-open"></i> 科研项目
-    </div>
-    <div class="menu-item" onclick="location.href='/fund/'">
-        <i class="fa fa-money"></i> 科研经费
-    </div>
-    <div class="menu-item" onclick="location.href='/achievement/'">
-        <i class="fa fa-trophy"></i> 科研成果
-    </div>
-    <div class="menu-item" onclick="goToSmartAnalysis()">
-        <i class="fa fa-lightbulb-o"></i> 智能分析
-    </div>
-
-    <div class="menu-item active" onclick="toggleSubmenu(this)">
-        <i class="fa fa-book"></i> 学科分析
-        <i class="fa fa-angle-down rotate"></i>
-    </div>
-    <div class="submenu open">
-        <div class="menu-item " onclick="location.href='/dept/science/'">
-            <i class="fa fa-angle-right"></i> 科学社会主义系
-        </div>
-        <div class="menu-item active" onclick="location.href='/dept/political/'">
-            <i class="fa fa-angle-right"></i> 政治学系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/international/'">
-            <i class="fa fa-angle-right"></i> 国际政治系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/public/'">
-            <i class="fa fa-angle-right"></i> 公共管理系
-        </div>
-    </div>
-</div>
+    {% include "includes/research_sidebar.html" %}
     <div class="content">
             <div class="page-title"><i class="fa fa-university"></i> 政治学系 - 学科分析</div>
 
@@ -685,7 +647,7 @@ body {
                 <div class="stat-card"><div class="icon"><i class="fa fa-money"></i></div><div class="label">累计经费(万元)</div><div class="num" id="fundTotal">--</div></div>
                 <div class="stat-card"><div class="icon"><i class="fa fa-file-text"></i></div><div class="label">学术成果总数</div><div class="num" id="achievementCount">--</div></div>
                 <div class="stat-card"><div class="icon"><i class="fa fa-flag"></i></div><div class="label">省部级以上占比</div><div class="num" id="highLevelRatio">--</div></div>
-                <div class="stat-card"><div class="icon"><i class="fa fa-line-chart"></i></div><div class="label">核心期刊增速</div><div class="num" id="csciGrowth">--</div></div>
+                <div class="stat-card"><div class="icon"><i class="fa fa-line-chart"></i></div><div class="label">期刊论文收录量</div><div class="num" id="csciGrowth">--</div></div>
             </div>
 
             <!-- 经费趋势图 -->
@@ -718,12 +680,12 @@ body {
 
             <!-- 环形图 + 柱状图 -->
             <div class="grid-two">
-                <div class="card"><div class="card-title"><i class="fa fa-pie-chart"></i> 学术成果结构环形图</div><div id="ringChart" class="chart-half-ring"></div></div>
-                <div class="card"><div class="card-title"><i class="fa fa-bar-chart"></i> 成果级别 / 收录分布</div><div id="sourceBarChart" class="chart-half-bar"></div></div>
+                <div class="card"><div class="card-title"><i class="fa fa-pie-chart"></i> <span id="deptStructureTitle">学术成果结构环形图</span></div><div id="ringChart" class="chart-half-ring"></div></div>
+                <div class="card"><div class="card-title"><i class="fa fa-bar-chart"></i> <span id="sourceBarTitle">成果级别 / 收录分布</span></div><div id="sourceBarChart" class="chart-half-bar"></div></div>
             </div>
 
             <!-- 雷达图 -->
-            <div class="card"><div class="card-title"><i class="fa fa-radar"></i> 五大研究方向相对活跃度</div><div id="radarChart" class="chart-full"></div></div>
+            <div class="card"><div class="card-title"><i class="fa fa-radar"></i> 五大研究方向覆盖率</div><div id="radarChart" class="chart-full" style="height:460px!important"></div></div>
 
             <!-- 词云图 -->
             <div class="card"><div class="card-title"><i class="fa fa-cloud"></i> 政治学系研究热点词云</div><div id="wordCloudChart" class="chart-full"></div></div>
@@ -741,7 +703,7 @@ body {
 
             <!-- 项目进度表格（普通滚动条） -->
             <div class="card" style="margin-bottom:0;">
-                <div class="card-title"><i class="fa fa-tasks"></i> 智库咨询与横向及省部级项目进度</div>
+                <div class="card-title"><i class="fa fa-tasks"></i> 科研项目档案与进度</div>
                 <div class="table-normal">
                     <table class="result-table">
                         <thead><tr><th>项目名称</th><th>负责人</th><th>项目类型</th><th>进度</th><th>状态</th></tr></thead>
@@ -752,7 +714,7 @@ body {
         </div>
     </div>
 
-    <script src="/static/js/research-dept-viz-v2.js?v=20261220-fix"></script>
+    <script src="/static/js/research-dept-viz-v2.js?v=20261221-project-archive"></script>
 <script>
         let currentRole = localStorage.getItem('userRole') || 'admin';
         let fundLineChart, ringChart, sourceBarChart, radarChart, wordCloudChart;
@@ -789,7 +751,7 @@ body {
 
     function refreshFundChart() {
             const type = document.getElementById('fundType').value;
-            const years = [2021,2022,2023,2024,2025];
+            const years = currentFundData.years || [];
             let data = [];
             if (type === 'all') data = currentFundData.all;
             else if (type === 'national') data = currentFundData.national;
@@ -815,25 +777,33 @@ body {
                 if (!res.ok) throw new Error(`请求失败：${res.status}`);
             const data = await res.json();
                 if (requestSeq !== deptRequestSeq) return;
+            const yearControl = document.getElementById('year');
+            if (yearControl && !yearControl.dataset.ready) {
+                const selected=yearControl.value;
+                yearControl.replaceChildren(new Option('全部年份','all'));
+                (data.available_years||[]).forEach(y=>yearControl.add(new Option(y,y)));
+                yearControl.value=[...yearControl.options].some(o=>o.value===selected)?selected:'all';
+                yearControl.dataset.ready='1';
+            }
 
-                document.getElementById('teacherCount').innerText = data.stat_cards.teacher_count;
-                document.getElementById('projectCount').innerText = data.stat_cards.project_count;
-                document.getElementById('fundTotal').innerText = data.stat_cards.total_fund;
-                document.getElementById('achievementCount').innerText = data.stat_cards.achievement_count;
-                document.getElementById('highLevelRatio').innerText = data.stat_cards.high_level_ratio + '%';
-                document.getElementById('csciGrowth').innerText = data.stat_cards.csci_growth == null ? '--' : ((data.stat_cards.csci_growth >= 0 ? '+' : '') + data.stat_cards.csci_growth + '%');
 
-                currentFundData = data.fund_trend;
+                ResearchDeptViz.statCard('teacherCount',data,'teacher_count');
+                ResearchDeptViz.statCard('projectCount',data,'project_count');
+                ResearchDeptViz.statCard('fundTotal',data,'total_fund');
+                ResearchDeptViz.statCard('achievementCount',data,'achievement_count');
+                ResearchDeptViz.statCard('highLevelRatio',data,'high_level_ratio','%');
+                ResearchDeptViz.statCard('csciGrowth',data,'csci_growth');
+
+                currentFundData = {...data.fund_trend, years:data.fund_years};
                 refreshFundChart();
 
-                ringChart.setOption({
-                    tooltip: { trigger: 'item' },
-                    series: [{ type: 'pie', radius: ['35%','65%'], data: data.ring_data, label: { show: true, formatter: '{b}' } }]
-                });
+                document.getElementById('deptStructureTitle').textContent=data.structure_title||'科研成果类型占比';
+            ResearchDeptViz.pie(ringChart, data.ring_data);
 
+                document.getElementById('sourceBarTitle').textContent=data.bar_title;
                 ResearchDeptViz.bar(sourceBarChart, data.bar_categories, data.bar_values, {emptyText:'当前筛选范围暂无成果级别数据'});
 
-                ResearchDeptViz.radarWithFrame(radarChart, data.radar_labels || ['政治思想与理论','比较政治与制度','政党政治','民主与治理','公共政策与智库'], data.radar_data, '当前筛选范围暂无研究方向数据');
+                ResearchDeptViz.radarWithFrame(radarChart, data.radar_labels || ['政治思想与理论','比较政治与制度','政党政治','民主与治理','公共政策与智库'], data.radar_data, '当前筛选范围暂无研究方向数据',data.direction_record_count);
 
                 ResearchDeptViz.wordCloud(wordCloudChart, data.wordcloud_data, '当前筛选范围暂无可提取研究主题');
 
@@ -879,6 +849,7 @@ body {
 <script src="/static/js/search.js"></script>
     <script src="/static/js/research-dept-drilldown-v1.js?v=20261123-dd1"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
+<script src="/static/js/research-shell-v1.js?v=3"></script>
 </body>
 </html>
 
