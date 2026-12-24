@@ -126,19 +126,19 @@
         <div class="archive-action-row">
           <div class="archive-result-hint">
             <span>当前筛选结果 <strong>{{ archiveTotal.toLocaleString('zh-CN') }}</strong> 人</span>
-            <span v-if="archiveLoading" class="archive-loading-text">正在读取学生档案…</span>
-            <span v-else-if="archiveError" class="archive-error-text">{{ archiveError }}</span>
+            <span v-if="studentDataError" class="archive-error-text" role="alert">{{ studentDataError }}</span>
+            <span v-else-if="!studentDataReady" class="archive-loading-text">{{ studentLoadingText }}</span>
           </div>
           <div class="archive-actions">
             <button class="btn-outline archive-action-btn" @click="downloadStudentTemplate">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v3h16v-3"/></svg>
               下载模板
             </button>
-            <button class="btn-outline archive-action-btn" @click="triggerArchiveImport">
+            <button class="btn-outline archive-action-btn" :disabled="!studentDataReady || isImporting" @click="triggerArchiveImport">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M4 16v4h16v-4"/></svg>
               导入 Excel
             </button>
-            <button class="btn-primary archive-action-btn" @click="exportArchiveExcel">
+            <button class="btn-primary archive-action-btn" :disabled="!studentDataReady || isImporting" @click="exportArchiveExcel">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v3h16v-3"/></svg>
               导出 Excel
             </button>
@@ -189,7 +189,7 @@
                   <span
                     class="archive-failed-count"
                     :class="{ 'has-failed': (studentSummaryMap.get(student.id)?.failedCount || 0) > 0 }"
-                    :title="studentSummaryMap.get(student.id)?.failedCourseNames || '暂无已发布期末成绩记录'"
+                    :title="studentDataError || studentLoadingText || studentSummaryMap.get(student.id)?.failedCourseNames || '暂无已发布期末成绩记录'"
                   >
                     {{ studentSummaryMap.get(student.id)?.failedCount ?? '--' }}
                   </span>
@@ -346,7 +346,9 @@
           </label>
         </div>
 
-        <div class="academic-kpi-grid">
+        <div v-if="studentDataError" class="academic-state-message academic-state-error">{{ studentDataError }}</div>
+        <div v-else-if="!studentDataReady" class="academic-state-message">{{ studentLoadingText }}</div>
+        <div v-else class="academic-kpi-grid">
           <div class="academic-kpi-card">
             <span class="academic-kpi-label">有正式成绩学生</span>
             <strong>{{ academicSummary.studentCount.toLocaleString('zh-CN') }}</strong>
@@ -365,10 +367,7 @@
           </div>
         </div>
 
-        <div v-if="academicLoading" class="academic-state-message">正在读取成绩记录…</div>
-        <div v-else-if="academicError" class="academic-state-message academic-state-error">{{ academicError }}</div>
-
-        <div class="academic-chart-grid">
+        <div v-show="studentDataReady" class="academic-chart-grid">
           <div class="academic-chart-card">
             <div class="academic-chart-title">成绩区间分布</div>
             <div ref="scoreDistributionChartRef" class="academic-chart"></div>
@@ -383,7 +382,7 @@
           </div>
         </div>
 
-        <div class="academic-course-section">
+        <div v-if="studentDataReady" class="academic-course-section">
           <div class="academic-course-heading">
             <strong>课程成绩汇总</strong>
             <span>{{ courseScoreStats.length }} 门课程</span>
@@ -426,10 +425,10 @@
           </div>
         </div>
 
-        <div v-if="academicUnpublishedCount > 0" class="academic-unpublished-note">
+        <div v-if="studentDataReady && academicUnpublishedCount > 0" class="academic-unpublished-note">
           当前筛选范围内另有 {{ academicUnpublishedCount }} 条未发布成绩记录，未纳入正式成绩统计。
         </div>
-        <div v-if="!academicLoading && !academicError && academicSummary.recordCount === 0" class="academic-data-note">
+        <div v-if="studentDataReady && academicSummary.recordCount === 0" class="academic-data-note">
           当前筛选范围暂无已发布的期末成绩。系统不会使用模拟数据填充图表。
         </div>
       </div>
@@ -757,7 +756,10 @@
                 <thead>
                   <tr><th>学期</th><th>课程</th><th>考核类型</th><th>成绩</th><th>绩点</th><th>发布状态</th></tr>
                 </thead>
-                <tbody v-if="archiveDetailGrades.length">
+                <tbody v-if="!studentDataReady">
+                  <tr><td colspan="6" class="archive-empty-cell">{{ studentDataError || studentLoadingText }}</td></tr>
+                </tbody>
+                <tbody v-else-if="archiveDetailGrades.length">
                   <tr v-for="grade in archiveDetailGrades" :key="grade.id">
                     <td>{{ grade.semester_name || '--' }}</td>
                     <td>{{ grade.course_name || '--' }}</td>
@@ -817,7 +819,7 @@
                 v-if="importPreview.studentRows.length + importPreview.gradeRows.length > 0"
                 class="btn-primary"
                 type="button"
-                :disabled="isImporting"
+                :disabled="isImporting || !studentDataReady"
                 @click="confirmArchiveImport"
               >
                 {{ isImporting ? '正在导入…' : '确认导入有效记录' }}
@@ -839,6 +841,7 @@ import { getStudents, createStudent, updateStudent, type StudentItem } from '../
 import { getGrades, createGrade, updateGrade, type GradeItem } from '../../api/grade'
 import { getCourses, type CourseItem } from '../../api/course'
 import { getColleges, getSemesters, type CollegeItem, type SemesterItem } from '../../api/dashboard'
+import { fetchAllPages } from '../../utils/fetchAllPages'
 
 type RiskLevel = 'low' | 'mid' | 'high'
 
@@ -1218,10 +1221,17 @@ const studentById = new Map<number, StudentRecord>(studentRecords.map(student =>
 // ========== 新增：真实学生档案与成绩数据（仅供本次替换的两个模块使用） ==========
 const ARCHIVE_COLLEGE_KEYWORD = '政治学与公共管理学院'
 const ARCHIVE_PAGE_SIZE = 10
-const archiveLoading = ref(false)
-const academicLoading = ref(false)
+const archiveLoading = ref(true)
+const academicLoading = ref(true)
 const archiveError = ref('')
 const academicError = ref('')
+const studentDataError = computed(() => archiveError.value || academicError.value)
+const studentLoadingText = computed(() => {
+  if (archiveLoading.value) return '正在读取学生档案…'
+  if (academicLoading.value) return '正在读取成绩记录…'
+  return ''
+})
+const studentDataReady = computed(() => !archiveLoading.value && !academicLoading.value && !studentDataError.value)
 const archiveCollegeId = ref<number | null>(null)
 const archiveCollegeName = ref(ARCHIVE_COLLEGE_KEYWORD)
 const allStudentRecords = ref<ApiStudent[]>([])
@@ -1280,25 +1290,6 @@ function getApiErrorMessage(error: unknown): string {
     || '请求失败，请检查网络连接和接口权限。'
 }
 
-async function fetchAllPages<T>(
-  fetchPage: (params: { page: number; page_size: number }) => Promise<{ count: number; results: T[] }>,
-): Promise<T[]> {
-  const collected: T[] = []
-  let page = 1
-  let total = Number.POSITIVE_INFINITY
-
-  while (collected.length < total && page <= 300) {
-    const response = await fetchPage({ page, page_size: 100 })
-    const rows = Array.isArray(response?.results) ? response.results : []
-    total = Number(response?.count ?? (collected.length + rows.length))
-    if (!rows.length) break
-    collected.push(...rows)
-    page += 1
-  }
-
-  return collected
-}
-
 async function runInBatches<T>(
   items: T[],
   batchSize: number,
@@ -1345,6 +1336,8 @@ const courseById = computed(() => new Map<number, ApiCourse>(
 ))
 
 const studentSummaryMap = computed(() => {
+  const summaries = new Map<number, StudentAcademicSummary>()
+  if (!studentDataReady.value) return summaries
   const gradesByStudent = new Map<number, ApiGrade[]>()
   for (const grade of gradeRecords.value) {
     const studentId = Number(grade.student)
@@ -1354,7 +1347,6 @@ const studentSummaryMap = computed(() => {
     gradesByStudent.set(studentId, list)
   }
 
-  const summaries = new Map<number, StudentAcademicSummary>()
   for (const student of archiveStudents.value) {
     const studentGrades = gradesByStudent.get(Number(student.id)) || []
     const latestByCourse = new Map<number, ApiGrade>()
@@ -1519,7 +1511,7 @@ async function loadArchiveData() {
     }
   } catch (error) {
     archiveStudents.value = []
-    archiveError.value = getApiErrorMessage(error)
+    archiveError.value = `学生档案读取不完整。${getApiErrorMessage(error)}`
   } finally {
     archiveLoading.value = false
   }
@@ -1553,7 +1545,7 @@ async function loadAcademicData() {
     }
   } catch (error) {
     gradeRecords.value = []
-    academicError.value = getApiErrorMessage(error)
+    academicError.value = `成绩或课程数据读取不完整。${getApiErrorMessage(error)}`
   } finally {
     academicLoading.value = false
   }
@@ -1566,10 +1558,11 @@ const scoreSemesterLabel = computed(() => {
 
 const academicMajorOptions = computed(() => archiveMajorOptions.value)
 const academicGradeOptions = computed(() => archiveGradeOptions.value)
+const archiveStudentById = computed(() => new Map(archiveStudents.value.map(student => [Number(student.id), student])))
 
 function gradeMatchesAcademicScope(grade: ApiGrade, options: { ignoreMajor?: boolean; ignoreGrade?: boolean } = {}): boolean {
   if (scoreSemesterFilter.value && String(grade.semester || '') !== scoreSemesterFilter.value) return false
-  const student = archiveStudents.value.find(item => Number(item.id) === Number(grade.student))
+  const student = archiveStudentById.value.get(Number(grade.student))
   if (!student) return false
   if (!options.ignoreMajor && scoreMajorFilter.value !== '全部' && student.major !== scoreMajorFilter.value) return false
   if (!options.ignoreGrade && scoreGradeFilter.value !== '全部' && student.grade !== scoreGradeFilter.value) return false
@@ -1663,7 +1656,7 @@ const majorScoreStats = computed(() => {
     && gradeMatchesAcademicScope(grade, { ignoreMajor: true }),
   ))
   for (const grade of rows) {
-    const student = archiveStudents.value.find(item => Number(item.id) === Number(grade.student))
+    const student = archiveStudentById.value.get(Number(grade.student))
     if (!student?.major) continue
     const list = groups.get(student.major) || []
     list.push(Number(grade.score))
@@ -1684,7 +1677,7 @@ const gradeScoreStats = computed(() => {
     && gradeMatchesAcademicScope(grade, { ignoreGrade: true }),
   ))
   for (const grade of rows) {
-    const student = archiveStudents.value.find(item => Number(item.id) === Number(grade.student))
+    const student = archiveStudentById.value.get(Number(grade.student))
     if (!student?.grade) continue
     const list = groups.get(student.grade) || []
     list.push(Number(grade.score))
@@ -1808,6 +1801,7 @@ function editArchiveDetailStudent() {
 }
 
 function triggerArchiveImport() {
+  if (!studentDataReady.value || isImporting.value) return
   archiveImportInputRef.value?.click()
 }
 
@@ -1838,6 +1832,7 @@ function downloadStudentTemplate() {
 }
 
 function exportArchiveExcel() {
+  if (!studentDataReady.value || isImporting.value) return
   const students = archiveFilteredStudents.value
   if (!students.length) {
     ElMessage.warning('当前筛选条件下没有可导出的学生档案。')
@@ -1948,10 +1943,9 @@ async function handleArchiveFileChange(event: Event) {
 
   try {
     importResultText.value = ''
-    if (!allStudentRecords.value.length && !archiveLoading.value) await loadArchiveData()
-    if (!courseRecords.value.length || !semesterRecords.value.length) await loadAcademicData()
-
-    const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true })
+    const buffer = await file.arrayBuffer()
+    if (!studentDataReady.value || isImporting.value) return
+    const workbook = XLSX.read(buffer, { type: 'array', cellDates: true })
     const studentSheet = workbook.Sheets['学生基本信息']
     const gradeSheet = workbook.Sheets['成绩明细']
     if (!studentSheet) {
@@ -2140,6 +2134,7 @@ async function handleArchiveFileChange(event: Event) {
 }
 
 async function confirmArchiveImport() {
+  if (!studentDataReady.value || isImporting.value) return
   const preview = importPreview.value
   if (!preview || (!preview.studentRows.length && !preview.gradeRows.length)) return
 
@@ -2324,11 +2319,14 @@ function updateAcademicCharts() {
 }
 
 watch(
-  [scoreSemesterFilter, scoreMajorFilter, scoreGradeFilter],
-  async () => {
-    await nextTick()
-    updateAcademicCharts()
+  [studentDataReady, scoreSemesterFilter, scoreMajorFilter, scoreGradeFilter],
+  () => {
+    if (!chartsMounted || !studentDataReady.value) return
+    if (!scoreDistributionChart) initAcademicCharts()
+    else updateAcademicCharts()
+    scheduleChartResize()
   },
+  { flush: 'post' },
 )
 
 
@@ -2755,7 +2753,6 @@ onMounted(async () => {
   // 不阻塞首屏：先画图，再异步加载学生和成绩记录。
   initGradeChart()
   initEmploymentChart()
-  initAcademicCharts()
 
   // 图表宽度随父容器、侧边栏和浏览器布局变化时自动校正。
   if (typeof ResizeObserver !== 'undefined') {
@@ -2774,13 +2771,8 @@ onMounted(async () => {
   window.addEventListener('resize', scheduleChartResize)
   scheduleChartResize()
 
-  // 成绩数据加载完成后及时刷新，而不是等用户滚动或缩放窗口。
-  void Promise.allSettled([loadArchiveData(), loadAcademicData()]).then(async () => {
-    await nextTick()
-    if (!chartsMounted) return
-    updateAcademicCharts()
-    scheduleChartResize()
-  })
+  // 档案与成绩都完整加载后再计算指标、绘制成绩图表。
+  void Promise.all([loadArchiveData(), loadAcademicData()])
 })
 
 onUnmounted(() => {
@@ -3205,6 +3197,10 @@ function handleResize() {
 .archive-action-btn svg {
   width: 14px;
   height: 14px;
+}
+.archive-action-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .archive-file-input {
   display: none;

@@ -5,6 +5,8 @@ from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -284,11 +286,25 @@ class ExamViewSet(BaseTeachingViewSet):
         return qs
 
 
+class GradePagination(PageNumberPagination):
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+class GradeOrderingFilter(OrderingFilter):
+    def get_ordering(self, request, queryset, view):
+        # 同一学生同一课程可以有多条成绩，显式按分数排序时也需要唯一的次序。
+        ordering = super().get_ordering(request, queryset, view)
+        return [*ordering, "pk"]
+
+
 class GradeViewSet(BaseTeachingViewSet):
     queryset = Grade.objects.select_related(
         "student", "course", "semester", "exam"
     ).all()
     serializer_class = GradeSerializer
+    pagination_class = GradePagination
+    filter_backends = [SearchFilter, GradeOrderingFilter]
     search_fields = [
         "student__student_no", "student__name", "course__name", "course__code"
     ]
