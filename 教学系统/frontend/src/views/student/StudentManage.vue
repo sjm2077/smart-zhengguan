@@ -17,24 +17,22 @@
           </svg>
           学生画像与成长分析中心
         </h2>
-        <p class="hub-subtitle">用户画像平台 · 全周期学业追踪 · 个性化成长分析</p>
+        <p class="hub-subtitle">概览统计在籍学生，年级和专业筛选与档案、成绩分析同步。</p>
       </div>
       <div class="hub-actions">
         <div class="student-filter-group">
           <label class="student-filter">
             <span>年级</span>
             <select v-model="currentGrade" aria-label="按年级筛选学生">
-              <option v-for="grade in gradeOptions" :key="grade" :value="grade">
-                {{ grade === '全部' ? '全部年级' : grade }}
-              </option>
+              <option value="全部">全部年级</option>
+              <option v-for="grade in archiveGradeOptions" :key="grade" :value="grade">{{ grade }}</option>
             </select>
           </label>
           <label class="student-filter">
             <span>专业</span>
             <select v-model="currentMajor" aria-label="按专业筛选学生">
-              <option v-for="major in majorOptions" :key="major" :value="major">
-                {{ major === '全部' ? '全部专业' : major }}
-              </option>
+              <option value="全部">全部专业</option>
+              <option v-for="major in archiveMajorOptions" :key="major" :value="major">{{ major }}</option>
             </select>
           </label>
         </div>
@@ -42,7 +40,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           新增学生
         </button>
-        <button class="btn-outline" @click="triggerArchiveImport">
+        <button class="btn-outline" :disabled="!studentDataReady || isImporting" @click="triggerArchiveImport">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           导入名单
         </button>
@@ -65,11 +63,6 @@
             <span class="stat-scope">{{ stat.sub }}</span>
           </div>
         </div>
-        <div class="hub-stat-spark">
-          <svg viewBox="0 0 80 28" class="spark-svg">
-            <polyline :points="stat.sparkline" fill="none" :stroke="stat.color" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </div>
       </div>
     </div>
 
@@ -84,20 +77,20 @@
             </svg>
             全院学生信息档案管理
           </span>
-          <span class="hub-panel-badge">数据库档案 {{ archiveStudents.length.toLocaleString('zh-CN') }} 人</span>
+          <span class="hub-panel-badge">全院档案 {{ archiveReady ? archiveStudents.length.toLocaleString('zh-CN') : '—' }} 人</span>
         </div>
 
         <div class="archive-filter-row">
           <label class="archive-filter">
             <span>年级</span>
-            <select v-model="archiveGradeFilter">
+            <select v-model="currentGrade">
               <option value="全部">全部年级</option>
               <option v-for="grade in archiveGradeOptions" :key="grade" :value="grade">{{ grade }}</option>
             </select>
           </label>
           <label class="archive-filter">
             <span>专业</span>
-            <select v-model="archiveMajorFilter">
+            <select v-model="currentMajor">
               <option value="全部">全部专业</option>
               <option v-for="major in archiveMajorOptions" :key="major" :value="major">{{ major }}</option>
             </select>
@@ -241,9 +234,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
             年级与专业分布
           </span>
-          <span class="hub-panel-badge">{{ filteredStudents.length.toLocaleString('zh-CN') }} 人</span>
+          <span class="hub-panel-badge">{{ archiveReady ? overview.students.length.toLocaleString('zh-CN') : '—' }} 人在籍</span>
         </div>
-        <div class="hub-chart-wrap" ref="gradeChartRef"></div>
+        <div v-if="!archiveReady || !overview.students.length" class="student-empty-state">
+          {{ archiveError || (archiveLoading ? '正在读取档案…' : '当前筛选范围内没有在籍学生') }}
+        </div>
+        <div v-show="archiveReady && overview.students.length" class="hub-chart-wrap" ref="gradeChartRef"></div>
       </div>
 
       <!-- 4. 学业预警名单 -->
@@ -253,36 +249,29 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             学业预警名单
           </span>
-          <span class="hub-panel-badge hover-tip" title="需重点关注的学生">
-            <span class="warning-dot"></span>
-            {{ warningCount }} 人
-          </span>
+          <span class="hub-panel-badge">{{ studentDataReady ? overview.warnings.length : '—' }} 人</span>
         </div>
-        <div class="warning-list" v-if="warningStudents.length">
-          <div class="warning-item" v-for="(w, idx) in warningStudents" :key="w.id" :class="'severity-' + w.severity">
+        <p class="overview-note">高风险为 GPA 低于 2.30 或未通过至少 5 门课程。其余学生中，GPA 低于 2.75 或未通过至少 3 门的列为中风险。</p>
+        <div v-if="!studentDataReady" class="student-empty-state">{{ studentDataError || studentLoadingText }}</div>
+        <div class="warning-list" v-else-if="overview.warnings.length">
+          <div class="warning-item" v-for="(w, idx) in overview.warnings" :key="w.student.id" :class="'severity-' + w.riskLevel">
             <div class="warning-rank">{{ idx + 1 }}</div>
             <div class="warning-info">
-              <span class="warning-name">{{ w.name }}</span>
-              <span class="warning-college">{{ w.college }} · {{ w.grade }}</span>
+              <span class="warning-name">{{ w.student.name }}</span>
+              <span class="warning-college">{{ w.student.major }} · {{ w.student.grade }}</span>
             </div>
             <div class="warning-metrics">
               <div class="warning-metric-row">
                 <span class="warning-m-label">GPA</span>
-                <span class="warning-m-value danger-val">{{ w.gpa.toFixed(1) }}</span>
+                <span class="warning-m-value">{{ w.gpa?.toFixed(2) ?? '—' }}</span>
               </div>
               <div class="warning-metric-row">
-                <span class="warning-m-label">挂科</span>
-                <span class="warning-m-value" :class="w.failedCourses >= 3 ? 'danger-val' : 'warn-val'">{{ w.failedCourses }} 门</span>
-              </div>
-              <div class="warning-metric-row">
-                <span class="warning-m-label">出勤</span>
-                <span class="warning-m-value" :class="w.attendance < 70 ? 'danger-val' : 'warn-val'">{{ w.attendance }}%</span>
+                <span class="warning-m-label">未通过</span>
+                <span class="warning-m-value">{{ w.failedCount ?? '—' }} 门</span>
               </div>
             </div>
-            <div class="warning-severity-tag" :class="'sev-' + w.severity">
-              {{ w.severity === 'high' ? '高风险' : w.severity === 'mid' ? '中风险' : '关注' }}
-            </div>
-            <button class="warning-action-btn" @click="openStudentDetail(w.id)">跟进</button>
+            <div class="warning-severity-tag" :class="'sev-' + w.riskLevel">{{ riskLabel(w.riskLevel) }}</div>
+            <button class="warning-action-btn" @click="openArchiveDetail(w.student)">查看档案</button>
           </div>
         </div>
         <div v-else class="student-empty-state">当前筛选条件下暂无学业预警学生</div>
@@ -296,7 +285,7 @@
         <div class="hub-panel-header">
           <span class="hub-panel-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-            历届毕业生就业与深造趋势
+            历届毕业生就业与深造趋势 <span class="demo-badge">模拟演示</span>
           </span>
           <div class="trend-legend">
             <span class="legend-dot" style="background: #1E3A8A"></span>就业率
@@ -332,14 +321,14 @@
           </label>
           <label>
             <span>专业</span>
-            <select v-model="scoreMajorFilter">
+            <select v-model="currentMajor">
               <option value="全部">全部专业</option>
               <option v-for="major in academicMajorOptions" :key="major" :value="major">{{ major }}</option>
             </select>
           </label>
           <label>
             <span>年级</span>
-            <select v-model="scoreGradeFilter">
+            <select v-model="currentGrade">
               <option value="全部">全部年级</option>
               <option v-for="grade in academicGradeOptions" :key="grade" :value="grade">{{ grade }}</option>
             </select>
@@ -444,7 +433,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             学生成长时间轴
           </span>
-          <span class="hub-panel-badge">2026-2027学年</span>
+          <span class="demo-badge">模拟演示 · 2026—2027 学年</span>
         </div>
         <div class="timeline-wrap">
           <div class="timeline-item" v-for="(evt, idx) in growthTimeline" :key="idx" :class="{ 'timeline-active': evt.active }">
@@ -471,10 +460,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
             优秀学生荣誉榜
           </span>
-          <span class="hub-panel-badge">TOP 6</span>
+          <span class="demo-badge">模拟演示 · 前 6 名</span>
         </div>
+        <p class="overview-note">独立示例中有 {{ demoScholarshipCount }} 人获得奖学金。示例人物与奖项不计入在籍统计。</p>
         <div class="honor-grid">
-          <div class="honor-card" v-for="(s, idx) in honorStudents" :key="s.id" :class="'honor-rank-' + (idx + 1)" @click="openStudentDetail(s.id)">
+          <div class="honor-card" v-for="(s, idx) in honorStudents" :key="s.id" :class="'honor-rank-' + (idx + 1)" @click="openDemoDetail(s.id)">
             <div class="honor-badge-wrap">
               <div class="honor-badge" :class="'badge-' + (idx + 1)">
                 <svg v-if="idx === 0" viewBox="0 0 24 24" fill="currentColor" stroke="none" class="honor-crown"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3v2H5v-2h14z"/></svg>
@@ -503,50 +493,47 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           班级数据对比
         </span>
-        <span class="hub-panel-badge">{{ classComparison.length }} 个班级</span>
+        <span class="hub-panel-badge">{{ studentDataReady ? overview.classes.length : '—' }} 个分组</span>
       </div>
-      <div class="class-compare-scroll" >
+      <p class="overview-note">按年级、专业和班级分组。平均 GPA 和优秀率只统计有有效 GPA 的学生，GPA 达到 3.50 计为优秀。</p>
+      <div v-if="!studentDataReady || !overview.classes.length" class="student-empty-state">
+        {{ studentDataError || studentLoadingText || '当前筛选范围内没有在籍学生' }}
+      </div>
+      <div v-else class="class-compare-scroll">
         <table class="class-compare-table">
           <thead>
             <tr>
               <th>班级</th>
-              <th>人数</th>
+              <th>在籍人数</th>
+              <th>有 GPA 人数</th>
               <th>平均 GPA</th>
               <th>优秀率</th>
               <th>预警人数</th>
-              <th>四六级通过</th>
-              <th>竞赛获奖</th>
-              <th>综合排名</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(c, idx) in classComparison" :key="c.name" :class="{ 'top-row': idx === 0 }">
+            <tr v-for="(c, idx) in overview.classes" :key="c.name" :class="{ 'top-row': idx === 0 && c.avgGpa !== null }">
               <td class="class-name-cell">
                 <span class="class-rank-dot" :class="'rank-' + (idx + 1)">{{ idx + 1 }}</span>
                 {{ c.name }}
               </td>
               <td>{{ c.students }}</td>
+              <td>{{ c.gradedCount }}</td>
               <td>
-                <span class="compare-gpa" :class="gpaColorClass(c.avgGpa)">{{ c.avgGpa.toFixed(2) }}</span>
+                <span v-if="c.avgGpa !== null" class="compare-gpa" :class="gpaColorClass(c.avgGpa)">{{ c.avgGpa.toFixed(2) }}</span>
+                <span v-else>—</span>
               </td>
               <td>
-                <div class="compare-bar-mini">
-                  <div class="compare-bar-fill" :style="{ width: c.excellentRate + '%', background: c.excellentRate >= 30 ? '#1E3A8A' : c.excellentRate >= 20 ? '#3B82F6' : '#93C5FD' }"></div>
-                </div>
-                <span class="compare-pct">{{ c.excellentRate }}%</span>
+                <template v-if="c.excellentRate !== null">
+                  <div class="compare-bar-mini">
+                    <div class="compare-bar-fill" :style="{ width: c.excellentRate + '%' }"></div>
+                  </div>
+                  <span class="compare-pct">{{ c.excellentRate.toFixed(1) }}%</span>
+                </template>
+                <span v-else>—</span>
               </td>
               <td>
                 <span class="compare-warn" :class="{ 'has-warning': c.warningCount > 0 }">{{ c.warningCount }}</span>
-              </td>
-              <td>
-                <div class="compare-bar-mini">
-                  <div class="compare-bar-fill" :style="{ width: c.cetPassRate + '%', background: c.cetPassRate >= 80 ? '#1E3A8A' : c.cetPassRate >= 60 ? '#3B82F6' : '#93C5FD' }"></div>
-                </div>
-                <span class="compare-pct">{{ c.cetPassRate }}%</span>
-              </td>
-              <td><span class="compare-award-num">{{ c.competitionAwards }}</span></td>
-              <td>
-                <span class="compare-rank-badge" :class="'overall-' + (idx <= 2 ? 'top' : 'normal')">#{{ idx + 1 }}</span>
               </td>
             </tr>
           </tbody>
@@ -564,7 +551,7 @@
                 {{ detailStudent?.name?.charAt(0) || '?' }}
               </div>
               <div class="drawer-title-area">
-                <h3 class="drawer-name">{{ detailStudent?.name }}</h3>
+                <h3 class="drawer-name">{{ detailStudent?.name }} <span class="demo-badge">模拟演示</span></h3>
                 <p class="drawer-id">{{ detailStudent?.code }}</p>
                 <div class="drawer-status-row">
                   <span class="drawer-status-tag" :class="statusClass(detailStudent?.status || '')">{{ detailStudent?.status }}</span>
@@ -842,6 +829,7 @@ import { getGrades, createGrade, updateGrade, type GradeItem } from '../../api/g
 import { getCourses, type CourseItem } from '../../api/course'
 import { getColleges, getSemesters, type CollegeItem, type SemesterItem } from '../../api/dashboard'
 import { fetchAllPages } from '../../utils/fetchAllPages'
+import { buildOverview } from '../../utils/studentOverview'
 
 type RiskLevel = 'low' | 'mid' | 'high'
 
@@ -886,6 +874,7 @@ type ApiCollege = CollegeItem
 type ApiSemester = SemesterItem & {
   academic_year?: string | number
   term?: string | number
+  start_date?: string | null
   is_current?: boolean
 }
 
@@ -970,10 +959,6 @@ const MAJORS = [
   '科学社会主义',
   '国际政治＋英语双学位',
 ]
-const DOUBLE_DEGREE_MAJORS = [
-  '行政管理+电子科学与技术双学位',
-  '国际政治＋英语双学位',
-]
 const MAJOR_COLORS = ['#1E3A8A', '#2563EB', '#60A5FA', '#93C5FD', '#BFDBFE', '#DBEAFE']
 const GRADE_COLORS = ['#1E3A8A', '#2563EB', '#3B82F6', '#60A5FA', '#93C5FD']
 
@@ -993,36 +978,7 @@ let scoreDistributionChart: echarts.ECharts | null = null
 let majorScoreChart: echarts.ECharts | null = null
 let gradeScoreChart: echarts.ECharts | null = null
 
-const gradeOptions = computed(() => {
-  const allowedGrades = currentMajor.value !== '全部' && !DOUBLE_DEGREE_MAJORS.includes(currentMajor.value)
-    ? GRADE_VALUES.filter(grade => grade !== '2022级')
-    : GRADE_VALUES
-  return ['全部', ...allowedGrades]
-})
-
-const majorOptions = computed(() => {
-  const allowedMajors = currentGrade.value === '2022级' ? DOUBLE_DEGREE_MAJORS : MAJORS
-  return ['全部', ...allowedMajors]
-})
-
-watch(currentGrade, (grade) => {
-  if (grade === '2022级' && currentMajor.value !== '全部' && !DOUBLE_DEGREE_MAJORS.includes(currentMajor.value)) {
-    currentMajor.value = '全部'
-  }
-})
-
-watch(currentMajor, (major) => {
-  if (major !== '全部' && !DOUBLE_DEGREE_MAJORS.includes(major) && currentGrade.value === '2022级') {
-    currentGrade.value = '全部'
-  }
-})
-
-// ========== 2. 统一学生主数据（演示数据底表） ==========
-// 所有统计卡片、学生画像、年级/专业分布、预警名单、荣誉榜和班级对比均由该底表聚合。
-// 2022级仅包含两个五年制双学位专业；其余四个专业从2023级开始。
-// 26个行政班，总人数严格为600人；每个“年级 × 专业”仅对应一个班级。
-// 四个普通专业覆盖2023—2026级；两个五年制双学位专业覆盖2022—2026级。
-// 各班人数均控制在10—40人之间。
+// 仅荣誉榜、奖学金示例和荣誉详情使用以下模拟人物，与数据库档案隔离。
 const COHORT_MAJOR_COUNTS: Record<string, Record<string, number>> = {
   '2026级': {
     '行政管理': 28,
@@ -1120,7 +1076,7 @@ function makeStudentName(serial: number, usedNames: Set<string>): string {
   return candidate
 }
 
-function buildStudentRecords(): StudentRecord[] {
+function buildDemoStudents(): StudentRecord[] {
   const records: StudentRecord[] = []
   const gradeSerials: Record<string, number> = {}
   const usedStudentNames = new Set<string>()
@@ -1214,11 +1170,11 @@ function buildStudentRecords(): StudentRecord[] {
   return records
 }
 
-const studentRecords = buildStudentRecords()
-const studentById = new Map<number, StudentRecord>(studentRecords.map(student => [student.id, student]))
+const demoStudents = buildDemoStudents()
+const demoStudentById = new Map(demoStudents.map(student => [student.id, student]))
+const demoScholarshipCount = demoStudents.filter(student => student.scholarship).length
 
-
-// ========== 新增：真实学生档案与成绩数据（仅供本次替换的两个模块使用） ==========
+// 学生档案与全院学业统计
 const ARCHIVE_COLLEGE_KEYWORD = '政治学与公共管理学院'
 const ARCHIVE_PAGE_SIZE = 10
 const archiveLoading = ref(true)
@@ -1241,8 +1197,6 @@ const courseRecords = ref<ApiCourse[]>([])
 const semesterRecords = ref<ApiSemester[]>([])
 const collegeRecords = ref<ApiCollege[]>([])
 
-const archiveGradeFilter = ref('全部')
-const archiveMajorFilter = ref('全部')
 const archiveClassFilter = ref('全部')
 const archiveStatusFilter = ref('全部')
 const archiveSearch = ref('')
@@ -1260,8 +1214,6 @@ const importResultText = ref('')
 const isImporting = ref(false)
 
 const scoreSemesterFilter = ref('')
-const scoreMajorFilter = ref('全部')
-const scoreGradeFilter = ref('全部')
 
 function createEmptyStudentForm(): StudentForm {
   const year = new Date().getFullYear()
@@ -1317,8 +1269,17 @@ function semesterOrder(grade: ApiGrade): number {
   return Number(grade.semester || 0)
 }
 
+const semesterDates = computed(() => new Map(semesterRecords.value.map(term => [term.id, term.start_date])))
+
 function isNewerGrade(candidate: ApiGrade, current: ApiGrade): boolean {
-  return semesterOrder(candidate) >= semesterOrder(current)
+  const dates = semesterDates.value
+  const a = dates.get(Number(candidate.semester))
+  const b = dates.get(Number(current.semester))
+  if (a && b && a !== b) return a > b
+  if (candidate.exam_date && current.exam_date && candidate.exam_date !== current.exam_date) {
+    return candidate.exam_date > current.exam_date
+  }
+  return (semesterOrder(candidate) - semesterOrder(current) || candidate.id - current.id) > 0
 }
 
 function latestFinalGradeRows(records: ApiGrade[]): ApiGrade[] {
@@ -1381,7 +1342,7 @@ const studentSummaryMap = computed(() => {
       gpa,
       gpaText: gpa === null ? '--' : gpa.toFixed(2),
       courseCount: latestGrades.length || null,
-      failedCount: latestGrades.length ? failedCourseNames.length : null,
+      failedCount: latestGrades.length ? failedGrades.length : null,
       failedCourseNames: failedCourseNames.join('、'),
     })
   }
@@ -1399,10 +1360,17 @@ const archiveMajorOptions = computed(() => {
   return values.sort((a, b) => a.localeCompare(b, 'zh-CN'))
 })
 
+watch(archiveGradeOptions, options => {
+  if (archiveReady.value && !options.includes(currentGrade.value)) currentGrade.value = '全部'
+})
+watch(archiveMajorOptions, options => {
+  if (archiveReady.value && !options.includes(currentMajor.value)) currentMajor.value = '全部'
+})
+
 const archiveClassOptions = computed(() => {
   const values = archiveStudents.value
-    .filter(student => archiveGradeFilter.value === '全部' || student.grade === archiveGradeFilter.value)
-    .filter(student => archiveMajorFilter.value === '全部' || student.major === archiveMajorFilter.value)
+    .filter(student => currentGrade.value === '全部' || student.grade === currentGrade.value)
+    .filter(student => currentMajor.value === '全部' || student.major === currentMajor.value)
     .map(student => String(student.class_name || '').trim())
     .filter(Boolean)
   return [...new Set(values)].sort((a, b) => a.localeCompare(b, 'zh-CN', { numeric: true }))
@@ -1421,8 +1389,8 @@ const formGradeOptions = computed(() => {
 const archiveFilteredStudents = computed(() => {
   const keyword = archiveSearch.value.trim().toLowerCase()
   return archiveStudents.value
-    .filter(student => archiveGradeFilter.value === '全部' || student.grade === archiveGradeFilter.value)
-    .filter(student => archiveMajorFilter.value === '全部' || student.major === archiveMajorFilter.value)
+    .filter(student => currentGrade.value === '全部' || student.grade === currentGrade.value)
+    .filter(student => currentMajor.value === '全部' || student.major === currentMajor.value)
     .filter(student => archiveClassFilter.value === '全部' || student.class_name === archiveClassFilter.value)
     .filter(student => {
       if (archiveStatusFilter.value === '在籍') return student.is_active !== false
@@ -1451,17 +1419,17 @@ const archivePageStart = computed(() => archiveTotal.value ? (archivePage.value 
 const archivePageEnd = computed(() => Math.min(archivePage.value * ARCHIVE_PAGE_SIZE, archiveTotal.value))
 
 watch(
-  [archiveGradeFilter, archiveMajorFilter, archiveClassFilter, archiveStatusFilter, archiveSearch],
+  [currentGrade, currentMajor, archiveClassFilter, archiveStatusFilter, archiveSearch],
   () => { archivePage.value = 1 },
 )
 
-watch(archiveGradeFilter, () => {
+watch(currentGrade, () => {
   if (archiveClassFilter.value !== '全部' && !archiveClassOptions.value.includes(archiveClassFilter.value)) {
     archiveClassFilter.value = '全部'
   }
 })
 
-watch(archiveMajorFilter, () => {
+watch(currentMajor, () => {
   if (archiveClassFilter.value !== '全部' && !archiveClassOptions.value.includes(archiveClassFilter.value)) {
     archiveClassFilter.value = '全部'
   }
@@ -1564,8 +1532,8 @@ function gradeMatchesAcademicScope(grade: ApiGrade, options: { ignoreMajor?: boo
   if (scoreSemesterFilter.value && String(grade.semester || '') !== scoreSemesterFilter.value) return false
   const student = archiveStudentById.value.get(Number(grade.student))
   if (!student) return false
-  if (!options.ignoreMajor && scoreMajorFilter.value !== '全部' && student.major !== scoreMajorFilter.value) return false
-  if (!options.ignoreGrade && scoreGradeFilter.value !== '全部' && student.grade !== scoreGradeFilter.value) return false
+  if (!options.ignoreMajor && currentMajor.value !== '全部' && student.major !== currentMajor.value) return false
+  if (!options.ignoreGrade && currentGrade.value !== '全部' && student.grade !== currentGrade.value) return false
   return true
 }
 
@@ -1891,8 +1859,8 @@ function exportArchiveExcel() {
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
     ['导出时间', new Date().toLocaleString('zh-CN')],
     ['学院', archiveCollegeName.value],
-    ['年级筛选', archiveGradeFilter.value],
-    ['专业筛选', archiveMajorFilter.value],
+    ['年级筛选', currentGrade.value],
+    ['专业筛选', currentMajor.value],
     ['班级筛选', archiveClassFilter.value],
     ['学籍状态筛选', archiveStatusFilter.value],
     ['学生数量', students.length],
@@ -2319,7 +2287,7 @@ function updateAcademicCharts() {
 }
 
 watch(
-  [studentDataReady, scoreSemesterFilter, scoreMajorFilter, scoreGradeFilter],
+  [studentDataReady, scoreSemesterFilter, currentMajor, currentGrade],
   () => {
     if (!chartsMounted || !studentDataReady.value) return
     if (!scoreDistributionChart) initAcademicCharts()
@@ -2330,127 +2298,77 @@ watch(
 )
 
 
-const filteredStudents = computed(() => studentRecords.filter(student => {
-  const gradeMatched = currentGrade.value === '全部' || student.grade === currentGrade.value
-  const majorMatched = currentMajor.value === '全部' || student.major === currentMajor.value
-  return gradeMatched && majorMatched
-}))
-
-const warningCount = computed(() => filteredStudents.value.filter(student => student.riskLevel !== 'low').length)
+const archiveReady = computed(() => !archiveLoading.value && !archiveError.value)
+const overview = computed(() => buildOverview(
+  archiveStudents.value, studentSummaryMap.value, currentGrade.value, currentMajor.value,
+))
 
 const studentStats = computed(() => {
-  const students = filteredStudents.value
-  const total = students.length
-  const averageGpa = total
-    ? students.reduce((sum, student) => sum + student.gpa, 0) / total
-    : 0
-  const scholarshipCount = students.filter(student => student.scholarship).length
+  const { students, averageGpa, gradedCount, warnings } = overview.value
+  const ready = studentDataReady.value
+  const pending = studentDataError.value ? '读取失败，请刷新' : '正在读取数据…'
 
   return [
     {
-      label: '在校学生',
-      value: total.toLocaleString('zh-CN'),
+      label: '在籍学生',
+      value: archiveReady.value ? students.length.toLocaleString('zh-CN') : '—',
       unit: '人',
-      sub: '当前筛选范围',
+      sub: archiveReady.value ? '当前年级与专业' : pending,
       icon: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
       bg: '#EFF6FF',
       color: '#1E3A8A',
-      sparkline: '0,14 10,18 20,13 30,19 40,15 50,20 60,16 70,19 80,15',
     },
     {
       label: '平均 GPA',
-      value: averageGpa.toFixed(2),
+      value: ready ? averageGpa?.toFixed(2) ?? '—' : '—',
       unit: '',
-      sub: '按当前学生计算',
+      sub: ready ? '仅计入有效个人 GPA' : pending,
       icon: 'M12 20v-6 M6 20V10 M18 20V4',
       bg: '#DBEAFE',
       color: '#3B82F6',
-      sparkline: '0,12 10,16 20,13 30,17 40,14 50,18 60,15 70,17 80,14',
     },
     {
-      label: '奖学金获得者',
-      value: scholarshipCount.toLocaleString('zh-CN'),
+      label: '已有 GPA 的学生',
+      value: ready ? gradedCount.toLocaleString('zh-CN') : '—',
       unit: '人',
-      sub: total ? `${(scholarshipCount / total * 100).toFixed(1)}% 获得率` : '暂无学生数据',
+      sub: ready ? '按已发布期末成绩计算' : pending,
       icon: 'M12 15l-2 2l1-3.5l-2-1.5h2.5L12 8.5l.5 3.5H15l-2 1.5l1 3.5z',
       bg: '#BFDBFE',
       color: '#2563EB',
-      sparkline: '0,11 10,14 20,12 30,16 40,13 50,17 60,14 70,18 80,15',
     },
     {
       label: '学业预警',
-      value: warningCount.value.toLocaleString('zh-CN'),
+      value: ready ? warnings.length.toLocaleString('zh-CN') : '—',
       unit: '人',
-      sub: total ? `${(warningCount.value / total * 100).toFixed(1)}% 预警比例` : '暂无学生数据',
+      sub: ready ? '依据 GPA 和未通过门数' : pending,
       icon: 'M22 12h-4l-3 9L9 3l-3 9H2',
       bg: '#F3F4F6',
       color: '#64748B',
-      sparkline: '0,16 10,13 20,18 30,11 40,15 50,10 60,14 70,9 80,12',
     },
   ]
 })
 
-const warningStudents = computed(() => filteredStudents.value
-  .filter(student => student.riskLevel !== 'low')
-  .sort((a, b) => {
-    const riskOrder = { high: 0, mid: 1, low: 2 }
-    return riskOrder[a.riskLevel] - riskOrder[b.riskLevel] || a.gpa - b.gpa
-  })
-  .slice(0, 8))
-
-const honorStudents = computed(() => filteredStudents.value
+const honorStudents = demoStudents
   .filter(student => student.scholarship || student.gpa >= 3.62)
   .sort((a, b) => b.gpa - a.gpa)
-  .slice(0, 6))
+  .slice(0, 6)
 
-const classComparison = computed(() => {
-  const groups = new Map<string, StudentRecord[]>()
-  for (const student of filteredStudents.value) {
-    const group = groups.get(student.className) || []
-    group.push(student)
-    groups.set(student.className, group)
+function distribution(field: 'grade' | 'major', colors: string[]) {
+  const counts = new Map<string, number>()
+  for (const student of overview.value.students) {
+    const name = student[field].trim() || '未填写'
+    counts.set(name, (counts.get(name) ?? 0) + 1)
   }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b, 'zh-CN', { numeric: true }))
+    .map(([name, value], index) => ({ name, value, itemStyle: { color: colors[index % colors.length] } }))
+}
 
-  return [...groups.entries()]
-    .map(([name, students]) => {
-      const count = students.length
-      const avgGpa = students.reduce((sum, student) => sum + student.gpa, 0) / count
-      const excellentRate = students.filter(student => student.gpa >= 3.5).length / count * 100
-      const warningCount = students.filter(student => student.riskLevel !== 'low').length
-      const cetPassRate = students.filter(student => student.cetPassed).length / count * 100
-      const competitionAwards = students.reduce((sum, student) => sum + student.competitionAwards, 0)
-      return {
-        name,
-        students: count,
-        avgGpa,
-        excellentRate: Math.round(excellentRate),
-        warningCount,
-        cetPassRate: Math.round(cetPassRate),
-        competitionAwards,
-      }
-    })
-    .sort((a, b) => b.avgGpa - a.avgGpa)
-})
-
-const chartGradeDistribution = computed(() => GRADE_VALUES
-  .map((grade, index) => ({
-    name: grade,
-    value: filteredStudents.value.filter(student => student.grade === grade).length,
-    itemStyle: { color: GRADE_COLORS[index] || '#93C5FD' },
-  }))
-  .filter(item => item.value > 0))
-
-const chartMajorDistribution = computed(() => MAJORS
-  .map((major, index) => ({
-    name: major,
-    value: filteredStudents.value.filter(student => student.major === major).length,
-    itemStyle: { color: MAJOR_COLORS[index] || '#DBEAFE' },
-  }))
-  .filter(item => item.value > 0))
+const chartGradeDistribution = computed(() => distribution('grade', GRADE_COLORS))
+const chartMajorDistribution = computed(() => distribution('major', MAJOR_COLORS))
 
 function updateGradeChart() {
   if (!gradeChart) return
-  const total = filteredStudents.value.length
+  const total = overview.value.students.length
   gradeChart.setOption({
     legend: {
       data: [...chartGradeDistribution.value.map(item => item.name), ...chartMajorDistribution.value.map(item => item.name)],
@@ -2686,7 +2604,7 @@ const growthTimeline: GrowthTimelineEvent[] = [
 ]
 
 // ========== 6. 学生详情：主档与成长记录按 studentId 关联 ==========
-const growthRecordStore: GrowthRecord[] = studentRecords.flatMap(student => {
+const growthRecordStore: GrowthRecord[] = demoStudents.flatMap(student => {
   const year = Number(student.grade.slice(0, 4))
   const records: GrowthRecord[] = [
     { studentId: student.id, date: `${year}.09`, text: `${student.grade}入学注册，完成专业导学与培养方案确认` },
@@ -2710,8 +2628,8 @@ const studentGrowthRecords = computed(() => {
   return studentId ? growthRecordStore.filter(record => record.studentId === studentId) : []
 })
 
-function openStudentDetail(studentId: number) {
-  const student = studentById.get(studentId)
+function openDemoDetail(studentId: number) {
+  const student = demoStudentById.get(studentId)
   if (!student) return
   detailStudent.value = student
   drawerVisible.value = true
@@ -2725,14 +2643,14 @@ function closeDrawer() {
 }
 
 // ========== 7. 筛选变化时同步更新图表 ==========
-watch([currentGrade, currentMajor], async () => {
-  await nextTick()
-  updateGradeChart()
+watch([archiveReady, overview], () => {
+  if (!chartsMounted || !archiveReady.value || !overview.value.students.length) return
+  if (!gradeChart) initGradeChart()
+  else updateGradeChart()
+  scheduleChartResize()
 }, { flush: 'post' })
 
 // ========== Lifecycle ==========
-// 图表应在 DOM 就绪后立即初始化，不得等待学生档案 / 成绩接口返回。
-// 接口可能包含多页请求，等待它们会让静态年级分布、就业趋势图也长期空白。
 let chartsMounted = false
 let chartResizeObserver: ResizeObserver | null = null
 let chartResizeFrame: number | null = null
@@ -2750,8 +2668,7 @@ onMounted(async () => {
   await nextTick()
   if (!chartsMounted) return
 
-  // 不阻塞首屏：先画图，再异步加载学生和成绩记录。
-  initGradeChart()
+  // 就业趋势使用单独标注的演示序列，档案分布在数据就绪后绘制。
   initEmploymentChart()
 
   // 图表宽度随父容器、侧边栏和浏览器布局变化时自动校正。
@@ -3024,17 +2941,23 @@ function handleResize() {
   color: var(--text-muted);
   font-size: 11px;
 }
-.hub-stat-spark {
-  position: absolute;
-  bottom: 8px;
-  right: 16px;
-  opacity: 0.35;
-  pointer-events: none;
+.demo-badge {
+  display: inline-block;
+  border-radius: 5px;
+  background: #fff4df;
+  color: #884900;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  white-space: nowrap;
 }
-.spark-svg {
-  width: 60px;
-  height: 22px;
+.overview-note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
 }
+.compare-bar-fill { background: #2563eb; }
 
 /* ---- Grid Layouts ---- */
 .hub-row-2col {
