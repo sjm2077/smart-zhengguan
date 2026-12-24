@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
   const teachingApiTarget = env.VITE_TEACHING_API_TARGET || 'http://127.0.0.1:8000'
   const hrApiTarget = env.VITE_HR_API_TARGET || 'http://127.0.0.1:3002'
   const researchTarget = env.VITE_RESEARCH_API_TARGET || 'http://127.0.0.1:8888'
+  const graduateApiTarget = env.VITE_GRADUATE_API_TARGET || 'http://127.0.0.1:8000'
 
   const researchHtmlProxy = {
     target: researchTarget,
@@ -53,7 +54,7 @@ export default defineConfig(({ mode }) => {
       open: true,
       proxy: {
         '/api-grad': {
-          target: 'http://127.0.0.1:8000',
+          target: graduateApiTarget,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api-grad/, '/api'),
         },

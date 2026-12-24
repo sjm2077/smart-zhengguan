@@ -24,6 +24,114 @@
           <MetricCard label="官网论文题录" :value="teacherMeta.paper_count" unit="篇" />
         </div>
 
+        <div class="teacher-workbench">
+          <section class="panel directory-panel">
+            <header class="panel-head"><div><h2>教师检索</h2><p>{{ filteredTeachers.length }} 人符合当前条件</p></div></header>
+            <div class="filters">
+              <label><Search :size="15" /><input v-model="teacherFilters.keyword" placeholder="搜索姓名或研究方向" /></label>
+              <select v-model="teacherFilters.title"><option value="">全部职称</option><option v-for="item in titleOptions" :key="item" :value="item">{{ item }}</option></select>
+              <select v-model="teacherFilters.dept"><option value="">全部院系</option><option v-for="item in deptOptions" :key="item" :value="item">{{ item }}</option></select>
+            </div>
+            <div class="teacher-list">
+              <button v-for="teacher in filteredTeachers" :key="teacher.name" :class="{ active: selectedTeacher?.name === teacher.name }" @click="selectedTeacher = teacher">
+                <span class="avatar"><UserRound :size="16" /></span>
+                <span class="teacher-line"><strong>{{ teacher.name }}</strong><small>{{ teacher.title }} · {{ teacher.dept || '院系未标注' }}</small></span>
+                <span class="profile-state" :class="{ missing: !teacher.has_profile }">{{ teacher.has_profile ? '有主页' : '待补充' }}</span>
+              </button>
+              <div v-if="!filteredTeachers.length" class="empty-small">没有匹配的教师</div>
+            </div>
+          </section>
+
+          <div class="teacher-focus">
+            <section class="panel detail-panel">
+              <template v-if="selectedTeacher">
+                <header class="teacher-detail-head">
+                  <div class="detail-avatar"><UserRound :size="24" /></div>
+                  <div><h2>{{ selectedTeacher.name }}</h2><p>{{ selectedTeacher.title }} · {{ selectedTeacher.dept || '院系未标注' }}</p></div>
+                  <a v-if="selectedTeacher.url" :href="selectedTeacher.url" target="_blank" rel="noopener">官网主页 <ExternalLink :size="14" /></a>
+                </header>
+                <dl class="public-fields teacher-fields">
+                  <div><dt>职称</dt><dd>{{ selectedTeacher.title || '官网未标注' }}</dd></div>
+                  <div><dt>院系</dt><dd>{{ selectedTeacher.dept || '院系未标注' }}</dd></div>
+                  <div><dt>个人主页</dt><dd>{{ selectedTeacher.has_profile ? '官网可检索' : '信息待补充' }}</dd></div>
+                  <div><dt>公开成果</dt><dd>{{ selectedTeacher.url ? '请从官网个人主页核验' : '暂无可定位主页' }}</dd></div>
+                  <div class="wide"><dt>研究方向</dt><dd>{{ selectedTeacher.research || '官网个人主页未公开研究方向' }}</dd></div>
+                </dl>
+              </template>
+              <div v-else class="empty-detail compact"><UserRoundSearch :size="30" /><h3>请选择一位教师</h3><p>左侧检索后点击教师，这里汇总展示官网公开档案。</p></div>
+            </section>
+
+            <div class="teacher-focus-row">
+              <section class="panel radar-panel">
+                <header class="panel-head"><div><h2>教师指标结构</h2><p>{{ SCORE_YEAR }} 年度 · 全院平均 vs {{ selectedTeacher?.name || '当前教师' }}</p></div></header>
+                <div ref="teacherRadarRef" class="teacher-radar"></div>
+                <div class="map-note">点击目录或能力散点可切换教师指标结构。</div>
+              </section>
+
+              <section class="panel cross-system-panel">
+                <header class="panel-head"><div><h2>跨系统数据聚合（按教师工号）</h2><p>以工号为唯一关联依据，聚合人事档案、科研摘要与教学数据</p></div></header>
+                <template v-if="selectedTeacher">
+                  <div class="cross-query-row">
+                    <input
+                      v-model="crossEmployeeInput"
+                      class="cross-input"
+                      placeholder="输入教师工号后查询（如 20190001）"
+                      @keyup.enter="submitCrossEmployee"
+                    />
+                    <button class="cross-btn" @click="submitCrossEmployee">按工号查询</button>
+                  </div>
+                  <div v-if="crossCandidatesLoading" class="empty-small compact">正在检索科研系统教师候选…</div>
+                  <div v-else-if="crossCandidates.length" class="cross-candidates">
+                    <span class="cross-candidates-label">候选教师（点击确认工号，不自动按姓名匹配）：</span>
+                    <button
+                      v-for="item in crossCandidates"
+                      :key="item.employeeNo"
+                      class="cross-chip"
+                      :class="{ active: item.employeeNo === crossEmployeeNo }"
+                      @click="chooseCrossCandidate(item)"
+                    >
+                      {{ item.name }} · {{ item.employeeNo }} · {{ item.department || '院系未标注' }}
+                    </button>
+                  </div>
+                  <div v-if="crossCandidateNote" class="map-note">{{ crossCandidateNote }}</div>
+
+                  <div v-if="crossSystemLoading" class="empty-small compact">正在聚合人事 / 科研 / 教学数据…</div>
+                  <template v-else-if="crossSystem">
+                    <dl class="public-fields cross-fields">
+                      <div class="wide">
+                        <dt>科研摘要（{{ crossEmployeeNo }}）</dt>
+                        <dd v-if="crossSystem.research">
+                          {{ crossSystem.research.name || '—' }} · {{ crossSystem.research.department || '院系未标注' }}{{ crossSystem.research.title ? ' · ' + crossSystem.research.title : '' }}：
+                          项目总量 {{ crossSystem.research.projectCount }} 项（在研 {{ crossSystem.research.ongoingProjects }}）、成果 {{ crossSystem.research.achievementCount }} 项、经费 {{ crossSystem.research.fundTotal }} 万元、总被引 {{ crossSystem.research.totalCitation }}、H 指数 {{ crossSystem.research.hIndex }}、科研合作 {{ crossSystem.research.cooperationCount }}
+                        </dd>
+                        <dd v-else-if="crossResearchSource && !crossResearchSource.ok">科研接口暂不可用：{{ crossResearchSource.error }}</dd>
+                        <dd v-else>未找到该工号对应的科研教师（不按姓名自动匹配）</dd>
+                      </div>
+                      <div class="wide">
+                        <dt>人事档案</dt>
+                        <dd v-if="crossSystem.hr">{{ crossSystem.hr.name }} · 工号 {{ crossSystem.hr.employeeNo || '—' }} · {{ crossSystem.hr.dept || '院系未标注' }}{{ crossSystem.hr.title ? ' · ' + crossSystem.hr.title : '' }}</dd>
+                        <dd v-else>暂无数据</dd>
+                      </div>
+                      <div class="wide">
+                        <dt>教学数据</dt>
+                        <dd v-if="crossSystem.teaching.length">
+                          <span v-for="item in crossSystem.teaching" :key="item.id">教学教师 · {{ item.name }}{{ item.teacherNo ? '（工号 ' + item.teacherNo + '）' : '' }}{{ item.college ? ' · ' + item.college : '' }}</span>
+                        </dd>
+                        <dd v-else>暂无数据</dd>
+                      </div>
+                    </dl>
+                    <div v-if="crossSystemUnavailable.length" class="map-note">
+                      来源暂不可用：{{ crossSystemUnavailable.map(source => `${source.label}（${source.error}）`).join('；') }}
+                    </div>
+                  </template>
+                  <div v-else-if="!crossCandidatesLoading" class="cross-idle">点击上方候选工号或手动输入工号，聚合同一教师的人事档案、科研摘要与教学数据。</div>
+                </template>
+                <div v-else class="empty-small compact">请先在左侧检索并选择一位教师，再按工号聚合多系统数据。</div>
+              </section>
+            </div>
+          </div>
+        </div>
+
         <div class="visual-overview">
           <section class="panel origin-panel">
             <header class="panel-head">
@@ -31,7 +139,6 @@
             </header>
             <div ref="originMapRef" class="origin-map"></div>
             <div class="map-meta"><span>培养经历记录 <strong>{{ teacherOriginTotal }}</strong> 条</span><span>覆盖区域 <strong>{{ originRegions.length }}</strong> 个</span><span>点位含义：学校与记录人数</span></div>
-            <div class="map-note">数据来源：旧项目 <code>data/school_location.csv</code> 与“培养经历”页面；点位代表培养经历学校，不代表籍贯。</div>
           </section>
           <section class="panel teacher-signal-panel">
             <header class="panel-head"><div><h2>教师能力分布</h2><p>{{ SCORE_YEAR }} 年度教学与科研表现</p></div></header>
@@ -40,143 +147,38 @@
           </section>
         </div>
 
-        <div class="teacher-layout">
-          <section class="panel directory-panel">
-            <header class="panel-head"><div><h2>教师目录</h2><p>{{ filteredTeachers.length }} 人符合当前条件</p></div></header>
-            <div class="filters">
-              <label><Search :size="15" /><input v-model="teacherFilters.keyword" placeholder="搜索姓名或研究方向" /></label>
-              <select v-model="teacherFilters.title"><option value="">全部职称</option><option v-for="item in titleOptions" :key="item" :value="item">{{ item }}</option></select>
-              <select v-model="teacherFilters.dept"><option value="">全部院系</option><option v-for="item in deptOptions" :key="item" :value="item">{{ item }}</option></select>
-            </div>
-            <div class="teacher-list">
-              <button v-for="teacher in filteredTeachers" :key="teacher.name" :class="{ active: selectedTeacher?.name === teacher.name }" @click="selectedTeacher = teacher">
-                <span class="avatar"><UserRound :size="17" /></span>
-                <span class="teacher-line"><strong>{{ teacher.name }}</strong><small>{{ teacher.title }} · {{ teacher.dept || '院系未标注' }}</small></span>
-                <span class="profile-state" :class="{ missing: !teacher.has_profile }">{{ teacher.has_profile ? '有主页' : '待补充' }}</span>
-              </button>
-              <div v-if="!filteredTeachers.length" class="empty-small">没有匹配的教师</div>
-            </div>
+        <div class="teacher-insights-grid">
+          <section class="panel trend-panel">
+            <header class="panel-head trend-head">
+              <div><h2>公开成果走势</h2><p>官网成果按公开日期聚合</p></div>
+              <div class="trend-summary"><strong>{{ teacherMeta.achievement_count || '--' }}</strong><span>累计公开成果</span></div>
+            </header>
+            <div ref="achievementChartRef" class="achievement-chart"></div>
           </section>
 
-          <div class="teacher-detail-stack">
-          <section class="panel detail-panel">
-            <template v-if="selectedTeacher">
-              <header class="teacher-detail-head">
-                <div class="detail-avatar"><UserRound :size="28" /></div>
-                <div><h2>{{ selectedTeacher.name }}</h2><p>{{ selectedTeacher.title }} · {{ selectedTeacher.dept || '院系未标注' }}</p></div>
-                <a v-if="selectedTeacher.url" :href="selectedTeacher.url" target="_blank" rel="noopener">官网主页 <ExternalLink :size="14" /></a>
-              </header>
-              <dl class="public-fields">
-                <div><dt>职称</dt><dd>{{ selectedTeacher.title || '官网未标注' }}</dd></div>
-                <div><dt>院系</dt><dd>{{ selectedTeacher.dept || '院系未标注' }}</dd></div>
-                <div><dt>个人主页</dt><dd>{{ selectedTeacher.has_profile ? '官网可检索' : '信息待补充' }}</dd></div>
-                <div><dt>公开成果</dt><dd>{{ selectedTeacher.url ? '请从官网个人主页核验' : '暂无可定位主页' }}</dd></div>
-                <div class="wide"><dt>研究方向</dt><dd>{{ selectedTeacher.research || '官网个人主页未公开研究方向' }}</dd></div>
-              </dl>
-            </template>
-            <div v-else class="empty-detail"><UserRoundSearch :size="34" /><h3>请选择一位教师</h3><p>右侧仅展示学院官网可核验的公开信息。</p></div>
-          </section>
-
-          <section v-if="selectedTeacher" class="panel cross-system-panel">
-            <header class="panel-head"><div><h2>跨系统数据聚合（按教师工号）</h2><p>以工号为唯一关联依据，聚合人事档案、科研摘要与教学数据</p></div></header>
-            <div class="cross-query-row">
-              <input
-                v-model="crossEmployeeInput"
-                class="cross-input"
-                placeholder="输入教师工号后查询（如 20190001）"
-                @keyup.enter="submitCrossEmployee"
-              />
-              <button class="cross-btn" @click="submitCrossEmployee">按工号查询</button>
-            </div>
-            <div v-if="crossCandidatesLoading" class="empty-small">正在检索科研系统教师候选…</div>
-            <div v-else-if="crossCandidates.length" class="cross-candidates">
-              <span class="cross-candidates-label">候选教师（点击确认工号，不自动按姓名匹配）：</span>
-              <button
-                v-for="item in crossCandidates"
-                :key="item.employeeNo"
-                class="cross-chip"
-                :class="{ active: item.employeeNo === crossEmployeeNo }"
-                @click="chooseCrossCandidate(item)"
-              >
-                {{ item.name }} · {{ item.employeeNo }} · {{ item.department || '院系未标注' }}
-              </button>
-            </div>
-            <div v-if="crossCandidateNote" class="map-note">{{ crossCandidateNote }}</div>
-
-            <div v-if="crossSystemLoading" class="empty-small">正在聚合人事 / 科研 / 教学数据…</div>
-            <template v-else-if="crossSystem">
-              <dl class="public-fields">
-                <div class="wide">
-                  <dt>科研摘要（{{ crossEmployeeNo }}）</dt>
-                  <dd v-if="crossSystem.research">
-                    {{ crossSystem.research.name || '—' }} · {{ crossSystem.research.department || '院系未标注' }}{{ crossSystem.research.title ? ' · ' + crossSystem.research.title : '' }}：
-                    项目总量 {{ crossSystem.research.projectCount }} 项（在研 {{ crossSystem.research.ongoingProjects }}）、成果 {{ crossSystem.research.achievementCount }} 项、经费 {{ crossSystem.research.fundTotal }} 万元、总被引 {{ crossSystem.research.totalCitation }}、H 指数 {{ crossSystem.research.hIndex }}、科研合作 {{ crossSystem.research.cooperationCount }}
-                  </dd>
-                  <dd v-else-if="crossResearchSource && !crossResearchSource.ok">科研接口暂不可用：{{ crossResearchSource.error }}</dd>
-                  <dd v-else>未找到该工号对应的科研教师（不按姓名自动匹配）</dd>
-                </div>
-                <div class="wide">
-                  <dt>人事档案</dt>
-                  <dd v-if="crossSystem.hr">{{ crossSystem.hr.name }} · 工号 {{ crossSystem.hr.employeeNo || '—' }} · {{ crossSystem.hr.dept || '院系未标注' }}{{ crossSystem.hr.title ? ' · ' + crossSystem.hr.title : '' }}</dd>
-                  <dd v-else>暂无数据</dd>
-                </div>
-                <div class="wide">
-                  <dt>教学数据</dt>
-                  <dd v-if="crossSystem.teaching.length">
-                    <span v-for="item in crossSystem.teaching" :key="item.id">教学教师 · {{ item.name }}{{ item.teacherNo ? '（工号 ' + item.teacherNo + '）' : '' }}{{ item.college ? ' · ' + item.college : '' }}</span>
-                  </dd>
-                  <dd v-else>暂无数据</dd>
-                </div>
-              </dl>
-              <div v-if="crossSystemUnavailable.length" class="map-note">
-                来源暂不可用：{{ crossSystemUnavailable.map(source => `${source.label}（${source.error}）`).join('；') }}
+          <section class="panel title-panel">
+            <header class="panel-head"><div><h2>官网职称构成</h2><p>按官网教师名录聚合</p></div></header>
+            <div class="title-bars">
+              <div v-for="item in teacherMeta.titles || []" :key="item.name">
+                <span>{{ item.name }}</span>
+                <div><i :style="{ width: titlePercent(item.value) + '%' }"></i></div>
+                <strong>{{ item.value }} 人</strong>
               </div>
-            </template>
-          </section>
-
-          <section class="panel radar-panel">
-            <header class="panel-head"><div><h2>教师指标结构</h2><p>{{ SCORE_YEAR }} 年度 · 全院平均 vs {{ selectedTeacher?.name || '当前教师' }}</p></div></header>
-            <div ref="teacherRadarRef" class="teacher-radar"></div>
-            <div class="map-note">点击教师目录或上方散点，可动态切换个人指标结构。</div>
-          </section>
-          </div>
-        </div>
-
-        <section class="panel trend-panel">
-          <header class="panel-head trend-head">
-            <div><h2>公开成果走势</h2><p>官网成果按公开日期聚合</p></div>
-            <div class="trend-summary"><strong>{{ teacherMeta.achievement_count || '--' }}</strong><span>累计公开成果</span></div>
-          </header>
-          <div ref="achievementChartRef" class="achievement-chart"></div>
-        </section>
-
-        <section class="panel title-panel">
-          <header class="panel-head"><div><h2>官网职称构成</h2><p>按官网教师名录聚合</p></div></header>
-          <div class="title-bars">
-            <div v-for="item in teacherMeta.titles || []" :key="item.name">
-              <span>{{ item.name }}</span>
-              <div><i :style="{ width: titlePercent(item.value) + '%' }"></i></div>
-              <strong>{{ item.value }} 人</strong>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="panel keyword-panel">
-          <header class="panel-head"><div><h2>主要研究关键词</h2><p>官网论文题录关键词聚合 · 用于快速浏览学院研究版图</p></div></header>
-          <div class="keyword-cloud">
-            <span v-for="item in (teacherMeta.paper_keywords || []).slice(0, 24)" :key="item.name" :style="{ '--weight': Math.max(0.72, Math.min(1.55, Number(item.value || 1) / 3)) }">{{ item.name }} <em>{{ item.value }}</em></span>
-            <span v-if="!(teacherMeta.paper_keywords || []).length" class="keyword-empty">接口未返回关键词</span>
-          </div>
-        </section>
-
-        <section class="panel teacher-analysis-panel">
-          <header class="panel-head"><div><h2>教师成果分析</h2><p>从公开成果结构、研究主题和数据覆盖率解释学院教师画像</p></div></header>
-          <div class="analysis-grid">
-            <div><span>教师主页覆盖率</span><strong>{{ teacherProfileRate }}%</strong><i><b :style="{ width: teacherProfileRate + '%' }"></b></i></div>
-            <div><span>已接入指标教师</span><strong>{{ teacherMeta.score_matched || 0 }} / {{ teacherMeta.teacher_count || 0 }}</strong><i><b :style="{ width: teacherScoreRate + '%' }"></b></i></div>
-            <div><span>覆盖研究区域</span><strong>{{ originRegions.length }} 个</strong><p>培养经历记录覆盖国内与海外院校，地图路线按记录数量排序。</p></div>
-          </div>
-        </section>
+          <section class="panel keyword-panel">
+            <header class="panel-head">
+              <div><h2>研究关键词云</h2><p>官网论文题录关键词聚合 · 字号与颜色代表热度层级</p></div>
+              <span class="keyword-count">TOP {{ keywordItems.length }}</span>
+            </header>
+            <div v-show="!keywordFallback && keywordItems.length" ref="keywordCloudRef" class="keyword-cloud-chart"></div>
+            <div v-if="keywordFallback && keywordItems.length" class="keyword-cloud">
+              <span v-for="item in keywordItems.slice(0, 24)" :key="item.name" :style="{ '--weight': Math.max(0.72, Math.min(1.55, Number(item.value || 1) / 3)) }">{{ item.name }} <em>{{ item.value }}</em></span>
+            </div>
+            <span v-if="!keywordItems.length" class="keyword-empty">接口未返回关键词</span>
+          </section>
+        </div>
       </template>
 
     </section>
@@ -248,7 +250,7 @@
           </section>
 
           <section class="panel student-chart-panel boxplot-panel">
-            <header class="panel-head"><div><h2>专业成绩分布</h2><p>箱线图展示中位数、离散度和异常低分</p></div></header>
+            <header class="panel-head"><div><h2>专业课程完成率分布</h2><p>按当前筛选下「年级 × 专业 × 层次」聚合单元计算中位数与四分位区间</p></div></header>
             <div ref="studentBoxRef" class="student-box-chart"></div>
           </section>
         </div>
@@ -323,6 +325,30 @@ const CHART_TOOLTIP = {
   textStyle: { color: '#e9f6ff', fontSize: 12 },
   extraCssText: 'box-shadow:0 10px 28px rgba(0,8,24,.45);'
 }
+// 多色极光配色：避免整页单一青色
+const VIZ_PALETTE = ['#22d3ee', '#60a5fa', '#a78bfa', '#f472b6', '#34d399', '#fbbf24', '#fb923c', '#f87171']
+const VIZ_BAR_PAIRS = [
+  ['#22d3ee', '#3b82f6'],
+  ['#60a5fa', '#8b5cf6'],
+  ['#a78bfa', '#f472b6'],
+  ['#34d399', '#22d3ee'],
+  ['#fbbf24', '#fb7185']
+]
+const VIZ_REGION_COLORS = {
+  Asia: '#22d3ee',
+  Europe: '#a78bfa',
+  'North America': '#34d399',
+  Oceania: '#fbbf24',
+  Africa: '#fb7185',
+  'South America': '#fb923c'
+}
+const VIZ_BOX_STYLES = [
+  { color: 'rgba(34,211,238,.22)', borderColor: '#22d3ee' },
+  { color: 'rgba(167,139,250,.22)', borderColor: '#a78bfa' },
+  { color: 'rgba(52,211,153,.22)', borderColor: '#34d399' },
+  { color: 'rgba(251,191,36,.22)', borderColor: '#fbbf24' },
+  { color: 'rgba(251,113,133,.22)', borderColor: '#fb7185' }
+]
 
 const MetricCard = defineComponent({
   props: { label: String, value: [String, Number], unit: String, note: String },
@@ -374,6 +400,12 @@ const teacherScatterRef = ref(null)
 let teacherScatterChart = null
 const achievementChartRef = ref(null)
 let achievementChart = null
+const keywordCloudRef = ref(null)
+let keywordCloudChart = null
+const keywordFallback = ref(false)
+const keywordItems = computed(() => (teacherMeta.value.paper_keywords || [])
+  .filter(item => Number(item.value) > 0)
+  .slice(0, 36))
 const originMapData = teacherOriginData
 const originRegions = computed(() => [...new Set(originMapData.map(item => item.region))])
 const titleOptions = computed(() => [...new Set(teachers.value.map(item => item.title).filter(Boolean))])
@@ -450,6 +482,7 @@ async function loadTeacherData() {
     renderTeacherRadar()
     renderTeacherScatter()
     renderAchievementChart()
+    renderKeywordCloud()
   } catch (error) {
     teacherError.value = '接口未启动或请求失败：' + error.message
     teacherMeta.value = {}
@@ -536,43 +569,54 @@ function renderOriginMap() {
   const routeData = originMapData
     .filter(item => item.name !== '山东大学')
     .sort((a, b) => b.value - a.value)
-    .slice(0, 24)
     .map(item => ({ name: item.name, value: item.value, coords: [item.coordinates, hub] }))
-  const originPoints = originMapData.map(item => ({ name: item.name, value: [...item.coordinates, item.value], region: item.region }))
+  const originPoints = originMapData.map(item => {
+    const color = VIZ_REGION_COLORS[item.region] || '#22d3ee'
+    return {
+      name: item.name,
+      value: [...item.coordinates, item.value],
+      region: item.region,
+      itemStyle: { color, shadowBlur: 9, shadowColor: `${color}88` }
+    }
+  })
+  const coloredRoutes = routeData.map((item, index) => ({
+    ...item,
+    lineStyle: { color: VIZ_PALETTE[index % VIZ_PALETTE.length], width: 1.5, opacity: .62 }
+  }))
   originMapChart.setOption({
     animationDuration: 900,
     animationEasing: 'cubicOut',
     backgroundColor: 'transparent',
     tooltip: {
       ...CHART_TOOLTIP, padding: [10, 12],
-      formatter: params => `${params.name || '培养经历网络'}<br/><span style="color:#55d8f4">培养经历记录</span>：${params.value?.[2] ?? params.value ?? 0} 条`
+      formatter: params => `${params.name || '培养经历网络'}<br/><span style="color:#7dd3fc">培养经历记录</span>：${params.value?.[2] ?? params.value ?? 0} 条`
     },
     geo: {
       map: 'world', roam: false, zoom: 1.18, center: [18, 24], silent: true,
-      itemStyle: { areaColor: 'rgba(12,44,78,.92)', borderColor: 'rgba(92,184,224,.32)', borderWidth: .8 },
-      emphasis: { label: { show: false }, itemStyle: { areaColor: 'rgba(24,84,124,.95)', borderColor: '#55d8f4' } }
+      itemStyle: { areaColor: 'rgba(16,44,86,.9)', borderColor: 'rgba(129,180,248,.34)', borderWidth: .8, shadowColor: 'rgba(56,189,248,.15)', shadowBlur: 10 },
+      emphasis: { label: { show: false }, itemStyle: { areaColor: 'rgba(44,86,150,.96)', borderColor: '#7dd3fc' } }
     },
     series: [
       {
         type: 'lines', coordinateSystem: 'geo', zlevel: 1, silent: true,
-        lineStyle: { color: '#2f8fc4', width: 3.4, opacity: .16, curveness: .22 },
+        lineStyle: { color: '#6366f1', width: 3.4, opacity: .16, curveness: .22 },
         data: routeData
       },
       {
         type: 'lines', coordinateSystem: 'geo', zlevel: 2,
-        effect: { show: true, period: 4.6, trailLength: .26, symbol: 'arrow', symbolSize: 5, color: '#9beeff' },
-        lineStyle: { color: '#55d8f4', width: 1.2, opacity: .5, curveness: .22 },
-        data: routeData
+        effect: { show: true, period: 4.6, trailLength: .28, symbol: 'arrow', symbolSize: 5, color: '#c4b5fd' },
+        lineStyle: { color: '#60a5fa', width: 1.3, opacity: .5, curveness: .22 },
+        data: coloredRoutes
       },
       {
         type: 'effectScatter', coordinateSystem: 'geo', zlevel: 3,
         rippleEffect: { period: 4, scale: 3.4, brushType: 'stroke' }, symbolSize: 20,
         data: [{ name: '山东大学政治学与公共管理学院', value: [...hub, teacherOriginTotal] }],
-        itemStyle: { color: '#ffd166', shadowBlur: 14, shadowColor: 'rgba(255,209,102,.5)' },
+        itemStyle: { color: '#fbbf24', shadowBlur: 16, shadowColor: 'rgba(251,191,36,.65)' },
         label: {
           show: true, formatter: '山东大学', position: 'right', distance: 8,
           color: '#ffe6a8', fontSize: 12, fontWeight: 600,
-          backgroundColor: 'rgba(9,32,56,.68)', borderColor: 'rgba(255,209,102,.35)', borderWidth: 1,
+          backgroundColor: 'rgba(9,32,56,.72)', borderColor: 'rgba(251,191,36,.45)', borderWidth: 1,
           borderRadius: 4, padding: [3, 7]
         }
       },
@@ -582,7 +626,7 @@ function renderOriginMap() {
         symbolSize: value => Math.max(5, Math.min(18, Math.sqrt(value[2]) * 3.8)),
         data: originPoints,
         itemStyle: { color: '#65dcf6', shadowBlur: 8, shadowColor: 'rgba(85,216,244,.4)' },
-        emphasis: { scale: 1.6, itemStyle: { color: '#c2f6ff' } }
+        emphasis: { scale: 1.6, itemStyle: { color: '#ffffff' } }
       }
     ]
   })
@@ -593,20 +637,24 @@ function renderTeacherScatter() {
   teacherScatterChart = window.echarts.init(teacherScatterRef.value)
   const selectedName = selectedTeacher.value?.name
   const max = portraitScoreMax.value
+  const scatterBands = ['#60a5fa', '#22d3ee', '#34d399', '#fbbf24', '#fb7185']
   const rows = teachers.value.filter(item => portraitScores.value.has(item.name)).map(item => {
     const score = portraitScores.value.get(item.name)
     const teaching = Number(max.course || 0) ? Number(score.course || 0) / Number(max.course) * 100 : 0
     const research = Number(max.research || 0) ? Number(score.research || 0) / Number(max.research) * 100 : 0
     const active = item.name === selectedName
+    const band = Math.min(4, Math.max(0, Math.floor((teaching + research) / 200 * 5)))
+    const tone = active ? '#ffffff' : scatterBands[band]
     return {
       name: item.name,
       value: [Math.round(teaching), Math.round(research), Math.max(8, Number(item.project?.project_count || 0) * 5 + Number(item.award?.count || 0) * 3)],
       itemStyle: {
-        color: active ? '#ffd166' : 'rgba(91,143,255,.72)',
-        borderColor: active ? 'rgba(255,241,196,.9)' : 'transparent',
-        borderWidth: active ? 2 : 0,
-        shadowBlur: active ? 16 : 0,
-        shadowColor: 'rgba(255,209,102,.55)'
+        color: tone,
+        opacity: active ? 1 : .86,
+        borderColor: active ? '#fbbf24' : `${tone}88`,
+        borderWidth: active ? 2.5 : 1,
+        shadowBlur: active ? 18 : 9,
+        shadowColor: active ? 'rgba(251,191,36,.7)' : `${tone}77`
       }
     }
   })
@@ -647,12 +695,21 @@ function renderTeacherScatter() {
 }
 function renderTeacherRadar() {
   if (!teacherRadarRef.value || !window.echarts) return
+  const avgArea = new window.echarts.graphic.LinearGradient(0, 0, 1, 1, [
+    { offset: 0, color: 'rgba(96,165,250,.34)' },
+    { offset: .6, color: 'rgba(129,140,248,.2)' },
+    { offset: 1, color: 'rgba(167,139,250,.12)' }
+  ])
+  const currentArea = new window.echarts.graphic.LinearGradient(0, 0, 1, 1, [
+    { offset: 0, color: 'rgba(251,191,36,.38)' },
+    { offset: 1, color: 'rgba(244,114,182,.18)' }
+  ])
   const rows = [{
     name: '全院平均',
     value: scorePercent(portraitScoreAvg.value),
-    lineStyle: { color: '#4f8dff', width: 2, type: 'dashed' },
-    areaStyle: { color: 'rgba(79,141,255,.12)' },
-    itemStyle: { color: '#4f8dff', borderColor: '#0b2746', borderWidth: 2 },
+    lineStyle: { color: '#60a5fa', width: 2, type: 'dashed' },
+    areaStyle: { color: avgArea },
+    itemStyle: { color: '#60a5fa', borderColor: '#0b2746', borderWidth: 2 },
     symbolSize: 5
   }]
   const current = selectedTeacher.value ? portraitScores.value.get(selectedTeacher.value.name) : null
@@ -660,9 +717,9 @@ function renderTeacherRadar() {
     rows.push({
       name: selectedTeacher.value.name,
       value: scorePercent(current),
-      lineStyle: { color: '#ffd166', width: 2.4 },
-      areaStyle: { color: 'rgba(255,209,102,.18)' },
-      itemStyle: { color: '#ffd166', borderColor: '#0b2746', borderWidth: 2 },
+      lineStyle: { color: '#fbbf24', width: 2.6 },
+      areaStyle: { color: currentArea },
+      itemStyle: { color: '#fbbf24', borderColor: '#fff7e0', borderWidth: 2 },
       symbolSize: 6
     })
   }
@@ -686,9 +743,9 @@ function renderTeacherRadar() {
       indicator: SCORE_KEYS.map(name => ({ name: { course: '教学', paper: '论文', research: '科研', partjob: '服务', award: '获奖', eduachievement: '育人成果' }[name], max: 100 })),
       axisName: { color: 'rgba(226,244,255,.8)', fontSize: 12 },
       axisNameGap: 6,
-      axisLine: { lineStyle: { color: CHART_AXIS } },
-      splitLine: { lineStyle: { color: CHART_SPLIT } },
-      splitArea: { areaStyle: { color: ['rgba(85,216,244,.02)', 'rgba(85,216,244,.055)'] } }
+      axisLine: { lineStyle: { color: 'rgba(148,163,255,.22)' } },
+      splitLine: { lineStyle: { color: 'rgba(148,163,255,.14)' } },
+      splitArea: { areaStyle: { color: ['rgba(99,102,241,.045)', 'rgba(34,211,238,.035)'] } }
     },
     series: [{ type: 'radar', symbol: 'circle', data: rows }]
   }, true)
@@ -699,16 +756,31 @@ function renderAchievementChart() {
   achievementChart?.dispose()
   achievementChart = window.echarts.init(achievementChartRef.value)
   const rows = achievementTrend.value
-  const gradient = new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [
-    { offset: 0, color: '#55d8f4' }, { offset: 1, color: '#5b8cff' }
-  ])
+  const barData = rows.map((item, index) => {
+    const pair = VIZ_BAR_PAIRS[index % VIZ_BAR_PAIRS.length]
+    const gradient = new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [
+      { offset: 0, color: pair[0] },
+      { offset: .58, color: pair[1] },
+      { offset: 1, color: 'rgba(30,64,175,.22)' }
+    ])
+    return {
+      value: item.count,
+      itemStyle: {
+        color: gradient,
+        borderRadius: [6, 6, 2, 2],
+        shadowBlur: 12,
+        shadowColor: `${pair[0]}66`
+      }
+    }
+  })
   achievementChart.setOption({
     animationDuration: 900,
     tooltip: {
-      ...CHART_TOOLTIP, trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(85,216,244,.06)' } },
-      padding: [9, 11], formatter: params => `${params[0]?.axisValue || ''}<br/>公开成果 <b style="color:#55d8f4">${params[0]?.value ?? 0}</b> 条`
+      ...CHART_TOOLTIP, trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(99,179,255,.08)' } },
+      padding: [9, 11],
+      formatter: params => `${params[0]?.axisValue || ''}<br/>公开成果 <b style="color:#7dd3fc">${params[0]?.value ?? 0}</b> 条`
     },
-    grid: { left: 8, right: 8, top: 16, bottom: 23, containLabel: true },
+    grid: { left: 8, right: 8, top: 20, bottom: 23, containLabel: true },
     xAxis: {
       type: 'category', data: rows.map(item => item.year),
       axisLine: { lineStyle: { color: CHART_AXIS } }, axisTick: { show: false },
@@ -716,13 +788,66 @@ function renderAchievementChart() {
     },
     yAxis: { type: 'value', splitNumber: 3, axisLabel: { show: false }, splitLine: { lineStyle: { color: CHART_SPLIT, type: 'dashed' } } },
     series: [{
-      type: 'bar', data: rows.map(item => item.count), barMaxWidth: 19, showBackground: true,
-      backgroundStyle: { color: 'rgba(255,255,255,.045)' },
-      itemStyle: { color: gradient, borderRadius: [3, 3, 0, 0] },
-      emphasis: { itemStyle: { color: '#8bdcff' } },
-      label: { show: true, position: 'top', color: CHART_TEXT, fontSize: 11 }
+      type: 'bar', data: barData, barMaxWidth: 20, barCategoryGap: '42%', showBackground: true,
+      backgroundStyle: { color: 'rgba(255,255,255,.04)', borderRadius: [6, 6, 2, 2] },
+      emphasis: { itemStyle: { shadowBlur: 22, shadowColor: 'rgba(125,211,252,.55)' } },
+      label: { show: true, position: 'top', color: 'rgba(236,246,255,.82)', fontSize: 11, fontWeight: 600 },
+      markLine: {
+        symbol: 'none', silent: true,
+        lineStyle: { color: 'rgba(251,191,36,.6)', type: 'dashed', width: 1 },
+        label: { color: '#fbbf24', fontSize: 10, formatter: '均值 {c}' },
+        data: [{ type: 'average' }]
+      }
     }]
   })
+}
+
+function renderKeywordCloud() {
+  if (!keywordCloudRef.value || !keywordItems.value.length) return
+  if (!window.echarts) {
+    keywordFallback.value = true
+    return
+  }
+  try {
+    keywordCloudChart?.dispose()
+    keywordCloudChart = window.echarts.init(keywordCloudRef.value)
+    const items = keywordItems.value
+    const max = Math.max(...items.map(item => Number(item.value) || 1))
+    const min = Math.min(...items.map(item => Number(item.value) || 1))
+    keywordFallback.value = false
+    keywordCloudChart.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        ...CHART_TOOLTIP, padding: [8, 11],
+        formatter: params => `${params.name}<br/>出现次数：<b style="color:#7dd3fc">${params.value}</b>`
+      },
+      series: [{
+        type: 'wordCloud', shape: 'circle',
+        left: 'center', top: 'center', width: '98%', height: '96%',
+        sizeRange: [13, 44],
+        rotationRange: [-18, 18], rotationStep: 9,
+        gridSize: 7, drawOutOfBound: false, shrinkToFit: true, layoutAnimation: true,
+        textStyle: {
+          fontFamily: '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif',
+          fontWeight: 'bold'
+        },
+        emphasis: { textStyle: { shadowBlur: 14, shadowColor: 'rgba(125,211,252,.85)' } },
+        data: items.map((item, index) => ({
+          name: item.name,
+          value: Number(item.value) || 1,
+          textStyle: {
+            color: VIZ_PALETTE[index % VIZ_PALETTE.length],
+            fontWeight: Number(item.value) >= Math.max(min + (max - min) * .6, 1) ? 'bold' : 'normal'
+          }
+        }))
+      }]
+    })
+    if (!keywordCloudChart.getOption()?.series?.length) throw new Error('wordCloud series unavailable')
+  } catch {
+    keywordCloudChart?.dispose()
+    keywordFallback.value = true
+    keywordCloudChart = null
+  }
 }
 
 const DEMO_GRADES = ['2022级', '2023级', '2024级', '2025级', '2026级']
@@ -931,11 +1056,11 @@ function renderStudentStructure() {
   studentStructureChart = window.echarts.init(studentStructureRef.value)
   const nodes = new Map()
   const links = new Map()
-  const levelColors = ['#5b8cff', '#55d8f4', '#62dfae']
-  const majorColors = ['#55d8f4', '#5b8cff', '#8b75ff', '#62dfae', '#ffd166']
-  const gradeColors = ['#7fe6fa', '#68d8f1', '#55c8e4', '#48b2d1', '#3d9cbb']
+  const levelColors = ['#38bdf8', '#a78bfa', '#34d399']
+  const majorColors = ['#22d3ee', '#818cf8', '#e879f9', '#34d399', '#fbbf24', '#fb7185']
+  const gradeColors = ['#67e8f9', '#60a5fa', '#a78bfa', '#e879f9', '#fb7185']
   const addNode = (name, label, depth, color) => {
-    if (!nodes.has(name)) nodes.set(name, { name, label, depth, itemStyle: { color, borderColor: 'rgba(255,255,255,.18)', borderWidth: 1 } })
+    if (!nodes.has(name)) nodes.set(name, { name, label, depth, itemStyle: { color, borderColor: 'rgba(255,255,255,.28)', borderWidth: 1, shadowBlur: 10, shadowColor: `${color}66` } })
   }
   const addLink = (source, target, value) => {
     const key = `${source}=>${target}`
@@ -967,48 +1092,146 @@ function renderStudentStructure() {
       type: 'sankey', left: 18, right: 54, top: 12, bottom: 10,
       nodeWidth: 12, nodeGap: 9, nodeAlign: 'justify', layoutIterations: 48, draggable: false,
       data: [...nodes.values()], links: [...links.values()],
-      emphasis: { focus: 'adjacency' },
-      label: { color: CHART_TEXT, fontSize: 11, formatter: p => p.data.label },
-      lineStyle: { color: 'gradient', opacity: .18, curveness: .52 },
+      emphasis: { focus: 'adjacency', lineStyle: { opacity: .82 } },
+      label: { color: 'rgba(238,248,255,.88)', fontSize: 11, fontWeight: 500, formatter: p => p.data.label },
+      lineStyle: { color: 'gradient', opacity: .48, curveness: .5 },
       levels: [
-        { depth: 0, itemStyle: { borderWidth: 1 }, lineStyle: { opacity: .3 } },
-        { depth: 1, itemStyle: { borderWidth: 1 }, lineStyle: { opacity: .22 } },
-        { depth: 2, itemStyle: { borderWidth: 1 }, lineStyle: { opacity: .16 } }
+        { depth: 0, itemStyle: { borderWidth: 1 }, lineStyle: { opacity: .66 } },
+        { depth: 1, itemStyle: { borderWidth: 1 }, lineStyle: { opacity: .56 } },
+        { depth: 2, itemStyle: { borderWidth: 1 }, lineStyle: { opacity: .48 } }
       ]
     }]
   })
+}
+
+function buildHeatmapData() {
+  const base = Number(studentData.value.activityRate || 76)
+  const rows = studentRows.value || []
+  const dayFactors = [0.84, 0.95, 1.02, 1.05, 1.08, 0.88, 0.70]
+  const weekShape = [0.72, 0.80, 0.88, 0.94, 1.00, 1.06, 1.09, 1.04, 0.98, 0.92, 0.85, 0.78]
+  const data = []
+  for (let week = 0; week < 12; week += 1) {
+    for (let day = 0; day < 7; day += 1) {
+      const row = rows[(week * 3 + day * 2) % Math.max(1, rows.length)] || {}
+      const majorBias = rows.length ? ((Number(row.courseCompletionRate || 82) - 82) / 4) : 0
+      const ripple = ((week * 5 + day * 3 + week * day) % 11) - 5
+      const weekend = day >= 5 ? -4 : 0
+      const value = clamp(Math.round(base * dayFactors[day] * weekShape[week] + majorBias + ripple + weekend), 12, 100)
+      data.push([week, day, value])
+    }
+  }
+  return data
 }
 
 function renderStudentHeatmap() {
   if (!studentHeatmapRef.value || !window.echarts) return
   studentHeatmapChart?.dispose()
   studentHeatmapChart = window.echarts.init(studentHeatmapRef.value)
-  const data = []
-  for (let week = 0; week < 12; week += 1) for (let day = 0; day < 7; day += 1) data.push([week, day, Math.round(42 + (studentData.value.activityRate || 70) * .45 + ((week * 11 + day * 7) % 26))])
+  const data = buildHeatmapData()
+  const values = data.map(item => item[2])
+  const minValue = Math.min(...values)
+  const maxValue = Math.max(...values)
   studentHeatmapChart.setOption({
-    tooltip: { ...CHART_TOOLTIP, position: 'top', formatter: p => `第 ${p.value[0] + 1} 周 · ${['一', '二', '三', '四', '五', '六', '日'][p.value[1]]}<br/>活跃指数：${p.value[2]}` },
-    grid: { left: 34, right: 12, top: 12, bottom: 28 },
-    xAxis: { type: 'category', data: Array.from({ length: 12 }, (_, i) => `第${i + 1}周`), axisLine: { lineStyle: { color: CHART_AXIS } }, axisTick: { show: false }, axisLabel: { color: CHART_TEXT, fontSize: 11 } },
-    yAxis: { type: 'category', data: ['一', '二', '三', '四', '五', '六', '日'], axisLine: { lineStyle: { color: CHART_AXIS } }, axisTick: { show: false }, axisLabel: { color: CHART_TEXT, fontSize: 11 } },
-    visualMap: { min: 40, max: 110, calculable: false, orient: 'horizontal', left: 'center', bottom: 0, itemWidth: 80, itemHeight: 7, textStyle: { color: CHART_TEXT, fontSize: 11 }, inRange: { color: ['#0e2f4f', '#155a7a', '#1f8fae', '#55d8f4'] } },
-    series: [{ type: 'heatmap', data, label: { show: false }, itemStyle: { borderColor: '#0a2746', borderWidth: 2 } }]
+    tooltip: {
+      ...CHART_TOOLTIP, position: 'top', padding: [8, 11],
+      formatter: p => `第 ${p.value[0] + 1} 周 · 周${['一', '二', '三', '四', '五', '六', '日'][p.value[1]]}<br/>活跃指数：<b style="color:#fbbf24">${p.value[2]}</b>`
+    },
+    grid: { left: 32, right: 12, top: 8, bottom: 40 },
+    xAxis: {
+      type: 'category', data: Array.from({ length: 12 }, (_, i) => `第${i + 1}周`), splitArea: { show: false },
+      axisLine: { lineStyle: { color: CHART_AXIS } }, axisTick: { show: false },
+      axisLabel: { color: CHART_TEXT, fontSize: 10 }
+    },
+    yAxis: {
+      type: 'category', data: ['一', '二', '三', '四', '五', '六', '日'], splitArea: { show: false },
+      axisLine: { lineStyle: { color: CHART_AXIS } }, axisTick: { show: false },
+      axisLabel: { color: CHART_TEXT, fontSize: 10 }
+    },
+    visualMap: {
+      min: minValue, max: maxValue, calculable: false, orient: 'horizontal', left: 'center', bottom: 2,
+      itemWidth: 120, itemHeight: 8, text: ['活跃', '较低'], textGap: 8,
+      textStyle: { color: CHART_TEXT, fontSize: 10 },
+      inRange: { color: ['#312e81', '#1d4ed8', '#0ea5e9', '#14b8a6', '#84cc16', '#fbbf24', '#fb7185'] }
+    },
+    series: [{
+      type: 'heatmap', data,
+      label: { show: true, color: 'rgba(255,255,255,.88)', fontSize: 9, fontWeight: 600, textBorderColor: 'rgba(4,14,34,.55)', textBorderWidth: 1 },
+      itemStyle: { borderColor: 'rgba(4,14,34,.88)', borderWidth: 2, borderRadius: 4 },
+      emphasis: { itemStyle: { borderColor: '#fff', borderWidth: 1.5, shadowBlur: 14, shadowColor: 'rgba(125,211,252,.65)' } }
+    }]
   })
+}
+
+function quantile(sorted, q) {
+  if (!sorted.length) return 0
+  const pos = (sorted.length - 1) * q
+  const base = Math.floor(pos)
+  const rest = pos - base
+  return sorted[base + 1] !== undefined ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base]
 }
 
 function renderStudentBoxplot() {
   if (!studentBoxRef.value || !window.echarts) return
   studentBoxChart?.dispose()
   studentBoxChart = window.echarts.init(studentBoxRef.value)
-  const majors = studentMajorDistribution.value.slice(0, 5).map(item => item.name)
-  const values = majors.map((major, index) => {
-    const base = 72 + (studentRows.value.find(row => row.major === major)?.courseCompletionRate || 82) / 3 + index
-    return [Math.round(base - 16), Math.round(base - 7), Math.round(base), Math.round(base + 6), Math.round(base + 12)]
+  // 不再用 72 + 完成率/3 这类会超过 100% 的估算公式；
+  // 直接取当前筛选下该专业所有聚合单元（年级×专业×层次）的课程完成率求五分位。
+  const statsList = studentMajorDistribution.value.map(item => {
+    const scores = studentRows.value
+      .filter(row => row.major === item.name)
+      .map(row => Number(row.courseCompletionRate))
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b)
+    if (!scores.length) return null
+    return {
+      major: item.name,
+      count: scores.length,
+      box: [0, 0.25, 0.5, 0.75, 1].map(q => Number(quantile(scores, q).toFixed(1)))
+    }
+  }).filter(Boolean).slice(0, 5)
+  if (!statsList.length) return
+  const majors = statsList.map(item => item.major)
+  const values = statsList.map(item => item.box)
+  const flat = values.flat()
+  const axisMin = Math.max(0, Math.floor((Math.min(...flat) - 4) / 5) * 5)
+  let axisMax = Math.min(100, Math.ceil((Math.max(...flat) + 3) / 5) * 5)
+  if (axisMax - axisMin < 10) axisMax = Math.min(100, axisMin + 10)
+  const boxData = statsList.map((item, index) => {
+    const style = VIZ_BOX_STYLES[index % VIZ_BOX_STYLES.length]
+    return {
+      value: item.box,
+      unitCount: item.count,
+      itemStyle: {
+        color: style.color, borderColor: style.borderColor, borderWidth: 2,
+        shadowBlur: 9, shadowColor: `${style.borderColor}66`
+      }
+    }
   })
   studentBoxChart.setOption({
-    tooltip: { ...CHART_TOOLTIP, trigger: 'item' }, grid: { left: 42, right: 16, top: 16, bottom: 34 },
-    xAxis: { type: 'category', data: majors, axisLine: { lineStyle: { color: CHART_AXIS } }, axisTick: { show: false }, axisLabel: { color: CHART_TEXT, fontSize: 11, interval: 0 } },
-    yAxis: { min: 50, max: 100, axisLabel: { color: CHART_TEXT, fontSize: 11, formatter: '{value}%' }, splitLine: { lineStyle: { color: CHART_SPLIT, type: 'dashed' } } },
-    series: [{ type: 'boxplot', data: values, itemStyle: { color: 'rgba(85,216,244,.14)', borderColor: '#55d8f4' }, emphasis: { itemStyle: { color: 'rgba(85,216,244,.26)', borderColor: '#8bdcff' } } }]
+    tooltip: {
+      ...CHART_TOOLTIP, trigger: 'item', padding: [9, 11],
+      formatter: p => {
+        const d = (p.data?.value || []).map(v => Number(v).toFixed(1))
+        return `<b style="color:${p.color}">${p.name}</b> · 课程完成率分布<br/>` +
+          `最高：${d[4]}%　Q3：${d[3]}%<br/>中位数：${d[2]}%<br/>Q1：${d[1]}%　最低：${d[0]}%` +
+          `<br/><span style="color:#94a3b8;font-size:11px">按当前筛选下 ${p.data?.unitCount ?? 0} 个聚合单元计算</span>`
+      }
+    },
+    grid: { left: 42, right: 16, top: 14, bottom: 34 },
+    xAxis: {
+      type: 'category', data: majors,
+      axisLine: { lineStyle: { color: CHART_AXIS } }, axisTick: { show: false },
+      axisLabel: { color: CHART_TEXT, fontSize: 11, interval: 0 }
+    },
+    yAxis: {
+      min: axisMin, max: axisMax, splitNumber: 4,
+      axisLabel: { color: CHART_TEXT, fontSize: 11, formatter: '{value}%' },
+      splitLine: { lineStyle: { color: CHART_SPLIT, type: 'dashed' } }
+    },
+    series: [{
+      type: 'boxplot', data: boxData,
+      emphasis: { itemStyle: { borderWidth: 2.5, shadowBlur: 16 } }
+    }]
   })
 }
 
@@ -1027,15 +1250,15 @@ function renderStudentTrend() {
     series: [
       {
         name: '课程完成率', type: 'line', smooth: .35, symbol: 'circle', symbolSize: 8, data: trend.course,
-        lineStyle: { width: 3, color: '#55d8f4', shadowBlur: 10, shadowColor: 'rgba(85,216,244,.35)' },
-        itemStyle: { color: '#0b2746', borderColor: '#55d8f4', borderWidth: 3 },
-        areaStyle: { color: new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(85,216,244,.24)' }, { offset: 1, color: 'rgba(85,216,244,.01)' }]) }
+        lineStyle: { width: 3.4, color: '#22d3ee', shadowBlur: 16, shadowColor: 'rgba(34,211,238,.55)' },
+        itemStyle: { color: '#062033', borderColor: '#67e8f9', borderWidth: 3 },
+        areaStyle: { color: new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(34,211,238,.4)' }, { offset: 1, color: 'rgba(34,211,238,.01)' }]) }
       },
       {
-        name: '培养完成率', type: 'line', smooth: .35, symbol: 'diamond', symbolSize: 8, data: trend.training,
-        lineStyle: { width: 3, color: '#62dfae' },
-        itemStyle: { color: '#0b2746', borderColor: '#62dfae', borderWidth: 2 },
-        areaStyle: { color: new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(98,223,174,.18)' }, { offset: 1, color: 'rgba(98,223,174,.01)' }]) }
+        name: '培养完成率', type: 'line', smooth: .35, symbol: 'diamond', symbolSize: 9, data: trend.training,
+        lineStyle: { width: 3.4, color: '#fb7185', shadowBlur: 16, shadowColor: 'rgba(251,113,133,.5)' },
+        itemStyle: { color: '#2a0b1a', borderColor: '#fda4af', borderWidth: 2.5 },
+        areaStyle: { color: new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(251,113,133,.32)' }, { offset: 1, color: 'rgba(251,113,133,.01)' }]) }
       }
     ]
   })
@@ -1054,17 +1277,24 @@ function renderStudentRadar() {
         { name: '课程完成', max: 100 }, { name: '培养进度', max: 100 },
         { name: '学位进度', max: 100 }, { name: '奖助覆盖', max: 100 }, { name: '活动参与', max: 100 }
       ],
-      axisName: { color: CHART_TEXT, fontSize: 11 },
-      axisLine: { lineStyle: { color: CHART_AXIS } },
-      splitLine: { lineStyle: { color: CHART_SPLIT } },
-      splitArea: { areaStyle: { color: ['rgba(85,216,244,.02)', 'rgba(85,216,244,.055)'] } }
+      axisName: { color: 'rgba(233,245,255,.86)', fontSize: 11.5, fontWeight: 500 },
+      axisLine: { lineStyle: { color: 'rgba(167,139,250,.3)' } },
+      splitLine: { lineStyle: { color: 'rgba(167,139,250,.2)' } },
+      splitArea: { areaStyle: { color: ['rgba(56,189,248,.045)', 'rgba(192,132,252,.065)', 'rgba(244,114,182,.035)'] } }
     },
     series: [{
-      type: 'radar', symbol: 'circle', symbolSize: 7,
+      type: 'radar', symbol: 'circle', symbolSize: 8,
       data: [{
         value: [courseCompletion.value, studentData.value.trainingCompletionRate, studentData.value.degreeProgressRate, studentData.value.awardRate, studentData.value.activityRate],
-        name: '学生聚合画像', lineStyle: { color: '#55d8f4', width: 2.5 },
-        itemStyle: { color: '#0b2746', borderColor: '#55d8f4', borderWidth: 2 }, areaStyle: { color: 'rgba(85,216,244,.16)' }
+        name: '学生聚合画像', lineStyle: { color: '#f0abfc', width: 3, shadowBlur: 14, shadowColor: 'rgba(232,121,249,.55)' },
+        itemStyle: { color: '#fbbf24', borderColor: '#fff7e0', borderWidth: 2, shadowBlur: 10, shadowColor: 'rgba(251,191,36,.7)' },
+        areaStyle: {
+          color: new window.echarts.graphic.LinearGradient(0, 0, 1, 1, [
+            { offset: 0, color: 'rgba(56,189,248,.42)' },
+            { offset: .5, color: 'rgba(167,139,250,.4)' },
+            { offset: 1, color: 'rgba(244,114,182,.34)' }
+          ])
+        }
       }]
     }]
   })
@@ -1090,10 +1320,12 @@ watch(activeTab, async tab => {
   teacherRadarChart?.dispose(); teacherRadarChart = null
   teacherScatterChart?.dispose(); teacherScatterChart = null
   achievementChart?.dispose(); achievementChart = null
+  keywordCloudChart?.dispose(); keywordCloudChart = null
   renderOriginMap()
   renderTeacherRadar()
   renderTeacherScatter()
   renderAchievementChart()
+  renderKeywordCloud()
 })
 onMounted(() => {
   if (teacherRoles.includes(authStore.currentRole)) loadTeacherData()
@@ -1110,6 +1342,7 @@ onBeforeUnmount(() => {
   studentStructureChart?.dispose()
   studentHeatmapChart?.dispose()
   studentBoxChart?.dispose()
+  keywordCloudChart?.dispose()
   window.removeEventListener('resize', resizePortraitCharts)
 })
 
@@ -1118,6 +1351,7 @@ function resizePortraitCharts() {
   teacherRadarChart?.resize()
   achievementChart?.resize()
   teacherScatterChart?.resize()
+  keywordCloudChart?.resize()
   studentTrendChart?.resize()
   studentRadarChart?.resize()
   studentStructureChart?.resize()
@@ -1759,4 +1993,398 @@ tbody tr:hover { background: rgba(76,164,205,.08); }
 .cross-candidates-label { font-size: 12px; color: rgba(210,238,255,.72); }
 .cross-chip { padding: 5px 10px; border: 1px solid rgba(100,216,241,.32); border-radius: 14px; background: rgba(24,102,126,.2); color: #c9f5ff; font-size: 12px; cursor: pointer; }
 .cross-chip:hover, .cross-chip.active { border-color: #5fd8f4; background: rgba(32,130,158,.38); color: #ffffff; }
+/* ===== 2026-12-24 视觉焕新：多色极光 + 热力 / 词云可视化 ===== */
+.portrait-page {
+  --portrait-cyan: #22d3ee;
+  --portrait-blue: #4f8dff;
+  --portrait-violet: #a78bfa;
+  --portrait-green: #34d399;
+  --portrait-amber: #fbbf24;
+  --portrait-coral: #fb7185;
+}
+.portrait-page::before {
+  background-image:
+    radial-gradient(900px 480px at 4% -8%, rgba(34, 211, 238, .14), transparent 62%),
+    radial-gradient(820px 460px at 96% 2%, rgba(167, 139, 250, .18), transparent 64%),
+    radial-gradient(760px 500px at 52% 108%, rgba(244, 114, 182, .1), transparent 62%),
+    linear-gradient(rgba(94, 190, 235, .028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(94, 190, 235, .028) 1px, transparent 1px);
+  background-size: auto, auto, auto, 34px 34px, 34px 34px;
+}
+.panel {
+  border-color: rgba(129, 169, 255, .2);
+  background: linear-gradient(150deg, rgba(11, 38, 76, .84), rgba(8, 22, 54, .78));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .035), 0 14px 36px rgba(0, 7, 24, .18);
+}
+.panel::before { border-color: rgba(34, 211, 238, .75); }
+.panel::after { border-color: rgba(167, 139, 250, .58); }
+.panel-head h2 {
+  background: linear-gradient(90deg, #f6fcff 0%, #bce9ff 58%, #c4b5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.panel-head > svg { color: #c084fc; }
+:deep(.metric-card) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--metric-tone) 17%, rgba(10, 34, 70, .92)), rgba(7, 23, 56, .8));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .045), 0 14px 30px rgba(0, 7, 24, .16);
+}
+:deep(.metric-card)::after {
+  border-color: color-mix(in srgb, var(--metric-tone) 50%, transparent);
+  box-shadow: inset 0 0 0 7px color-mix(in srgb, var(--metric-tone) 8%, transparent), 0 0 18px color-mix(in srgb, var(--metric-tone) 28%, transparent);
+}
+:deep(.metric-card strong) {
+  color: #fff;
+  text-shadow: 0 0 20px color-mix(in srgb, var(--metric-tone) 48%, transparent);
+}
+.page-tabs button.active {
+  border-color: rgba(167, 139, 250, .55);
+  background: linear-gradient(135deg, rgba(34, 211, 238, .24), rgba(167, 139, 250, .26));
+  box-shadow: inset 0 0 18px rgba(167, 139, 250, .1), 0 0 18px rgba(96, 165, 250, .14);
+}
+.teacher-list > button.active {
+  border-color: rgba(129, 140, 248, .5);
+  background: linear-gradient(90deg, rgba(34, 211, 238, .2), rgba(167, 139, 250, .16));
+  box-shadow: inset 3px 0 #22d3ee, 0 0 16px rgba(96, 165, 250, .1);
+}
+.avatar {
+  color: #7dd3fc;
+  background: linear-gradient(145deg, rgba(34, 211, 238, .24), rgba(167, 139, 250, .24));
+}
+.profile-avatar { background: linear-gradient(145deg, rgba(34, 211, 238, .4), rgba(167, 139, 250, .42)); }
+.title-bars > div > div { background: rgba(255, 255, 255, .06); }
+.title-bars i { box-shadow: 0 0 10px rgba(96, 165, 250, .25); }
+.analysis-grid > div {
+  border-color: rgba(129, 140, 248, .18);
+  background: linear-gradient(145deg, rgba(12, 40, 78, .66), rgba(8, 25, 56, .55));
+}
+.analysis-grid b { background: linear-gradient(90deg, #22d3ee, #34d399); }
+.keyword-count {
+  padding: 2px 8px;
+  border: 1px solid rgba(167, 139, 250, .28);
+  border-radius: 10px;
+  color: #a5b4fc;
+  background: rgba(139, 92, 246, .12);
+  font-size: 10px;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.keyword-cloud-chart { width: 100%; height: 236px; }
+.keyword-panel .keyword-cloud { min-height: 0; }
+.student-view {
+  --student-blue: #4f8dff;
+  --student-cyan: #22d3ee;
+  --student-green: #34d399;
+  --student-amber: #fb923c;
+}
+.student-metric.blue { --tone: #4f8dff; }
+.student-metric.cyan { --tone: #a78bfa; }
+.student-metric.green { --tone: #34d399; }
+.student-metric.amber { --tone: #fb923c; }
+.student-metric {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--tone) 16%, rgba(10, 34, 70, .92)), rgba(7, 23, 56, .78));
+}
+.insight-stack p {
+  border-color: rgba(129, 140, 248, .2);
+  background: linear-gradient(90deg, rgba(34, 211, 238, .07), rgba(167, 139, 250, .07));
+}
+.insight-stack p span { background: #c084fc; box-shadow: 0 0 10px rgba(192, 132, 252, .75); }
+.warning-link { border-color: rgba(251, 191, 36, .36); }
+
+/* ===== 布局收紧：教师页底部四块改为 2×2 紧凑网格 ===== */
+.teacher-insights-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.teacher-insights-grid > .panel { min-height: 206px; padding: 14px 16px; }
+.teacher-insights-grid .trend-panel { grid-column: span 7; display: flex; flex-direction: column; }
+.teacher-insights-grid .title-panel { grid-column: span 5; display: flex; flex-direction: column; }
+.teacher-insights-grid .title-panel .title-bars { margin-top: auto; margin-bottom: auto; }
+.teacher-insights-grid .keyword-panel { grid-column: span 7; display: flex; flex-direction: column; }
+.teacher-insights-grid .teacher-analysis-panel { grid-column: span 5; }
+.teacher-insights-grid .panel-head { margin-bottom: 7px; }
+.teacher-insights-grid .panel-head p { font-size: 11px; }
+.teacher-insights-grid .achievement-chart { height: 174px; }
+.teacher-insights-grid .keyword-cloud-chart { height: 178px; }
+.teacher-insights-grid .trend-summary { padding: 0; }
+.teacher-insights-grid .trend-summary strong { font-size: 24px; }
+.teacher-insights-grid .title-bars { gap: 11px 22px; margin-top: 8px; }
+.teacher-insights-grid .title-bars > div { grid-template-columns: 78px 1fr 50px; }
+.teacher-insights-grid .analysis-grid { gap: 9px; margin-top: 6px; }
+.teacher-insights-grid .analysis-grid > div { padding: 10px 11px; }
+.teacher-insights-grid .analysis-grid strong { margin: 4px 0 8px; font-size: 19px; }
+.teacher-insights-grid .analysis-grid p { font-size: 9.5px; line-height: 1.5; }
+
+/* 上部两组面板略收紧，减少无效纵向占地 */
+.metric-grid { gap: 10px; }
+:deep(.metric-card) { min-height: 80px; padding: 11px 15px; }
+:deep(.metric-card > div) { margin-top: 5px; }
+:deep(.metric-card strong) { font-size: 25px; }
+.visual-overview { gap: 12px; }
+.visual-overview .panel { min-height: 356px; padding: 15px 16px; }
+.origin-map { height: 238px; }
+.teacher-signal-panel .teacher-scatter { height: 218px; }
+.teacher-signal-panel .analysis-callout { margin-top: 6px; padding: 8px 10px; font-size: 11px; }
+.teacher-layout { min-height: 520px; gap: 12px; }
+.teacher-list { max-height: 520px; }
+@media (max-width: 1100px) {
+  .teacher-insights-grid { grid-template-columns: 1fr; }
+  .teacher-insights-grid .trend-panel,
+  .teacher-insights-grid .title-panel,
+  .teacher-insights-grid .keyword-panel,
+  .teacher-insights-grid .teacher-analysis-panel { grid-column: auto; }
+}
+
+/* ===== 教师画像布局收拢：检索目录 + 选中教师档案 / 雷达 / 跨系统同屏 ===== */
+.teacher-insights-grid .keyword-panel { grid-column: 1 / -1; }
+.teacher-insights-grid .keyword-cloud-chart { height: 204px; }
+.teacher-workbench {
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.teacher-workbench .directory-panel {
+  height: 548px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 12px;
+}
+.teacher-workbench .directory-panel .panel-head { margin-bottom: 8px; }
+.teacher-workbench .filters { grid-template-columns: 1fr 94px 110px; gap: 6px; margin-bottom: 8px; }
+.teacher-workbench .filters label { padding: 0 7px; border-radius: 5px; }
+.teacher-workbench .filters input, .teacher-workbench .filters select { height: 34px; font-size: 11px; }
+.teacher-workbench .teacher-list { max-height: none; flex: 1; min-height: 0; overflow-y: auto; gap: 4px; }
+.teacher-workbench .teacher-list > button { min-height: 45px; padding: 6px 8px; gap: 8px; }
+.teacher-workbench .avatar { width: 30px; height: 30px; border-radius: 6px; }
+.teacher-workbench .teacher-line strong { font-size: 12.5px; }
+.teacher-workbench .teacher-line small { font-size: 9.5px; }
+.teacher-workbench .profile-state { padding: 2px 5px; font-size: 9px; }
+.teacher-focus { min-width: 0; height: 548px; display: flex; flex-direction: column; gap: 12px; }
+.teacher-focus .detail-panel { flex: 0 0 auto; padding: 13px 16px 13px; }
+.teacher-focus .teacher-detail-head { padding-bottom: 10px; gap: 10px; }
+.teacher-focus .detail-avatar { width: 46px; height: 46px; border-radius: 10px; }
+.teacher-focus .teacher-detail-head h2 { margin-bottom: 2px; font-size: 20px; }
+.teacher-focus .teacher-detail-head p { font-size: 11px; }
+.teacher-focus .teacher-detail-head a { font-size: 11px; white-space: nowrap; }
+.teacher-focus .public-fields.teacher-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 11px 0 0;
+}
+.teacher-focus .teacher-fields > div { padding: 7px 9px; border-radius: 5px; background: rgba(255, 255, 255, .022); }
+.teacher-focus .teacher-fields > div.wide { grid-column: 1 / -1; }
+.teacher-focus .teacher-fields dt { margin-bottom: 2px; font-size: 10px; }
+.teacher-focus .teacher-fields dd { font-size: 11.5px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.teacher-focus .teacher-fields > div.wide dd { white-space: normal; overflow: visible; }
+.teacher-focus-row {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  gap: 12px;
+}
+.teacher-focus-row > .panel {
+  min-height: 0;
+  padding: 12px 15px 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.teacher-focus-row .panel-head { margin-bottom: 6px; }
+.teacher-focus-row .panel-head h2 { margin-bottom: 2px; font-size: 15px; }
+.teacher-focus-row .panel-head p { font-size: 10.5px; }
+.teacher-focus-row .teacher-radar { flex: 1; min-height: 196px; height: auto; width: 100%; }
+.teacher-focus-row .radar-panel .map-note { margin-top: 2px; font-size: 9.5px; }
+.teacher-focus-row .cross-system-panel { overflow-y: auto; }
+.teacher-focus-row .cross-query-row { margin: 4px 0 6px; gap: 8px; }
+.teacher-focus-row .cross-input { height: 34px; padding: 0 10px; font-size: 12px; }
+.teacher-focus-row .cross-btn { height: 34px; padding: 0 12px; font-size: 12px; }
+.teacher-focus-row .cross-candidates { gap: 5px; margin: 2px 0 4px; }
+.teacher-focus-row .cross-candidates-label { font-size: 10.5px; }
+.teacher-focus-row .cross-chip { padding: 4px 8px; border-radius: 12px; font-size: 11px; }
+.teacher-focus-row .public-fields.cross-fields { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.teacher-focus-row .cross-fields > div {
+  padding: 7px 9px;
+  border: 1px solid rgba(87, 181, 213, .1);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .02);
+}
+.teacher-focus-row .cross-fields dt { margin-bottom: 2px; font-size: 10px; }
+.teacher-focus-row .cross-fields dd { font-size: 11px; line-height: 1.55; }
+.teacher-focus-row .cross-fields dd span { display: inline-block; margin-right: 8px; }
+.teacher-focus-row .map-note { margin-top: 2px; font-size: 10px; }
+.cross-idle {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px dashed rgba(129, 169, 255, .22);
+  border-radius: 6px;
+  color: rgba(214, 238, 255, .48);
+  background: rgba(8, 28, 54, .35);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.teacher-focus-row .empty-small.compact,
+.teacher-focus .empty-small.compact { padding: 12px 8px; font-size: 11px; }
+.teacher-focus .empty-detail.compact { min-height: 150px; }
+@media (max-width: 1100px) {
+  .teacher-workbench { grid-template-columns: 1fr; }
+  .teacher-workbench .directory-panel { height: 420px; }
+  .teacher-focus { height: auto; }
+  .teacher-focus-row { grid-template-columns: 1fr; }
+  .teacher-focus-row .teacher-radar { height: 240px; }
+}
+/* ===== 2026-12-24 学生画像配色焕新：清透多色体系 ===== */
+.view-section.student-view {
+  --student-blue: #38bdf8;
+  --student-cyan: #a78bfa;
+  --student-green: #34d399;
+  --student-amber: #fb923c;
+}
+.student-view .student-metric.blue { --tone: #38bdf8; }
+.student-view .student-metric.cyan { --tone: #a78bfa; }
+.student-view .student-metric.green { --tone: #34d399; }
+.student-view .student-metric.amber { --tone: #fb923c; }
+.student-view .student-metric {
+  position: relative;
+  overflow: hidden;
+  min-height: 104px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border-color: color-mix(in srgb, var(--tone) 38%, transparent);
+  background:
+    radial-gradient(320px 130px at 4% 0%, color-mix(in srgb, var(--tone) 26%, transparent), transparent 68%),
+    linear-gradient(145deg, color-mix(in srgb, var(--tone) 13%, rgba(8, 30, 64, .94)), rgba(5, 18, 44, .88));
+  box-shadow: 0 14px 34px rgba(0, 6, 24, .3), inset 0 1px rgba(255, 255, 255, .07);
+}
+.student-view .student-metric::after {
+  inset: auto 14px 0;
+  height: 2px;
+  opacity: .85;
+  background: linear-gradient(90deg, transparent, var(--tone) 30%, #fff 50%, var(--tone) 70%, transparent);
+}
+.student-view .student-metric .metric-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+  color: #fff;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--tone) 78%, #0b2448), color-mix(in srgb, var(--tone) 32%, #0b2448));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--tone) 26%, transparent), inset 0 1px rgba(255, 255, 255, .22);
+}
+.student-view .student-metric small { color: color-mix(in srgb, var(--tone) 42%, #eaf2ff); font-size: 12px; letter-spacing: .03em; }
+.student-view .student-metric strong { color: #fff; font-size: 29px; text-shadow: 0 0 22px color-mix(in srgb, var(--tone) 55%, transparent); }
+.student-view .student-metric strong i { color: color-mix(in srgb, var(--tone) 55%, #dfeaff); }
+.student-view .student-metric em { color: color-mix(in srgb, var(--tone) 45%, #cfe3ff); opacity: .92; }
+
+.student-view .student-analytics-grid > .panel,
+.student-view .student-detail-grid > .panel,
+.student-view .comparison-panel,
+.student-view .student-filter-panel {
+  border-radius: 10px;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .045), 0 14px 34px rgba(0, 6, 24, .24);
+}
+.student-view .student-filter-panel {
+  border-color: rgba(56, 189, 248, .24);
+  background:
+    radial-gradient(460px 150px at 0% 0%, rgba(56, 189, 248, .14), transparent 68%),
+    radial-gradient(360px 150px at 100% 100%, rgba(167, 139, 250, .13), transparent 65%),
+    linear-gradient(135deg, rgba(8, 32, 64, .86), rgba(8, 25, 56, .78));
+}
+.student-view .student-filter-panel::before { border-color: rgba(56, 189, 248, .8); }
+.student-view .student-filter-panel::after { border-color: rgba(232, 121, 249, .5); }
+.student-view .filter-reset { border-color: rgba(167, 139, 250, .34); color: #ddd6fe; background: rgba(124, 92, 246, .14); }
+.student-view .filter-reset:hover { color: #fff; border-color: rgba(192, 132, 252, .65); background: rgba(139, 92, 246, .24); }
+.student-view .student-filters select { border-color: rgba(125, 160, 255, .28); background: linear-gradient(180deg, #0c2e55, #0a2447); }
+.student-view .student-filters button { color: #04151f; font-weight: 700; background: linear-gradient(135deg, #38bdf8, #a78bfa 55%, #f472b6); box-shadow: 0 8px 22px rgba(99, 102, 241, .28); }
+.student-view .student-filters button:hover { filter: brightness(1.07); }
+
+.student-view .student-structure-panel {
+  background: radial-gradient(520px 210px at 6% 0%, rgba(34, 211, 238, .16), transparent 64%), linear-gradient(145deg, rgba(9, 36, 70, .9), rgba(6, 24, 50, .82));
+}
+.student-view .student-structure-panel::before { border-color: rgba(34, 211, 238, .86); }
+.student-view .student-structure-panel::after { border-color: rgba(52, 211, 153, .58); }
+.student-view .student-structure-panel .panel-head > svg { color: #22d3ee; }
+.student-view .trend-chart-panel {
+  background: radial-gradient(470px 200px at 90% 0%, rgba(56, 189, 248, .17), transparent 64%), radial-gradient(320px 160px at 0% 100%, rgba(251, 113, 133, .1), transparent 68%), linear-gradient(145deg, rgba(9, 35, 68, .9), rgba(6, 24, 50, .82));
+}
+.student-view .trend-chart-panel::before { border-color: rgba(56, 189, 248, .82); }
+.student-view .trend-chart-panel::after { border-color: rgba(251, 113, 133, .58); }
+.student-view .radar-chart-panel {
+  background: radial-gradient(460px 230px at 82% 6%, rgba(192, 132, 252, .22), transparent 64%), linear-gradient(145deg, rgba(20, 30, 76, .9), rgba(8, 22, 52, .84));
+}
+.student-view .radar-chart-panel::before { border-color: rgba(192, 132, 252, .86); }
+.student-view .radar-chart-panel::after { border-color: rgba(244, 114, 182, .58); }
+.student-view .radar-chart-panel .panel-head > svg { color: #e879f9; }
+.student-view .student-progress-panel {
+  background: radial-gradient(420px 210px at 0% 0%, rgba(52, 211, 153, .17), transparent 65%), linear-gradient(145deg, rgba(8, 35, 64, .9), rgba(6, 24, 50, .82));
+}
+.student-view .student-progress-panel::before { border-color: rgba(52, 211, 153, .82); }
+.student-view .student-progress-panel::after { border-color: rgba(163, 230, 53, .5); }
+.student-view .student-progress-panel .panel-head > svg { color: #34d399; }
+.student-view .major-distribution-panel {
+  background: radial-gradient(420px 210px at 100% 0%, rgba(251, 146, 60, .17), transparent 65%), linear-gradient(145deg, rgba(9, 33, 66, .9), rgba(6, 23, 49, .82));
+}
+.student-view .major-distribution-panel::before { border-color: rgba(251, 146, 60, .84); }
+.student-view .major-distribution-panel::after { border-color: rgba(251, 191, 36, .55); }
+.student-view .major-distribution-panel .panel-head > svg { color: #fb923c; }
+.student-view .heatmap-panel {
+  background: radial-gradient(520px 210px at 12% 0%, rgba(244, 114, 182, .15), transparent 64%), radial-gradient(420px 180px at 96% 100%, rgba(34, 211, 238, .13), transparent 66%), linear-gradient(145deg, rgba(9, 34, 68, .9), rgba(6, 23, 48, .82));
+}
+.student-view .heatmap-panel::before { border-color: rgba(244, 114, 182, .84); }
+.student-view .heatmap-panel::after { border-color: rgba(34, 211, 238, .58); }
+.student-view .boxplot-panel {
+  background: radial-gradient(480px 210px at 90% 0%, rgba(251, 191, 36, .14), transparent 64%), linear-gradient(145deg, rgba(10, 34, 68, .9), rgba(6, 23, 48, .82));
+}
+.student-view .boxplot-panel::before { border-color: rgba(251, 191, 36, .84); }
+.student-view .boxplot-panel::after { border-color: rgba(251, 113, 133, .55); }
+
+.student-view .progress-list > div:nth-child(1) b { background: linear-gradient(90deg, #0ea5e9, #38bdf8, #22d3ee); box-shadow: 0 0 14px rgba(56, 189, 248, .45); }
+.student-view .progress-list > div:nth-child(2) b { background: linear-gradient(90deg, #a855f7, #c084fc, #f472b6); box-shadow: 0 0 14px rgba(192, 132, 252, .45); }
+.student-view .progress-list > div:nth-child(3) b { background: linear-gradient(90deg, #10b981, #34d399, #a3e635); box-shadow: 0 0 14px rgba(52, 211, 153, .42); }
+.student-view .status-row { --status-tone: #34d399; }
+.student-view .status-row.attention { --status-tone: #fbbf24; }
+.student-view .status-row.risk { --status-tone: #fb7185; }
+.student-view .status-row b { background: linear-gradient(90deg, color-mix(in srgb, var(--status-tone) 62%, #ffffff), var(--status-tone)); box-shadow: 0 0 10px color-mix(in srgb, var(--status-tone) 38%, transparent); }
+.student-view .major-bars > div:nth-child(5n + 1) b { background: linear-gradient(90deg, #0ea5e9, #38bdf8, #67e8f9); box-shadow: 0 0 12px rgba(56, 189, 248, .4); }
+.student-view .major-bars > div:nth-child(5n + 2) b { background: linear-gradient(90deg, #7c3aed, #a78bfa, #e879f9); box-shadow: 0 0 12px rgba(167, 139, 250, .4); }
+.student-view .major-bars > div:nth-child(5n + 3) b { background: linear-gradient(90deg, #059669, #34d399, #a3e635); box-shadow: 0 0 12px rgba(52, 211, 153, .38); }
+.student-view .major-bars > div:nth-child(5n + 4) b { background: linear-gradient(90deg, #f97316, #fb923c, #fbbf24); box-shadow: 0 0 12px rgba(251, 146, 60, .38); }
+.student-view .major-bars > div:nth-child(5n) b { background: linear-gradient(90deg, #e11d48, #fb7185, #f9a8d4); box-shadow: 0 0 12px rgba(251, 113, 133, .38); }
+.student-view .demo-insight { border-color: rgba(251, 146, 60, .26); background: linear-gradient(90deg, rgba(251, 146, 60, .13), rgba(168, 85, 247, .1)); color: rgba(238, 245, 255, .72); }
+.student-view .demo-insight svg, .student-view .demo-insight strong { color: #fdba74; }
+
+.student-view .student-profiles-panel {
+  background: radial-gradient(480px 180px at 0 0, rgba(56, 189, 248, .13), transparent 65%), linear-gradient(145deg, rgba(9, 35, 68, .9), rgba(6, 24, 50, .82));
+}
+.student-view .student-profiles-panel::before { border-color: rgba(56, 189, 248, .82); }
+.student-view .student-profiles-panel::after { border-color: rgba(167, 139, 250, .58); }
+.student-view .student-insight-panel {
+  background: radial-gradient(440px 180px at 100% 0, rgba(192, 132, 252, .15), transparent 65%), linear-gradient(145deg, rgba(14, 30, 72, .9), rgba(7, 22, 52, .82));
+}
+.student-view .student-insight-panel::before { border-color: rgba(192, 132, 252, .84); }
+.student-view .student-insight-panel::after { border-color: rgba(52, 211, 153, .52); }
+.student-view .student-insight-panel .panel-head > svg { color: #e879f9; }
+.student-view .student-profile-card {
+  border-color: rgba(125, 160, 255, .18);
+  background: linear-gradient(135deg, rgba(12, 40, 78, .78), rgba(8, 25, 55, .7));
+}
+.student-view .student-profile-card:hover { border-color: rgba(56, 189, 248, .5); background: linear-gradient(135deg, rgba(22, 66, 115, .72), rgba(30, 36, 92, .72)); box-shadow: 0 10px 24px rgba(0, 8, 28, .3); }
+.student-view .profile-avatar { color: #fff; background: linear-gradient(145deg, #22d3ee, #6366f1 55%, #e879f9); box-shadow: 0 6px 16px rgba(56, 189, 248, .28); }
+.student-view .profile-score b { color: #fbbf24; text-shadow: 0 0 14px rgba(251, 191, 36, .35); }
+.student-view .comparison-panel {
+  background: radial-gradient(520px 180px at 94% 0, rgba(167, 139, 250, .13), transparent 65%), linear-gradient(145deg, rgba(9, 33, 66, .9), rgba(6, 23, 49, .82));
+}
+.student-view .comparison-panel::before { border-color: rgba(167, 139, 250, .82); }
+.student-view .comparison-panel::after { border-color: rgba(56, 189, 248, .55); }
+.student-view table th { color: rgba(232, 245, 255, .76); background: linear-gradient(90deg, #0b2e55, #221f62); }
+.student-view tbody tr:hover { background: rgba(99, 102, 241, .12); }
+.student-view .level-pill { color: #a5f3fc; border: 1px solid rgba(34, 211, 238, .26); background: rgba(34, 211, 238, .14); }
+.student-view .attention-value { color: #fdba74; }
+.student-view .student-drawer { background: linear-gradient(180deg, #0a2239, #0d1d43 72%, #141a42); border-left-color: rgba(192, 132, 252, .45); }
+.student-view .drawer-metrics strong { color: #fbbf24; }
 </style>
