@@ -28,12 +28,26 @@ export interface CollegeItem {
   name: string;
 }
 
+// 兼容直接返回的数组和 DRF 按页返回的字典数据，保留学期的 is_current 等字段。
+async function loadOptions<T>(url: string): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const data = await api.get<unknown, T[] | { results: T[]; next: string | null }>(
+      url, { params: { page } },
+    );
+    if (Array.isArray(data)) return rows.concat(data);
+    if (!Array.isArray(data?.results)) throw new Error("基础数据格式异常");
+    rows.push(...data.results);
+    if (!data.next || !data.results.length) return rows;
+  }
+}
+
 export function getSemesters(): Promise<SemesterItem[]> {
-  return api.get("/dashboard/semesters/");
+  return loadOptions<SemesterItem>("/dashboard/semesters/");
 }
 
 export function getColleges(): Promise<CollegeItem[]> {
-  return api.get("/dashboard/colleges/");
+  return loadOptions<CollegeItem>("/dashboard/colleges/");
 }
 
 export interface GraduateEmploymentItem {
