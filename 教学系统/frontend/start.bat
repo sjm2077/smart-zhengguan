@@ -5,7 +5,7 @@ title 智慧教学平台启动器
 
 rem ============================================================
 rem 便携式启动脚本：可放在 frontend 目录，也可放在其上一级目录。
-rem 前端：Vue / Vite，默认端口 5173
+rem 前端：Vue / Vite，默认端口 5174
 rem 后端：Django，默认端口 8000
 rem ============================================================
 
@@ -54,9 +54,9 @@ if not errorlevel 1 (
     echo [错误] 端口 8000 已被占用。请先确认是否已有 Django 服务运行，再重新启动。
     goto :failed
 )
-netstat -ano | findstr /R /C:":5173 .*LISTENING" >nul
+netstat -ano | findstr /R /C:":5174 .*LISTENING" >nul
 if not errorlevel 1 (
-    echo [错误] 端口 5173 已被占用。请先关闭已有 Vite 前端窗口，再重新启动。
+    echo [错误] 端口 5174 已被占用。请先关闭已有 Vite 前端窗口，再重新启动。
     goto :failed
 )
 
@@ -138,10 +138,10 @@ start "智慧教学平台 - Django 后端" /D "%BACKEND_DIR%" cmd /k ""%PYTHON_E
 timeout /t 2 /nobreak >nul
 start "智慧教学平台 - Vue 前端" /D "%FRONTEND_DIR%" cmd /k "npm run dev -- --host 127.0.0.1 --strictPort"
 timeout /t 5 /nobreak >nul
-start "" "http://127.0.0.1:5173"
+start "" "http://127.0.0.1:5174"
 echo.
 echo 启动命令已执行。
-echo 系统地址：http://127.0.0.1:5173
+echo 系统地址：http://127.0.0.1:5174
 echo 后端接口：http://127.0.0.1:8000/api/
 echo 请保持新打开的后端和前端命令窗口运行，不要关闭。
 echo.
