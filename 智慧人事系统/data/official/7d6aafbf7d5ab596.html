@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="renderer" content="webkit"><meta http-equiv="X-UA-COMPATIBLE" content="IE=edge,chrome=1"/>
+<title>山东大学教师主页 李爽 首页  中文主页</title><META Name="keywords" Content="李爽," />
+<META Name="description" Content="李爽,Li Shuang,山东大学教师主页李爽," />
+<META Name="format-detection" Content="telephone=no" />
+
+<meta name="renderer" content="webkit">
+<meta content="IE=edge,chrome=1" http-equiv="X-UA-COMPATIBLE">
+<meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
+<link rel="stylesheet" type="text/css" href="/zwmb5/style/style.css">
+<link rel="stylesheet" type="text/css" href="/zwmb5/SpryAssets/SpryMenuBarHorizontal.css">
+<script language="javascript" src="/system/resource/js/jquery/jquery-latest.min.js"></script>
+<script src="/zwmb5/SpryAssets/SpryMenuBar.js" type="text/javascript"></script>
+
+<!--Announced by Visual SiteBuilder 9-->
+<link rel="stylesheet" type="text/css" href="/zwmb5/_sitegray/_sitegray_d.css" />
+<script language="javascript" src="/zwmb5/_sitegray/_sitegray.js"></script>
+<!-- CustomerNO:77656262657232307b78475053545742000500014e55 -->
+<link rel="stylesheet" type="text/css" href="/zwmb5/index.vsb.css" />
+<script type="text/javascript" src="/system/resource/js/vsbscreen.min.js" id="_vsbscreen" ></script>
+<script type="text/javascript" src="/system/resource/js/counter.js"></script>
+<script type="text/javascript">_jsq_(1002,'/index.jsp',-1,2122812970)</script>
+</head>
+<body > 
+<div> <script>
+    var userId = "0";
+    userId = userId.replace(',','')
+    var siteType = "template";
+    var mode = "8";
+    mode = mode .replace(',','')
+</script>
+
+
+
+<link rel="stylesheet" href="/system/resource/aiassistant/css/index.css" />
+<script src="/system/resource/aiassistant/js/chathttpsse.js"></script>
+<script src="/system/resource/aiassistant/js/showdown.js"></script>
+<script src="/system/resource/aiassistant/js/purify.js"></script>
+
+
+
+<script id="aiassistantdialog-box" type="text/html">
+    <div class="aiassistantdialog-box">
+        <img class="close-btn" src="/system/resource/aiassistant/imgs/close-icon.png" alt=""
+            onclick="hideChatgpt()">
+        <div class="aiassistantdialog-box_header">
+            <img class="aiassistantdialog-box_header_digtal-human-img"
+                src="/system/resource/aiassistant/imgs/digital-human-boy-img.png" alt="">
+            <div class="aiassistantdialog-box_header_desc">
+                <div class="header-desc_top">
+                    <img src="/system/resource/aiassistant/imgs/robot.svg" alt="">
+                    <h1 class="teacher-name"></h1>
+                </div>
+                <div class="header-desc_info"></div>
+            </div>
+        </div>
+        <div class="aiassistantdialog-box_content default-box" id="defaultBox">
+            <h2>您是否想问</h2>
+            <div class="question-box">
+            </div>
+        </div>
+
+        <div id="chatBox" class="content aiassistantdialog-box_content">
+            <div class="chat-box">
+                <div id="assistantContent"></div>
+                <div class="operation-box">
+                    <div class="stop-button" onclick="onStop()">
+                        <span class="stop-icon"></span>
+                        <span class="button-title">停止回答</span>
+                    </div>
+                    <div class="regenerate-button" onclick="chatSend('regenerate')" style="display: none;">
+                        <img class="regenerate-icon" src="/system/resource/aiassistant/imgs/regenerate-icon.png" />
+                        <span class="button-title">重新生成</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        <div class="aiassistant-footer">
+            <div class="footer-top-box">
+                <div class="add-session" onclick="addNewSession(event)">
+                    <img src="/system/resource/aiassistant/imgs/add.svg" alt="" />
+                    <span> 新对话 </span>
+                </div>
+                <!-- <p class="data-sources">数据来源:教师个人主页</p> -->
+            </div>
+
+            <div class="input">
+                <div class="inside">
+                    <textarea class="textarea" rows="1" placeholder="请输入您想了解的内容"
+                        onkeydown="onKeyDownFunc(event)"></textarea>
+                    <div class="send-btn_replace"></div>
+                    <div class="send-btn-box">
+                        <div class="send-btn" id="AIHelpSendDiv" onclick="chatSend('chat')">
+                            <img src="/system/resource/aiassistant/imgs/send.svg" alt="" />
+                            <span>发送</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="data-sources" style="margin-top: 4px;">信息源自教师主页，由AI生成，请注意甄别。</p>
+        </div>
+        <div id="toast"></div>
+    </div>
+</script>
+
+<img class="ai-img"  src="/system/resource/aiassistant/imgs/teacher-ai-img.png" alt="" onclick="showChatgpt()" style="display: none">
+<div class="aiassistantdialog-outer-box">
+</div>
+<script src="/system/resource/aiassistant/js/index.js"></script>
+
+
+
+</div>
+
+
+
+
+
+
+
+ <style type="text/css">
+/**
+
+body {
+    margin:0;
+    padding:0;
+    height:100%
+    filter: "progid:DXImageTransform.Microsoft.AlphaImageLoader(sizingMethod='scale')";
+    -moz-background-size: 100%;
+    background-size: 100%;
+    background-image: url(/zwmb5/images/1.jpg);
+    background-repeat: no-repeat;
+    line-height: normal;
+    font-weight: normal;
+    background-attachment: fixed;
+    font-family: "宋体";
+}
+*/
+
+body{
+    margin:0;
+        padding:0;
+        height:100%
+        filter: "progid:DXImageTransform.Microsoft.AlphaImageLoader(sizingMethod='scale')";
+        -moz-background-size: 100%;
+        line-height: normal;
+        font-weight: normal;
+        background-attachment: fixed;
+        font-family: "宋体";
+        background-size: 100%;
+                background-image: url(/zwmb5/images/1.jpg);
+                background-repeat: no-repeat;
+        
+}
+
+</style>
+<div style="height: 64px; width: 100%; min-width: 1200px; background-color: #0268b3">
+<div class="juzhong"><span style="float: left">
+
+
+
+
+
+
+
+ <a target="_blank" href="https://faculty.sdu.edu.cn"><img src="/_resource/fileshow/eAv6F3zUrIJb"  width="373" height="63"/></a></span>
+<div style=" float: right">
+
+
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/tsitesclick.js"></script><script> var _tsites_com_view_mode_type_=8;</script><div style="float:left; padding-top:26px; padding-right:30px;">
+<a href="https://faculty-cms.sdu.edu.cn/system/login/cas" style="font-size:14px; color:#FFF;"><strong>登录</strong></a>　
+<a href="https://www.sdu.edu.cn/" style="font-size:14px; color:#FFF;"><strong>山东大学</strong></a>　
+    <a href="https://faculty.sdu.edu.cn/lishuang123/en/index.htm" style="font-size:14px; color:#FFF;"><strong>English</strong></a>　
+</div> <script language="javascript" src="/system/resource/tsites/com/search/tsitesearch.js"></script><script language="javascript" src="/system/resource/js/base64.js"></script><script> var current_language = "zh_CN";</script>
+
+<div class="ssbk">
+<form action="/lishuang123/zh_CN/search/1021035/search/result.htm" method="post" id="searchform188247" style="display:inline" onsubmit="return (new TsiteSearch()).checkSearch('searchform188247','keyWord_temp');">
+    <input type="hidden" name="tsites_search_content" id="tsites_search_content" value='' /><input type="hidden" name="_tsites_search_current_language_" id="_tsites_search_current_language_" value='zh_CN' />
+    <input name="keyWord_temp" id="keyWord_temp" type="text" class="ssk" value=""    placeholder="请输入关键字" />   
+    <input name="" type="image" src="/zwmb5/images/i_r2_c7.png"   style="float:right;" >
+</form>
+</div></div></div></div>
+
+
+
+
+ <div style="background-color:#0577BD; width:100%; height:50px; min-width:1200px;" id="daohang_view">
+  <div class="juzhong">
+    <ul id="MenuBar1" class="MenuBarHorizontal" style="visibility: collapse;">
+                <li class="item">
+                <a href="/lishuang123/zh_CN/zhym/1021036/list/index.htm">科学研究</a>
+                
+        <ul>
+            <li>
+              <a href="/lishuang123/zh_CN/lwcg/1021038/list/index.htm">论文成果</a>
+            </li>
+                    <li>
+              <a href="/lishuang123/zh_CN/zzcg/1021040/list/index.htm">著作成果</a>
+            </li>
+                    <li>
+              <a href="/lishuang123/zh_CN/kyxm/1021041/list/index.htm">科研项目</a>
+            </li>
+        </ul>
+                
+        </li>
+        <li class="item">
+                <a href="/lishuang123/zh_CN/zhym/1021043/list/index.htm">教学研究</a>
+                
+        <ul>
+            <li>
+              <a href="/lishuang123/zh_CN/skxx/1021045/list/index.htm">授课信息</a>
+            </li>
+                    <li>
+              <a href="/lishuang123/zh_CN/jxcg/1021046/list/index.htm">教学成果</a>
+            </li>
+        </ul>
+                
+        </li>
+        <li class="item">
+                <a href="/lishuang123/zh_CN/hjxx/1021047/list/index.htm">获奖信息</a>
+                
+                        
+        </li>
+        <li class="item">
+                <a href="/lishuang123/zh_CN/zsxx/1914689/list/index.htm">招生信息</a>
+                
+                        
+        </li>
+    </ul>
+    <ul id="MenuBar2" class="MenuBarHorizontal" style="float:right;">
+      <li style=" width:72px; height:28px; background-image:none; padding:0;"><a class="MenuBarItemSubmenu" href="#" style="background-color:#0577BD; height:28px; width:72px; padding:11px 0;"><img src="/zwmb5/images/i_r5_c6.png" width="72" height="28" /></a>
+        <ul style="margin-left:-28px; *margin-left:-64px;" id="genduo">
+        </ul>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<script type="text/javascript">
+jQuery(document).ready(function(){
+    var totalwidth = 1100;
+    var allliwidth = 0;
+    var othernavary = new Array();
+    var znmb1_other_navul = jQuery("#genduo")[0];
+    var zwmbdh_nav = jQuery("#MenuBar1");
+    var navliobjlist =  jQuery("#MenuBar1 > .item");
+    for(var i=0;i<navliobjlist.length;i++)
+    {
+        var liobj = navliobjlist.get(i);
+        if(liobj)
+        {
+            var jliobj = jQuery(liobj);
+            var liwidth = jliobj.width()+40;
+            allliwidth+=liwidth;
+            if(allliwidth>=totalwidth)
+            {
+                jliobj.removeClass("item");
+        var templiobj = jliobj[0];      
+                othernavary.push(templiobj);
+                zwmbdh_nav[0].removeChild(jliobj[0]);
+            }
+        }
+    }
+    //改变最后一个的样式
+    var last_li = navliobjlist.length - othernavary.length;
+    jQuery(navliobjlist.get(last_li-1)).css({ "background-image": "none", "padding-right": "0px" });
+    if(allliwidth<totalwidth)
+    {
+        //改变最后一个的样式
+        jQuery(navliobjlist.get(navliobjlist.length-1)).css({ "background-image": "none", "padding-right": "0px" });
+        jQuery("#MenuBar2").css("display","none");
+    }else
+    {
+            for(var i=0;i<othernavary.length;i++)
+            {
+             znmb1_other_navul.appendChild(othernavary[i]);
+            }
+    }
+jQuery("#MenuBar1").css("visibility","visible");
+});
+</script> 
+<div class="juzhong" style="background: url(/zwmb5/images/i_r14_c4.png) repeat-y left 50%; margin: 20px auto">
+<div style="background: url(/zwmb5/images/i_r21_c2.png) no-repeat right top">
+<div style="background: url(/zwmb5/images/i_r21_c2.png) no-repeat right bottom">
+<div style="width: 253px; background: url(/zwmb5/images/hxbj.png) no-repeat 50% top; float: left">
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/imagescale.js"></script><script type="text/javascript">  jQuery(document).ready(function(){  var u6_u6 = new ImageScale("u6",130,180,true,true);u6_u6.addimg("","","","31421"); }); </script><div class="zxm">李爽</div>
+              <div class="lxxpiclist232"><img src="/_resource/fileshow/qMfMFzAJVrMv?randomid=1793931266159"  style="max-width:144px;"/><div style="clear:both"></div></div>    
+<style>
+.lxxpiclist232{
+    border: 3px solid #eee;
+    overflow: hidden;
+    position: relative;
+    display: table-cell;
+    text-align: center;
+    vertical-align: middle;
+    width: 135px;
+    height: 182px;
+    margin:0 auto;
+    left:56px;
+    *left:0px;
+}
+    
+</style>
+<div class="i-like "> <script language="javascript" src="/system/resource/tsites/TsitesPraiseUtil.js"></script><script> var _tsites_com_view_mode_type_=8;</script><script> var _TsitesPraiseUtil_u7= new TsitesPraiseUtil();_TsitesPraiseUtil_u7.setParam({'nodeid':'_parise_obj_u7','iscanclickidobj':'iscanclick_parise_obj_u7','pdtype':'0','imageid':'_parise_imgobj_u7','apptype':'teacher','basenum':'0','uid':'31421','homepageid':61361,'limttype':'allpage','limithour':24,'contentid':0});</script><div style="margin:10px auto; padding-left:80px;color:#FFF;font-size:12px;font-weight:bold;">赞<img src="/zwmb5/images/ico-heart-i.png"id="_parise_imgobj_u7"  style="width:15px;cursor:pointer"/><span id="_parise_obj_u7" style="padding-left:10px;"></span></div>
+</div>
+<div class="zxxys"> <script> var _tsites_com_view_mode_type_=8;</script><script language="javascript" src="/system/resource/tsites/tsitesencrypt.js"></script><p>
+    副教授
+    同专业硕导
+</p>
+
+
+
+<!--性别-->
+<p>性别：女</p>
+<!--出生年月-->
+<!--毕业院校-->
+<p>毕业院校：Radboud University</p>
+<!--学历-->
+<p>学历：研究生(博士)毕业</p>
+<!--学位-->
+<p>学位：博士</p>
+<!--在职信息-->
+<!--所在单位-->
+<p>所在单位：政治学与公共管理学院</p>
+<!--入职时间-->
+<p>入职时间：2020-01</p>
+<!--所属院系-->
+<p>所属院系： 
+政治学与公共管理学院
+
+</p>
+<!--职务-->
+<!--
+-->
+<!--学科-->
+
+<!--办公地点-->
+<p>办公地点：华岗苑南楼</p>
+<!--联系方式-->
+<p>联系方式：<span _tsites_encrypt_field="_tsites_encrypt_field" id="_tsites_encryp_tsteacher_tscontact" style="display:none;">05e93b803b559f92dfe6fbe6560d98e3b265502fd38d4716267e60af61562970d21d691be41dd95b753d77069cbfc7a09ef10fcde1333900fc34bc9fe696d07c14e8ec00f7bf2e534fcedc1b8474e414c697e4ae5f117fd8d5c6a7ce195a04d2771f76bbb70344f58a9b62dcac8cac5519467c788c60c769b1824d188d4e2082</span></p>
+<!--email-->
+<p>电子邮箱：<span _tsites_encrypt_field="_tsites_encrypt_field" id="_tsites_encryp_tsteacher_tsemail" style="display:none;">742dcb4012bce03e094af6643167ea8d3ec3dbbe9fbbd6f13572298a0a23c3e6e8da7f14d61538da77ea731e8c1c21455549715f1a849766eaa8f9a2945586b8975987ee37b612851009b0c873a61c9d432505f7dc66c6dbb1933688bb4956eca20903f6a24a6a5ec69d22a0a54f7f1ff25b59dea2fc110c77073bdabb2cd1d7</span></p>
+
+ <script> var _tsites_com_view_mode_type_=8;</script>
+
+</div>
+
+<div class="ewm">
+<p style="margin: 0px 2px">
+
+
+
+
+
+
+ <!-- 下面这个div是二维码容器,ID不能变-->
+<div id="outputu10" align="center"></div>
+<!-- 下面是生成二维码调用的JS，不要动-->
+<script language="javascript" src="/system/resource/js/jquery/jquery-latest.min.js"></script>
+<script src="/system/resource/qrcode/js/jquery.qrcode.js"></script>
+<script src="/system/resource/qrcode/js/qrcode.js"></script>
+<script>
+var codeInfo = "" ==""? window.location.href:"";
+jQuery(function(){
+    jQuery('#outputu10').qrcode({
+        text:codeInfo,
+        render: !!document.createElement('canvas').getContext?"canvas":"table",//设置渲染方式  
+        width: 122,     //设置宽度  
+        height: 123,     //设置高度  
+        correctLevel: 2,//纠错等级  
+        background: "#ffffff",//背景颜色  
+        foreground: "#000000",//前景颜色  
+        logo:""//图像logo
+    });
+})
+</script></p>
+<p style="margin: 0px 2px">
+        <a href="javascript:void(0);" title="手机版" onclick="_vsb_multiscreen.setDevice('mobile')">手机版</a>
+</p></div>
+<div class="fwl">
+
+
+
+
+
+
+ <script type='text/javascript'>jQuery(document).ready(function(){(new TsitesClickUtil()).getHomepageClickByType(document.getElementById('u12_click'),0,10,'teacher','31421','61361');})</script>访问量：<span id="u12_click"></span></div>
+
+
+
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/latestupdatetime.js"></script><script>(new TsitesLatestUpdate()).getHomepageLatestUpdateTime('u13_latestupdatetime_year','u13_latestupdatetime_month','u13_latestupdatetime_day','188307','31421','61361',0,false,2122812970,'zh_CN');</script><script>(new TsitesLatestUpdate()).getTeacherHomepageOpenTime('u13_opentime_year','u13_opentime_month','u13_opentime_day','188307','31421','61361',0,false,2122812970,'zh_CN');</script><div style="    width: 200px;margin: 0 auto;font-size: 12px;line-height: 38px;font-weight: bold;color: #FFF;">
+<p>最后更新时间：<span id="u13_latestupdatetime_year"></span>.<span id="u13_latestupdatetime_month"></span>.<span id="u13_latestupdatetime_day"></span></p>	
+</div>
+<div class="tzyds">
+
+
+
+
+ 
+
+
+
+
+ </div></div>
+<div style="width: 630px; float: left; padding-bottom: 11px; padding-top: 11px; padding-left: 11px; margin-left: 20px; padding-right: 11px">
+
+
+
+
+
+
+     <div class="zbtys">个人简介</div>
+    <div class="znrys">
+        <p><p><span style="font-size: 14px; text-indent: 32px; font-family: 'Times New Roman';"><span style="font-family: 宋体;">李爽，</span></span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">社会心理学博士，</span><span style="font-size: 14px; text-indent: 32px; font-family: 'Times New Roman';"><span style="font-family: 宋体;">山东大学</span></span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">政治学与公共管理学院副</span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">教授，</span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">山东大学生活质量与公共政策研究中心专任研究员，入选山东大学“未来学者计划”</span><span style="font-size: 14px; text-indent: 32px; font-family: 'Times New Roman';"><span style="font-family: 宋体;">。</span></span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">为</span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">国家二级心理咨询师</span><span style="font-size: 14px; text-indent: 32px; font-family: 'Times New Roman';"><span style="font-family: 宋体;">、</span></span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">中国社会心理学会人类智慧心理学专委会委员</span><span style="font-size: 14px; text-indent: 32px; font-family: 'Times New Roman';"><span style="font-family: 宋体;">、</span></span><span style="font-size: 14px; text-indent: 32px; font-family: 宋体;">山东心理学会<span style="font-family: 宋体; font-size: 14px; text-indent: 32px; text-wrap-mode: wrap;">第十三届</span>理事会理事、山东省社会心理学会<span style="font-family: 宋体; font-size: 14px; text-indent: 32px; text-wrap-mode: wrap;">第四届<span style="font-family: 宋体; font-size: 14px; text-indent: 32px; text-wrap-mode: wrap;">理事会</span></span>理事、山东省社会学会第九届理事会理事。主持国家社会科学基金项目，在Public Manangement Review、Asian Journal of Public Policy、Behavioral Public Policy等期刊发表论文数篇。</span></p></p>
+    </div>
+
+
+
+
+
+        <div class="zbtys">社会兼职</div>
+    <div class="znrys">
+              
+
+   <p>中国社会心理学会人类智慧心理学专委会委员<BR></p></li>
+              
+
+   <p>山东省社会学会第九届理事会理事</p></li>
+              
+
+   <p>山东心理学会第十三届理事会理事<BR></p></li>
+              
+
+   <p>山东省社会心理学会第四届理事会理事</p></li>
+              
+
+   <p>青岛市综治中心专家顾问<BR></p></li>
+              
+
+   <p>Public Administration、Asian Journal of Public Policy、Journal of General Psychology、公共管理评论等知名期刊审稿人</p></li>
+</div>
+</div>
+<div style="width: 251px; float: right; padding-bottom: 2px; padding-top: 2px; padding-left: 2px; padding-right: 2px"><script> var _tsites_com_view_mode_type_=8;(new TsitesClickUtil()).getClicks('u20','','img','' )</script> <script> var _tsites_com_view_mode_type_=8;</script><script type="text/javascript">  jQuery(document).ready(function(){  var u20_u20 = new ImageScale("u20",240,160,true,true); }); </script>
+<DIV class="wdxc"></div>				
+<style>
+.lxxpiclist1{
+    border: 1px solid #eee;
+    overflow: hidden;
+    position: relative;
+    display: table-cell;
+    text-align: center;
+    vertical-align: middle;
+    width: 240px;
+    height: 166px	;
+}
+	
+</style><script> var _tsites_com_view_mode_type_=8;(new TsitesClickUtil()).getClicks('u21','','img','' )</script> <script> var _tsites_com_view_mode_type_=8;</script><script type="text/javascript">  jQuery(document).ready(function(){  var u21_u21 = new ImageScale("u21",240,160,true,true); }); </script><DIV class="wdxc"></div>
+
+<style>
+.lxxpiclist{
+    border: 1px solid #eee;
+    overflow: hidden;
+    position: relative;
+    display: table-cell;
+    text-align: center;
+    vertical-align: middle;
+    width: 110px;
+    height: 85px	;
+}
+	
+</style>
+<div style="clear: both"></div>
+
+
+
+
+
+
+     <div class="ybtys">研究方向</div>
+    <div class="znrys" style="padding:10px;">
+        <p style="background-image: url(/zwmb5/images/l_r6_c4.png); background-repeat: no-repeat;background-position: 14px 7px;text-indent: 2em;"><a href="/lishuang123/zh_CN/yjfx/1021035/content/11888.htm#yjfx" style="color:#333">行为公共管理</a></p>
+ <hr/>
+        <p style="background-image: url(/zwmb5/images/l_r6_c4.png); background-repeat: no-repeat;background-position: 14px 7px;text-indent: 2em;"><a href="/lishuang123/zh_CN/yjfx/1021035/content/11889.htm#yjfx" style="color:#333">智能组织管理与人机协同决策</a></p>
+ <hr/>
+        <p style="background-image: url(/zwmb5/images/l_r6_c4.png); background-repeat: no-repeat;background-position: 14px 7px;text-indent: 2em;"><a href="/lishuang123/zh_CN/yjfx/1021035/content/10776.htm#yjfx" style="color:#333">政治心理学</a></p>
+ <hr/>
+        <p style="background-image: url(/zwmb5/images/l_r6_c4.png); background-repeat: no-repeat;background-position: 14px 7px;text-indent: 2em;"><a href="/lishuang123/zh_CN/yjfx/1021035/content/11890.htm#yjfx" style="color:#333">欢迎对以上议题感兴趣的同学加入课题组</a></p>
+ 
+    </div>
+
+
+
+
+
+ <script type="text/javascript">  jQuery(document).ready(function(){  var u23_u23 = new ImageScale("u23",240,160,true,true); }); </script>
+
+            
+<style>
+.lxxpiclist2{
+    border: 1px solid #eee;
+    overflow: hidden;
+    position: relative;
+    display: table-cell;
+    text-align: center;
+    vertical-align: middle;
+    width: 135px;
+    height: 142px;
+}
+
+</style>
+</div>
+<div style="clear: both"></div></div></div></div>
+<div style="font-size: 12px; width: 100%; min-width: 1200px; color: #fff; text-align: center; line-height: 50px; background-color: #0268b3">
+<div class="juzhong" style="line-height: 20px;">
+
+
+
+
+ 版权所有 &nbsp; ©山东大学　地址：中国山东省济南市山大南路27号　邮编：250100　<BR>查号台：（86）-0531-88395114<BR>值班电话：（86）-0531-88364731　建设维护：山东大学信息化工作办公室 　　</div></div>
+<script type="text/javascript">
+var MenuBar1 = new Spry.Widget.MenuBar("MenuBar1");
+var MenuBar2 = new Spry.Widget.MenuBar("MenuBar2");
+</script>
+</body>
+</html>

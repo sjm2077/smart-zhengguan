@@ -1,0 +1,17 @@
+{
+  "name": "test5",
+  "version": "1.0.0",
+  "description": "鏅烘収浜轰簨绯荤粺 路 Node.js + Excel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check js/main.js && node --check js/data.js && node --check read-excel.js && node --check js/workspace.js && node --check js/executive.js && node --check js/official.js && node --check js/visual-refresh.js && node --check js/discovery.js && node --check js/briefing.js && node --check js/atlas-redesign.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  }
+}

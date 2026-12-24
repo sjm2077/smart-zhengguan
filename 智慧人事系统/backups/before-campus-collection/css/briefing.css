@@ -1,0 +1,52 @@
+/* Analysis workspace, scoped to the briefing page. */
+#contentArea .brief-ask {
+  display:flex;gap:14px;align-items:center;background:white;border:1px solid #bcd4f9;
+  box-shadow:0 6px 20px #2560c510;border-radius:15px;padding:10px 12px 10px 20px;color:var(--accent);margin-bottom:var(--gap)
+}
+.brief-ask input {border:none;background:none;min-width:0;flex:1;font-size:15px;color:var(--ink);height:40px}
+.brief-ask input::placeholder {color:#7387a0}
+.brief-ask select {color:#45638b;max-width:118px;background:transparent;font-size:14px;border:0;border-left:1px solid #d5e0f0;padding:4px 10px}
+#contentArea .briefing aside {align-self:start;padding:18px}
+#contentArea .briefing aside h2 {margin:2px 6px 14px;font-size:17px}
+#contentArea .briefing .insight-prompt {margin:7px 0;padding:11px 14px}
+.briefing>section {min-width:0;overflow-wrap:anywhere}
+#contentArea .briefing .insight-answer {padding:22px 26px}
+#contentArea .briefing .insight-answer>span {font-size:13px;color:#c0e0ff}
+#contentArea .briefing .insight-answer h2 {font-size:clamp(21px,1.7vw,29px);line-height:1.4;margin:10px 0;color:white}
+.briefing .insight-answer p {line-height:1.75}
+.briefing .insight-answer button {margin-top:12px}
+.brief-tools {display:flex;justify-content:space-between;margin:18px 0 0;padding-top:16px;border-top:1px solid #edf2fa}
+#contentArea .brief-tools button {border:none;background:none;color:var(--accent);font-size:14px;width:auto;padding:2px 4px}
+#contentArea .briefing button:disabled {color:#8f9db3;cursor:default}
+.briefing .brief-note {font-size:12px;color:var(--muted);line-height:1.6;margin:12px 0 0}
+.briefing .brief-all {margin-top:14px;width:100%}
+.briefing .exec-card-title {margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.briefing .exec-card-title span {font-size:12px;color:var(--muted);flex-shrink:0}
+.briefing .brief-row {border:none;background:none;display:grid;align-items:center;width:100%;text-align:left;
+  grid-template-columns:minmax(90px,24%) 1fr 84px 64px;gap:12px;color:#2d496e;font-size:14px;
+  padding:10px 4px;border-radius:7px}
+.brief-row:enabled:hover {background:#f2f7ff;color:var(--accent)}
+.brief-row i {height:9px;background:#eef3fb;border-radius:5px}
+.brief-row em {display:block;border-radius:5px;height:100%;background:linear-gradient(90deg,#3069f6,#6eb6ff)}
+.brief-row:nth-of-type(even) em {background:linear-gradient(90deg,#13a7a4,#54d4bd)}
+.brief-row strong,.brief-row small {text-align:right}
+.brief-row small {font-size:13px;color:var(--muted)}
+.briefing summary {font-size:13px;cursor:pointer;color:var(--accent);padding:10px 0}
+.brief-next {display:flex;align-items:center;gap:9px;margin:12px 0;flex-wrap:wrap}
+.brief-next b {color:#45638b;font-size:13px}
+#contentArea .briefing .brief-next button {width:auto;font-size:13px;margin:0;padding:9px 10px;background:white;border-color:#dbe5f4;color:#235ac8}
+#contentArea .briefing .brief-next button:hover {border-color:#729ef4}
+.brief-error p {line-height:1.8;color:var(--muted);margin:14px 0}
+@media(max-width:1050px) {
+  #contentArea .insight-layout.briefing {grid-template-columns:1fr}
+  .briefing>section {grid-row:1}
+  #contentArea .briefing aside .insight-prompt {display:inline-flex;width:auto;margin:4px}
+}
+@media(max-width:660px) {
+  #contentArea .brief-ask {flex-wrap:wrap;gap:6px;padding:10px}
+  .brief-ask input {flex-basis:86%;font-size:14px}
+  .brief-ask select {margin-left:auto;border:0}
+  .briefing .brief-row {grid-template-columns:1fr 72px 54px;gap:7px;font-size:13px}
+  .briefing .brief-row i {display:none}
+  #contentArea .briefing .insight-answer {padding:18px}
+}

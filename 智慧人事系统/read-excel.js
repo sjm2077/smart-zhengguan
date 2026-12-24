@@ -17,7 +17,7 @@
 //
 var XLSX = require('xlsx');
 var path = require('path');
-var EXCEL_PATH = path.join(__dirname, '人事平台虚拟数据.xlsx');
+var EXCEL_PATH = path.join(__dirname, 'outputs', 'field-policy-20261120', '山东大学政管学院字段统一数据.xlsx');
 
 // ========== 读 Excel ==========
 function loadExcel() {

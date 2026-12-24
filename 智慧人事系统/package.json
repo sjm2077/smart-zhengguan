@@ -1,13 +1,20 @@
 {
   "name": "test5",
   "version": "1.0.0",
-  "description": "院长随手看 · 人事系统",
+  "description": "智慧人事系统 · Node.js + Excel",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "check": "node --check server.js && node --check js/main.js && node --check js/data.js && node --check read-excel.js && node --check js/workspace.js && node --check js/executive.js && node --check js/official.js && node --check js/visual-refresh.js && node --check js/discovery.js && node --check js/briefing.js && node --check js/atlas-redesign.js && node --check js/showcase.js",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "@fortawesome/fontawesome-free": "6.4.0",
+    "echarts": "5.5.0",
+    "echarts-wordcloud": "2.1.0",
+    "xlsx": "^0.18.5"
+  }
 }

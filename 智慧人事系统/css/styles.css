@@ -1,31 +1,31 @@
 /* ===== 智慧人事平台 — 全局色彩与主题系统 ===== */
 :root {
-  --brand-primary: #1E3A8A;
-  --brand-primary-light: #2563EB;
-  --brand-primary-lighter: #3B82F6;
+  --brand-primary: #0A2463;
+  --brand-primary-light: #165DFF;
+  --brand-primary-lighter: #409EFF;
   --brand-primary-soft: #DBEAFE;
   --brand-primary-bg: #EFF6FF;
   --brand-accent: #F59E0B;
   --brand-accent-light: #FBBF24;
 
-  --sidebar-bg: #0F172A;
+  --sidebar-bg: #0A2463;
   --sidebar-hover: rgba(255,255,255,0.08);
   --sidebar-active: var(--brand-primary-light);
-  --topbar-bg: #1E3A8A;
+  --topbar-bg: #0A2463;
 
-  --color-success: #10B981;
+  --color-success: #16A34A;
   --color-warning: #F59E0B;
-  --color-danger: #EF4444;
+  --color-danger: #FF4D4F;
   --color-info: #6366F1;
 
   --color-white: #FFFFFF;
-  --bg-page: #F5F7FA;
+  --bg-page: #FFFFFF;
   --bg-card: #FFFFFF;
-  --border-color: #E2E8F0;
-  --border-light: #EDF2F7;
-  --text-primary: #1E293B;
-  --text-regular: #475569;
-  --text-secondary: #94A3B8;
+  --border-color: #E5E7EB;
+  --border-light: #F0F0F0;
+  --text-primary: #333333;
+  --text-regular: #666666;
+  --text-secondary: #86909C;
   --text-placeholder: #CBD5E1;
 
   --radius-sm: 6px;
@@ -36,7 +36,7 @@
   --shadow-base: 0 4px 12px rgba(0,0,0,0.06);
   --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
 
-  --font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
   --transition: 0.25s ease;
 }
 
@@ -56,7 +56,7 @@ body {
   width: 240px;
   min-width: 240px;
   background: var(--sidebar-bg);
-  color: #94A3B8;
+  color: #86909C;
   display: flex;
   flex-direction: column;
   z-index: 10;
@@ -89,7 +89,7 @@ body {
   padding: 10px 16px; margin: 2px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer; font-size: 0.875rem;
-  color: #94A3B8; gap: 10px; height: 42px;
+  color: #86909C; gap: 10px; height: 42px;
   transition: all var(--transition);
 }
 .nav-item i { width: 18px; font-size: 0.9rem; text-align: center; }
@@ -168,7 +168,7 @@ body {
 .topbar-icon-btn svg { width: 17px; height: 17px; }
 
 .notify-dot {
-  width: 7px; height: 7px; background: #EF4444;
+  width: 7px; height: 7px; background: #FF4D4F;
   border-radius: 50%; position: absolute; top: 6px; right: 6px;
   box-shadow: 0 0 0 2px #0b2a5b;
 }
@@ -305,7 +305,7 @@ tr:hover td { background: #F8FAFC; }
 
 /* ===== 全景画像 ===== */
 .portrait-header {
-  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 60%, #3B82F6 100%);
+  background: linear-gradient(135deg, #0A2463 0%, #165DFF 60%, #409EFF 100%);
   border-radius: var(--radius-lg);
   padding: 28px 32px 22px;
   margin-bottom: 22px;
@@ -528,7 +528,7 @@ tr:hover td { background: #F8FAFC; }
   transition: background var(--transition);
 }
 .sortable-th:hover {
-  background: #E2E8F0;
+  background: #E5E7EB;
 }
 .sort-icon {
   font-size: 0.65rem;
@@ -614,15 +614,3 @@ tr:hover td { background: #F8FAFC; }
   font-size: 0.85rem;
 }
 
-/* ===== 响应式 ===== */
-@media (max-width: 1024px) {
-  .dash-grid { grid-template-columns: 1fr; }
-  .dash-grid-3 { grid-template-columns: 1fr 1fr; }
-}
-@media (max-width: 768px) {
-  .sidebar { width: 64px; min-width: 64px; }
-  .sidebar-header .title, .sidebar .menu-text span, .nav-item span:not([class]),
-  .submenu .nav-item span, .sidebar-footer { display: none; }
-  .nav-item { justify-content: center; padding: 12px 0; margin: 2px 6px; }
-  .dash-grid, .dash-grid-3 { grid-template-columns: 1fr; }
-}

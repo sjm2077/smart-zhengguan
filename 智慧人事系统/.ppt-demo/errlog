@@ -1,0 +1,7 @@
+MONO_WASM: WebAssembly resource does not have the expected content type "application/wasm", so falling back to slower ArrayBuffer instantiation.
+[artifact-tool] embedded_font_name_mismatch: EOT family "宋体" does not match decoded SFNT name "SimSun".
+[artifact-tool] embedded_font_name_mismatch: EOT subfamily "常规" does not match decoded SFNT name "Regular".
+[artifact-tool] embedded_font_subset_missing_glyph: Embedded font is subsetted; glyph coverage checks are not available yet.
+[artifact-tool] embedded_font_decode_failed: unsupported CTF scaler type 0x4f54544f
+[artifact-tool] embedded_font_name_mismatch: EOT family "等线" does not match decoded SFNT name "DengXian".
+[artifact-tool] embedded_font_name_mismatch: EOT family "微软雅黑" does not match decoded SFNT name "Microsoft YaHei".
