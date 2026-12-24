@@ -21,7 +21,7 @@
     <!-- ===== Layer 2: Core Teaching Analysis (Visual Center) ===== -->
     <div id="module-teaching-analysis" class="section-header">
       <h2 class="section-title">教学运行分析</h2>
-      <span class="section-subtitle">本学期 · 实时数据</span>
+      <span class="section-subtitle">均分和及格率按全部学期的成绩记录计算，含未发布记录</span>
     </div>
     <div class="row-core">
       <!-- Left 4-col stack -->
@@ -43,7 +43,8 @@
       <div class="core-right">
         <div id="module-major-course-trend" class="panel panel--flex panel--hero">
           <div class="panel-header">
-            <h3 class="panel-title">本学期成绩类型对比</h3>
+            <h3 class="panel-title">成绩类型对比</h3>
+            <span v-if="comparisonSemester" class="panel-hint">{{ comparisonSemester }}</span>
           </div>
           <div class="panel-chart panel-chart--lg" ref="trendRef"></div>
         </div>
@@ -53,7 +54,7 @@
     <!-- ===== Layer 3: Student Development + Teaching Hotspot ===== -->
     <div id="module-student-cultivation" class="section-header">
       <h2 class="section-title">学生培养与教学热点</h2>
-      <span class="section-subtitle">本科 · 研究生</span>
+      <span class="section-subtitle">成绩分布按全部学期的登记记录统计</span>
     </div>
     <div class="row-half">
       <!-- Left 6-col -->
@@ -284,6 +285,7 @@ const scoreDistribution = ref<ScoreDistribution[]>([])
 const scoreDistributionError = ref(false)
 
 const gradeTypeRows = ref<GradeTypeRow[]>([])
+const comparisonSemester = ref('')
 const gradeTypeError = ref(false)
 
 const teachers = ref<TeacherRecord[]>([])
@@ -574,8 +576,10 @@ function normalizeGradeTypeLabel(value: unknown): string {
 
 async function loadGradeTypeComparison(): Promise<void> {
   gradeTypeError.value = false
+  comparisonSemester.value = ''
   try {
-    const response: unknown = await getGradeTypeComparison()
+    const response = await getGradeTypeComparison()
+    comparisonSemester.value = response?.semester_name ?? ''
     gradeTypeRows.value = extractArray(response)
       .map((item): GradeTypeRow | null => {
         if (!item || typeof item !== 'object') return null
