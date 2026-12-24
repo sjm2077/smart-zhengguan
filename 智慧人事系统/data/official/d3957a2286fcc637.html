@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><meta name="renderer" content="webkit"><meta http-equiv="X-UA-COMPATIBLE" content="IE=edge,chrome=1"/><title>山东大学教师主页 法帅 首页  中文主页</title><META Name="keywords" Content="法帅法帅," />
+<META Name="description" Content="法帅,fashuai,山东大学教师主页,法帅法帅法帅," />
+<META Name="format-detection" Content="telephone=no" />
+
+
+<meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
+<link rel="stylesheet" type="text/css" href="/zwmb4/style/sty.css"></script>
+<script>
+$(document).ready(function() {
+if ( $(".PersonalContent ul li").length > 0 ) {
+$("#jt").show();
+} else{
+   $("jt").hide();
+}
+
+})
+
+</script>
+<script type="text/javascript"> 
+function showDiv(obj)
+{
+    $('#selshow').toggle();
+    var ss = jQuery(obj).attr("ss");
+    if(ss=="1")
+    {
+        jQuery("#change_img_k_1")[0].style.display="none";
+        jQuery("#change_img_k_2")[0].style.display="";
+        jQuery(obj).attr("ss","2");
+    }else
+    {
+        jQuery("#change_img_k_1")[0].style.display="";
+        jQuery("#change_img_k_2")[0].style.display="none";
+        jQuery(obj).attr("ss","1");        
+    }
+}
+</script>
+<script language="javascript" src="/system/resource/js/jquery/jquery-latest.min.js"></script>
+
+<!--Announced by Visual SiteBuilder 9-->
+<link rel="stylesheet" type="text/css" href="/zwmb4/_sitegray/_sitegray_d.css" />
+<script language="javascript" src="/zwmb4/_sitegray/_sitegray.js"></script>
+<!-- CustomerNO:77656262657232307b78475053545742000500014e55 -->
+<link rel="stylesheet" type="text/css" href="/zwmb4/index.vsb.css" />
+<script type="text/javascript" src="/system/resource/js/vsbscreen.min.js" id="_vsbscreen" ></script>
+<script type="text/javascript" src="/system/resource/js/counter.js"></script>
+<script type="text/javascript">_jsq_(1002,'/index.jsp',-1,2122812471)</script>
+</head>
+<body > 
+<div> <script>
+    var userId = "0";
+    userId = userId.replace(',','')
+    var siteType = "template";
+    var mode = "8";
+    mode = mode .replace(',','')
+</script>
+
+
+
+<link rel="stylesheet" href="/system/resource/aiassistant/css/index.css" />
+<script src="/system/resource/aiassistant/js/chathttpsse.js"></script>
+<script src="/system/resource/aiassistant/js/showdown.js"></script>
+<script src="/system/resource/aiassistant/js/purify.js"></script>
+
+
+
+<script id="aiassistantdialog-box" type="text/html">
+    <div class="aiassistantdialog-box">
+        <img class="close-btn" src="/system/resource/aiassistant/imgs/close-icon.png" alt=""
+            onclick="hideChatgpt()">
+        <div class="aiassistantdialog-box_header">
+            <img class="aiassistantdialog-box_header_digtal-human-img"
+                src="/system/resource/aiassistant/imgs/digital-human-boy-img.png" alt="">
+            <div class="aiassistantdialog-box_header_desc">
+                <div class="header-desc_top">
+                    <img src="/system/resource/aiassistant/imgs/robot.svg" alt="">
+                    <h1 class="teacher-name"></h1>
+                </div>
+                <div class="header-desc_info"></div>
+            </div>
+        </div>
+        <div class="aiassistantdialog-box_content default-box" id="defaultBox">
+            <h2>您是否想问</h2>
+            <div class="question-box">
+            </div>
+        </div>
+
+        <div id="chatBox" class="content aiassistantdialog-box_content">
+            <div class="chat-box">
+                <div id="assistantContent"></div>
+                <div class="operation-box">
+                    <div class="stop-button" onclick="onStop()">
+                        <span class="stop-icon"></span>
+                        <span class="button-title">停止回答</span>
+                    </div>
+                    <div class="regenerate-button" onclick="chatSend('regenerate')" style="display: none;">
+                        <img class="regenerate-icon" src="/system/resource/aiassistant/imgs/regenerate-icon.png" />
+                        <span class="button-title">重新生成</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        <div class="aiassistant-footer">
+            <div class="footer-top-box">
+                <div class="add-session" onclick="addNewSession(event)">
+                    <img src="/system/resource/aiassistant/imgs/add.svg" alt="" />
+                    <span> 新对话 </span>
+                </div>
+                <!-- <p class="data-sources">数据来源:教师个人主页</p> -->
+            </div>
+
+            <div class="input">
+                <div class="inside">
+                    <textarea class="textarea" rows="1" placeholder="请输入您想了解的内容"
+                        onkeydown="onKeyDownFunc(event)"></textarea>
+                    <div class="send-btn_replace"></div>
+                    <div class="send-btn-box">
+                        <div class="send-btn" id="AIHelpSendDiv" onclick="chatSend('chat')">
+                            <img src="/system/resource/aiassistant/imgs/send.svg" alt="" />
+                            <span>发送</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="data-sources" style="margin-top: 4px;">信息源自教师主页，由AI生成，请注意甄别。</p>
+        </div>
+        <div id="toast"></div>
+    </div>
+</script>
+
+<img class="ai-img"  src="/system/resource/aiassistant/imgs/teacher-ai-img.png" alt="" onclick="showChatgpt()" style="display: none">
+<div class="aiassistantdialog-outer-box">
+</div>
+<script src="/system/resource/aiassistant/js/index.js"></script>
+
+
+
+</div>
+
+
+
+
+
+
+
+ <style type="text/css">
+/**
+body{PADDING-RIGHT:0px;PADDING-LEFT:0px;FONT-SIZE:14px;PADDING-BOTTOM:0px;MARGIN:0px;PADDING-TOP:0px;FONT-FAMILY: "微软雅黑", "黑体","宋体",Verdana, Arial, Helvetica, sans-serif;line-height:24px;background-color: #2d5f8b;background: url(/zwmb4/images/bjtoo.jpg) 0px bottom no-repeat #2D5F8B;}
+*/
+
+body{
+    PADDING-RIGHT:0px;
+    PADDING-LEFT:0px;
+    FONT-SIZE:14px;
+    PADDING-BOTTOM:0px;
+    MARGIN:0px;
+    PADDING-TOP:0px;
+    FONT-FAMILY: "微软雅黑", "黑体","宋体",Verdana, Arial, Helvetica, sans-serif;
+    line-height:24px;
+        background-color: #2d5f8b;background: url(/zwmb4/images/bjtoo.jpg) 0px bottom no-repeat #2D5F8B;
+        
+}
+</style>
+<div class="LeftBox">
+
+
+
+
+
+
+
+ <div class="Logo"><a href="https://faculty.sdu.edu.cn" title="山东大学教师主页"><img src="/_resource/fileshow/muQbMzARRNza" width="198" height="53" /><img src="/zwmb4/images/logo2.gif" width="198" height="23" /></a></div>
+
+
+
+
+
+ <div class="lanrenBox">
+<div class="lanren">
+    <ul class="nav1">
+    <li class="li1">
+     <a href="/fashuai/zh_CN/index/588027/list/index.htm">首页</a>
+    </li>
+    <li class="li1">
+     <a href="/fashuai/zh_CN/zhym/588028/list/index.htm">科学研究</a>
+        <ul class="nav2">
+            <li class="li2"><a href="/fashuai/zh_CN/yjgk/588029/list/index.htm">研究领域</a></li>
+            <li class="li2"><a href="/fashuai/zh_CN/lwcg/588030/list/index.htm">论文成果</a></li>
+            <li class="li2"><a href="/fashuai/zh_CN/zlcg/588031/list/index.htm">专利</a></li>
+            <li class="li2"><a href="/fashuai/zh_CN/zzcg/588032/list/index.htm">著作成果</a></li>
+            <li class="li2"><a href="/fashuai/zh_CN/kyxm/588033/list/index.htm">科研项目</a></li>
+            <li class="li2"><a href="/fashuai/zh_CN/article/588034/list/index.htm">科研团队</a></li>
+        </ul>
+    </li>
+    <li class="li1">
+     <a href="/fashuai/zh_CN/zhym/588035/list/index.htm">教学研究</a>
+        <ul class="nav2">
+            <li class="li2"><a href="/fashuai/zh_CN/jxzy/588036/list/index.htm">教学资源</a></li>
+            <li class="li2"><a href="/fashuai/zh_CN/skxx/588037/list/index.htm">授课信息</a></li>
+            <li class="li2"><a href="/fashuai/zh_CN/jxcg/588038/list/index.htm">教学成果</a></li>
+        </ul>
+    </li>
+    <li class="li1">
+     <a href="/fashuai/zh_CN/hjxx/588039/list/index.htm">获奖信息</a>
+    </li>
+    <li class="li1">
+     <a href="/fashuai/zh_CN/zsxx/588040/list/index.htm">招生信息</a>
+    </li>
+    <li class="li1">
+     <a href="/fashuai/zh_CN/xsxx/588041/list/index.htm">学生信息</a>
+    </li>
+    <li class="li1">
+     <a href="/fashuai/zh_CN/img/588042/list/index.htm">我的相册</a>
+    </li>
+    <li class="li1">
+     <a href="/fashuai/zh_CN/article/588043/list/index.htm">教师博客</a>
+    </li>
+</ul>
+  </div>
+</div>
+<div class="QRCodeBox">
+<div class="QRCode">
+
+
+
+
+
+
+ <!-- 下面这个div是二维码容器,ID不能变-->
+<div id="outputu4" style="padding-top:16px;"></div>
+<!-- 下面是生成二维码调用的JS，不要动-->
+<script src="/system/resource/qrcode/js/jquery.qrcode.js"></script>
+<script src="/system/resource/qrcode/js/qrcode.js"></script>
+<script>
+var codeInfo = "" ==""? window.location.href:"";
+jQuery(function(){
+    jQuery('#outputu4').qrcode({
+        text:codeInfo,
+        render: !!document.createElement('canvas').getContext?"canvas":"table",//设置渲染方式  
+        width: 109,     //设置宽度  
+        height: 109,     //设置高度  
+        correctLevel: 2,//纠错等级  
+        background: "#ffffff",//背景颜色  
+        foreground: "#000000",//前景颜色  
+        logo:""//图像logo
+    });
+})
+</script>
+<p>扫描手机二维码</p></div>
+
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/tsitesclick.js"></script><script type='text/javascript'>jQuery(document).ready(function(){(new TsitesClickUtil()).getHomepageClickByType(document.getElementById('u5_click'),0,10,'teacher','18257','35561');})</script><div class="AccessStatistics">欢迎您的访问<br />您是第 <strong><span id="u5_click"></span></strong> 位访客</div>
+
+
+
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/latestupdatetime.js"></script><script>(new TsitesLatestUpdate()).getHomepageLatestUpdateTime('u6_latestupdatetime_year','u6_latestupdatetime_month','u6_latestupdatetime_day','145517','18257','35561',0,false,2122812471,'zh_CN');</script><script>(new TsitesLatestUpdate()).getTeacherHomepageOpenTime('u6_opentime_year','u6_opentime_month','u6_opentime_day','145517','18257','35561',0,false,2122812471,'zh_CN');</script><div style="    text-align: center;
+    color: #cecece;
+    padding-top: 15px;">
+<p>开通时间：<span id="u6_opentime_year"></span>.<span id="u6_opentime_month"></span>.<span id="u6_opentime_day"></span>
+</p>
+<p>最后更新时间：<span id="u6_latestupdatetime_year"></span>.<span id="u6_latestupdatetime_month"></span>.<span id="u6_latestupdatetime_day"></span>
+</p>	
+</div>
+</div></div>
+<div></div>
+<div class="RightBox">
+<div class="TopClass">
+<div class="TopClassRight">
+<div class="Lookup"> <script language="javascript" src="/system/resource/tsites/com/search/tsitesearch.js"></script><script language="javascript" src="/system/resource/js/base64.js"></script><script> var current_language = "zh_CN";</script><form action="/fashuai/zh_CN/search/588027/search/result.htm" method="post" id="searchform145279" style="display:inline" onsubmit="return (new TsiteSearch()).checkSearch('searchform145279','keyWord_temp');">
+    <input type="hidden" name="tsites_search_content" id="tsites_search_content" value='' /><input type="hidden" name="_tsites_search_current_language_" id="_tsites_search_current_language_" value='zh_CN' />
+    <input type="text" name="keyWord_temp" id="keyWord_temp" value=""class="LookupInputBox" />
+     
+    <input type="image" src="/zwmb4/images/Lookup01.gif" value="查询"  style="width:25px;height:25px;vertical-align:middle;" >
+
+
+</form></div>
+<div class="LookupLink">
+
+
+
+
+
+
+
+ <script> var _tsites_com_view_mode_type_=8;</script><a href="https://faculty-cms.sdu.edu.cn/system/login/cas">登录</a>|
+<a href="https://www.sdu.edu.cn/">山东大学</a>|
+    <a href="https://faculty.sdu.edu.cn/fashuai/en/index.htm">English</a>
+|
+<a href="javascript:void(0);" title="手机版" onclick="_vsb_multiscreen.setDevice('mobile')"style=" color:#333;">手机版</a>
+</div></div></div>
+<div class="ContentBox">
+
+
+
+
+ 
+<div class="PersonalIntroduction">
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/imagescale.js"></script><script type="text/javascript">  jQuery(document).ready(function(){  var u11_u11 = new ImageScale("u11",140,140,true,true);u11_u11.addimg("","","","18257"); }); </script> <div class="PersonalPhoto"><img src="/_resource/fileshow/NZvM7zaueqqa?randomid=1794824060744" style="margin-top: 10px; max-width: 150px; max-height: 180px;" /></div>
+<div class="PersonalContent">
+<ul>
+<li></li>
+<li><strong> <script> var _tsites_com_view_mode_type_=8;</script><script language="javascript" src="/system/resource/tsites/tsitesencrypt.js"></script>法帅
+</strong>
+ <script> var _tsites_com_view_mode_type_=8;</script>(
+副教授
+)
+<span class="Zambia">
+ <script language="javascript" src="/system/resource/tsites/TsitesPraiseUtil.js"></script><script> var _tsites_com_view_mode_type_=8;</script><script> var _TsitesPraiseUtil_u14= new TsitesPraiseUtil();_TsitesPraiseUtil_u14.setParam({'nodeid':'_parise_obj_u14','iscanclickidobj':'iscanclick_parise_obj_u14','pdtype':'0','imageid':'_parise_imgobj_u14','apptype':'teacher','basenum':'0','uid':'18257','homepageid':35561,'limttype':'allpage','limithour':24,'contentid':0});</script><img src="/zwmb4/images/ZambiaToo.gif" id="_parise_imgobj_u14" width="17px" height="18px" style="cursor:pointer">赞<span id="_parise_obj_u14"></span></span>
+<p> <script> var _tsites_com_view_mode_type_=8;</script>个人主页 https://faculty.sdu.edu.cn/fashuai/zh_CN/index.htm</p>
+ <script> var _tsites_com_view_mode_type_=8;</script><li>
+    &nbsp;&nbsp;副教授
+    &nbsp;&nbsp;硕士生导师
+</li>
+
+
+
+
+ 
+
+
+
+
+
+
+ 
+</li></ul>
+<div class="mom"></div></div></div>
+<div class="PersonalIntroductionMore">
+
+
+
+<div id=""><a href="javascript:void(0)" onclick="showDiv(this)" ss="1"><img id="change_img_k_1" src="/zwmb4/images/Personal6.gif"><img id="change_img_k_2" src="/zwmb4/images/Personal7.gif" style="display:none"></a></div>
+<div id="selshow" style="display: none">
+<div class="PersonalContent">
+ <script> var _tsites_com_view_mode_type_=8;</script><ul>
+<!--性别-->
+<li><span>性别：</span>男</li>
+<!--出生年月-->
+<!--毕业院校-->
+<li><span>毕业院校：</span>山东大学文史哲研究院</li>
+<!--学历-->
+<li><span>学历：</span>研究生(博士后)</li>
+<!--学位-->
+<li><span>学位：</span>历史学博士学位</li>
+<!--在职信息-->
+<!--所在单位-->
+<li><span>所在单位：</span>政治学与公共管理学院</li>
+<!--入职时间-->
+<li><span>入职时间：</span>2011-07</li>
+<!--所属院系-->
+<li><span>所属院系：</span>
+政治学与公共管理学院
+</li>
+<!--职务-->
+<!--
+-->
+<!--学科-->
+
+<!--办公地点-->
+<!--联系方式-->
+<!--email-->
+
+</ul>
+<div class="mom"></div>
+</div>
+</div>
+</div>
+
+
+
+
+
+
+
+ <div class="CurrencyBox">
+<div class="CurrencyBit">个人简介</div>
+<div class="EducationExperience">
+<p><span style="font-size: 20px; font-family: 微软雅黑, &quot;Microsoft YaHei&quot;;">山东淄川人，1980年5月生。2010年7月山东大学文史哲研究院博士毕业，师从著名学者庞朴先生，现为政治学与公共管理学院副教授，学术研究方向为中国政治思想史。主持及参加各类项目10多项，发表论文20多篇，合著3部，撰写的智库报告曾被中共中央有关部门采纳。</span></p>
+</div>
+</div>
+
+
+
+
+
+
+ <div class="CurrencyBox">
+  <div class="CurrencyBit">教育经历</div>
+  <div class="EducationExperience">
+    <ul>
+      <li>[1]  
+        2007.09&nbsp;--
+		2010.07
+        <p> 
+          山东大学
+          <span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          &nbsp专门史
+          <span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          &nbsp历史学博士学位  
+ </p>
+      </li>
+    </ul>
+  </div>
+</div>
+
+ <div class="CurrencyBox">
+<div class="CurrencyBit">工作经历</div>
+<div class="EducationExperience">
+        <ul>
+          <li>[1]  
+2011.05&nbsp;--
+至今
+<p>
+				山东大学儒学研究中心
+</p>
+</li>
+
+        </ul>
+      </div>
+</div>
+
+ 
+
+
+
+
+
+
+
+ <div class="CurrencyBox">
+<div class="CurrencyBit">研究方向</div>
+<div class="EducationExperience">
+        <ul>
+    
+          <li><a href="/fashuai/zh_CN/yjfx/588027/content/9533.htm#yjfx">[1] 中国政治思想史</a></li>
+    
+        </ul>
+</div>
+</div>
+
+ <script> var _tsites_com_view_mode_type_=8;</script>
+
+
+
+
+
+ <script type="text/javascript">  jQuery(document).ready(function(){  var u26_u26 = new ImageScale("u26",240,160,true,true); }); </script>
+<div class="mom"></div></div>
+<div class="mom"></div>
+
+
+
+
+
+ <div class="foot">版权所有 &nbsp; ©山东大学　地址：中国山东省济南市山大南路27号　邮编：250100　<BR>查号台：（86）-0531-88395114<BR>值班电话：（86）-0531-88364731　建设维护：山东大学信息化工作办公室 　　</div>
+
+</div>
+
+</body></html>

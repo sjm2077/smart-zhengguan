@@ -3,9 +3,9 @@ var fs = require('fs');
 var path = require('path');
 var XLSX = require('xlsx');
 
-var PORT = 3000;
+var PORT = Number(process.env.PORT) || 3000;
 var ROOT = __dirname;
-var EXCEL_PATH = path.join(__dirname, '人事平台虚拟数据.xlsx');
+var EXCEL_PATH = path.join(__dirname, 'outputs', 'field-policy-20261120', '山东大学政管学院字段统一数据.xlsx');
 
 // ===== P-01 数据缓存 =====
 var DATA_CACHE = { data: null, json: null, mtimeMs: 0 };
@@ -74,7 +74,7 @@ function buildPersonnelData() {
       var annualAssessments = (assessMap[id] || []).map(function(a) { return { year: String(a['年度']||''), result: a['考核结果']||'' }; });
       var internalTransfers = (transferMap[id] || []).map(function(t) { return { fromDept: t['原部门']||'', toDept: t['新部门']||'', date: parseDate(t['调动日期']) }; });
       var retireStatus = row['离退休状态'] || '';
-      var isRetired = retireStatus === '退休' || retireStatus === '离休';
+      var isRetired = retireStatus === '退休' || retireStatus === '离休' ? true : retireStatus === '在职' ? false : null;
       var s = staffingMap[id] || {}; var staffingType = { type: s['编制类型']||'', entryDate: parseDate(s['入编日期']) };
       var pos = positionMap[id] || {}; var positionInfo = { title: pos['岗位名称']||'', level: pos['岗位等级']||'', hireDate: parseDate(pos['聘用日期']) };
       var pp = partyPosMap[id] || {}; var partyPosition = { title: pp['职务名称']||'', dept: pp['任职部门']||'', startDate: parseDate(pp['任职开始日期']) };
@@ -89,10 +89,11 @@ function buildPersonnelData() {
       var ct = contactMap[id] || {}; var contact = { phone: ct['手机']||'', email: ct['邮箱']||'', officePhone: ct['办公电话']||'', address: ct['地址']||'' };
       var perfRecords = (perfMap[id] || []).sort(function(a,b) { return String(b['年份']).localeCompare(String(a['年份'])); });
       var latestPerf = perfRecords[0] || {};
-      var performanceScore = parseFloat(latestPerf['总分']) || 0;
-      var teachingScore = parseFloat(latestPerf['教学得分']) || 0;
-      var researchScore = parseFloat(latestPerf['科研得分']) || 0;
-      var serviceScore = parseFloat(latestPerf['服务得分']) || 0;
+      function nullableScore(v) { var n = parseFloat(v); return Number.isFinite(n) ? n : null; }
+      var performanceScore = nullableScore(latestPerf['总分']);
+      var teachingScore = nullableScore(latestPerf['教学得分']);
+      var researchScore = nullableScore(latestPerf['科研得分']);
+      var serviceScore = nullableScore(latestPerf['服务得分']);
 
       // ===== FIXED: Promotion history =====
       var promoRecords = promoMap[id] || [];
@@ -115,14 +116,16 @@ function buildPersonnelData() {
         for (var y = minY; y <= maxY; y++) {
           promotionHistory.push({ year: y, prob: promoByYear[y] !== undefined ? promoByYear[y] : 0 });
         }
-      } else {
-        for (var y = 2020; y <= 2025; y++) { promotionHistory.push({ year: y, prob: 0 }); }
       }
-      var promotionProbability = promotionHistory.length > 0 ? promotionHistory[promotionHistory.length-1].prob : 0;
+      var promotionProbability = promotionHistory.length > 0 ? promotionHistory[promotionHistory.length-1].prob : null;
 
       return {
+        sourceType: 'official', sourceUrl: row['来源链接'] || '', directoryUrl: row['名录来源'] || '', collectedAt: row['采集日期'] || '', sourceNote: row['数据说明'] || '',
+        fieldPolicy: 'column-uniform', statusLabel: row['离退休状态'],
+        demoPerformance: perfRecords.map(function(r){ return {year:r['年份'],teaching:r['教学得分'],research:r['科研得分'],service:r['服务得分'],total:r['总分']}; }),
+        staffCategory: row['人员类别'], department: row['所属系所'], publicDegree: row['学历层次'],
         id: id, name: name, gender: row['性别']||'', birthdate: parseDate(row['出生日期']), nation: row['民族']||'', nativePlace: row['籍贯']||'', idCard: row['身份证号']||'',
-        politicalStatus: row['政治面貌']||'群众', partyJoinDate: parseDate(row['入党时间']), partyBranch: row['所属党支部']||'',
+        politicalStatus: row['政治面貌']||'未公开', partyJoinDate: parseDate(row['入党时间']), partyBranch: row['所属党支部']||'',
         educationList: educationList, workList: workList, familyMembers: familyMembers,
         annualAssessments: annualAssessments, internalTransfers: internalTransfers,
         retireInfo: { isRetired: isRetired, retireDate: parseDate(row['退休日期']) },
@@ -130,6 +133,10 @@ function buildPersonnelData() {
         professionalTitle: professionalTitle, skillLevel: skillLevel, dualEmployment: dualEmployment,
         abroadInfo: abroadInfo, teacherCert: teacherCert,
         trainings: trainingList, honors: honorList, socialPositions: socialList, contact: contact,
+        performanceHistory: perfRecords.map(function(r) {
+          function score(v) { if (v === '' || v == null) return null; var n = Number(v); return Number.isFinite(n) ? n : null; }
+          return { year: String(r['年份'] || ''), total: r['总分'], teaching: r['教学得分'], research: r['科研得分'], service: r['服务得分'] };
+        }),
         performanceScore: performanceScore, teachingScore: teachingScore, researchScore: researchScore, serviceScore: serviceScore,
         promotionProbability: promotionProbability, promotionHistory: promotionHistory
       };
@@ -138,12 +145,26 @@ function buildPersonnelData() {
   } catch (e) { console.error('Error:', e.message); return null; }
 }
 
+// Display assets are served locally. Only these files in node_modules are public.
+const displayFiles = new Map([
+  ['/vendor/echarts.min.js', 'echarts/dist/echarts.min.js'],
+  ['/vendor/echarts-wordcloud.min.js','echarts-wordcloud/dist/echarts-wordcloud.min.js'],
+  ['/vendor/css/all.min.css','@fortawesome/fontawesome-free/css/all.min.css']
+]);
+for (const font of ['fa-solid-900','fa-regular-400','fa-brands-400','fa-v4compatibility']) {
+  displayFiles.set('/vendor/webfonts/'+font+'.woff2','@fortawesome/fontawesome-free/webfonts/'+font+'.woff2');
+}
 var server = http.createServer(function(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
-  if (req.url === '/api/personnel') {
-    var cache = getPersonnelDataRaw();
+  var pathname;
+  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
+  catch (e) { res.writeHead(400); res.end('Bad Request'); return; }
+  if (pathname === '/api/personnel') {
+    var cache;
+    try { cache = getPersonnelDataRaw(); }
+    catch (e) { console.error(e.message); res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: '无法读取人员数据，请检查 Excel 文件' })); return; }
     if (!cache.data) { res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: 'Failed' })); return; }
     var etag = calcETag(cache.json);
     var ifNoneMatch = req.headers['if-none-match'];
@@ -158,19 +179,22 @@ var server = http.createServer(function(req, res) {
     res.end(cache.json);
     return;
   }
-  var filePath = req.url === '/' ? '/index.html' : req.url;
-  filePath = path.join(ROOT, filePath);
-  if (!filePath.startsWith(ROOT)) { res.writeHead(403); res.end('Forbidden'); return; }
+  var filePath = pathname === '/' ? '/index.html' : pathname;
+  const vendor = displayFiles.get(filePath);
+  if (!(vendor || filePath === '/index.html' || /^\/(css|js)\/[\w.-]+\.(css|js)$/.test(filePath) ||
+      /^\/assets\/(campus|metrics|ginkgo|bridge|arcade|engravings|spring|summer|winter|study|walk|stacks)\.webp$/.test(filePath))) { res.writeHead(404); res.end('Not Found'); return; }
+  filePath = vendor ? path.join(ROOT,'node_modules',vendor) : path.join(ROOT, filePath);
+  if (!filePath.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end('Forbidden'); return; }
   var ext = path.extname(filePath);
-  var ct = MIME[ext] || 'application/octet-stream';
+  var ct = ext === '.webp' ? 'image/webp' : ext === '.woff2' ? 'font/woff2' : MIME[ext] || 'application/octet-stream';
   fs.readFile(filePath, function(err, content) {
     if (err) { res.writeHead(err.code === 'ENOENT' ? 404 : 500); res.end(err.code === 'ENOENT' ? 'Not Found' : 'Error'); return; }
-    res.writeHead(200, { 'Content-Type': ct }); res.end(content);
+    res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': vendor ? 'private, max-age=86400' : 'no-cache' }); res.end(content);
   });
 });
 
 server.on('error', function(err) { if (err.code === 'EADDRINUSE') { console.error('端口 '+PORT+' 被占用'); process.exit(1); } else throw err; });
-server.listen(PORT, function() {
+server.listen(PORT, process.env.HR_HOST || undefined, function() {
   console.log('服务器已启动: http://localhost:' + PORT);
   console.log('数据来源: ' + EXCEL_PATH);
 });

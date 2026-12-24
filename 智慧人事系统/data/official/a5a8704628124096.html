@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><meta name="renderer" content="webkit"><meta http-equiv="X-UA-COMPATIBLE" content="IE=edge,chrome=1"/><title>山东大学教师主页 郄子君 首页  中文主页</title><META Name="keywords" Content="郄子君,Qie Zijun" />
+<META Name="description" Content="郄子君,Qie zijun,山东大学教师主页郄子君,Qie Zijun" />
+<META Name="format-detection" Content="telephone=no" />
+
+
+<meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
+<link rel="stylesheet" type="text/css" href="/zwmb4/style/sty.css"></script>
+<script>
+$(document).ready(function() {
+if ( $(".PersonalContent ul li").length > 0 ) {
+$("#jt").show();
+} else{
+   $("jt").hide();
+}
+
+})
+
+</script>
+<script type="text/javascript"> 
+function showDiv(obj)
+{
+    $('#selshow').toggle();
+    var ss = jQuery(obj).attr("ss");
+    if(ss=="1")
+    {
+        jQuery("#change_img_k_1")[0].style.display="none";
+        jQuery("#change_img_k_2")[0].style.display="";
+        jQuery(obj).attr("ss","2");
+    }else
+    {
+        jQuery("#change_img_k_1")[0].style.display="";
+        jQuery("#change_img_k_2")[0].style.display="none";
+        jQuery(obj).attr("ss","1");        
+    }
+}
+</script>
+<script language="javascript" src="/system/resource/js/jquery/jquery-latest.min.js"></script>
+
+<!--Announced by Visual SiteBuilder 9-->
+<link rel="stylesheet" type="text/css" href="/zwmb4/_sitegray/_sitegray_d.css" />
+<script language="javascript" src="/zwmb4/_sitegray/_sitegray.js"></script>
+<!-- CustomerNO:77656262657232307b78475053545742000500014e55 -->
+<link rel="stylesheet" type="text/css" href="/zwmb4/index.vsb.css" />
+<script type="text/javascript" src="/system/resource/js/vsbscreen.min.js" id="_vsbscreen" ></script>
+<script type="text/javascript" src="/system/resource/js/counter.js"></script>
+<script type="text/javascript">_jsq_(1002,'/index.jsp',-1,2122812471)</script>
+</head>
+<body > 
+<div> <script>
+    var userId = "0";
+    userId = userId.replace(',','')
+    var siteType = "template";
+    var mode = "8";
+    mode = mode .replace(',','')
+</script>
+
+
+
+<link rel="stylesheet" href="/system/resource/aiassistant/css/index.css" />
+<script src="/system/resource/aiassistant/js/chathttpsse.js"></script>
+<script src="/system/resource/aiassistant/js/showdown.js"></script>
+<script src="/system/resource/aiassistant/js/purify.js"></script>
+
+
+
+<script id="aiassistantdialog-box" type="text/html">
+    <div class="aiassistantdialog-box">
+        <img class="close-btn" src="/system/resource/aiassistant/imgs/close-icon.png" alt=""
+            onclick="hideChatgpt()">
+        <div class="aiassistantdialog-box_header">
+            <img class="aiassistantdialog-box_header_digtal-human-img"
+                src="/system/resource/aiassistant/imgs/digital-human-boy-img.png" alt="">
+            <div class="aiassistantdialog-box_header_desc">
+                <div class="header-desc_top">
+                    <img src="/system/resource/aiassistant/imgs/robot.svg" alt="">
+                    <h1 class="teacher-name"></h1>
+                </div>
+                <div class="header-desc_info"></div>
+            </div>
+        </div>
+        <div class="aiassistantdialog-box_content default-box" id="defaultBox">
+            <h2>您是否想问</h2>
+            <div class="question-box">
+            </div>
+        </div>
+
+        <div id="chatBox" class="content aiassistantdialog-box_content">
+            <div class="chat-box">
+                <div id="assistantContent"></div>
+                <div class="operation-box">
+                    <div class="stop-button" onclick="onStop()">
+                        <span class="stop-icon"></span>
+                        <span class="button-title">停止回答</span>
+                    </div>
+                    <div class="regenerate-button" onclick="chatSend('regenerate')" style="display: none;">
+                        <img class="regenerate-icon" src="/system/resource/aiassistant/imgs/regenerate-icon.png" />
+                        <span class="button-title">重新生成</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        <div class="aiassistant-footer">
+            <div class="footer-top-box">
+                <div class="add-session" onclick="addNewSession(event)">
+                    <img src="/system/resource/aiassistant/imgs/add.svg" alt="" />
+                    <span> 新对话 </span>
+                </div>
+                <!-- <p class="data-sources">数据来源:教师个人主页</p> -->
+            </div>
+
+            <div class="input">
+                <div class="inside">
+                    <textarea class="textarea" rows="1" placeholder="请输入您想了解的内容"
+                        onkeydown="onKeyDownFunc(event)"></textarea>
+                    <div class="send-btn_replace"></div>
+                    <div class="send-btn-box">
+                        <div class="send-btn" id="AIHelpSendDiv" onclick="chatSend('chat')">
+                            <img src="/system/resource/aiassistant/imgs/send.svg" alt="" />
+                            <span>发送</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="data-sources" style="margin-top: 4px;">信息源自教师主页，由AI生成，请注意甄别。</p>
+        </div>
+        <div id="toast"></div>
+    </div>
+</script>
+
+<img class="ai-img"  src="/system/resource/aiassistant/imgs/teacher-ai-img.png" alt="" onclick="showChatgpt()" style="display: none">
+<div class="aiassistantdialog-outer-box">
+</div>
+<script src="/system/resource/aiassistant/js/index.js"></script>
+
+
+
+</div>
+
+
+
+
+
+
+
+ <style type="text/css">
+/**
+body{PADDING-RIGHT:0px;PADDING-LEFT:0px;FONT-SIZE:14px;PADDING-BOTTOM:0px;MARGIN:0px;PADDING-TOP:0px;FONT-FAMILY: "微软雅黑", "黑体","宋体",Verdana, Arial, Helvetica, sans-serif;line-height:24px;background-color: #2d5f8b;background: url(/zwmb4/images/bjtoo.jpg) 0px bottom no-repeat #2D5F8B;}
+*/
+
+body{
+    PADDING-RIGHT:0px;
+    PADDING-LEFT:0px;
+    FONT-SIZE:14px;
+    PADDING-BOTTOM:0px;
+    MARGIN:0px;
+    PADDING-TOP:0px;
+    FONT-FAMILY: "微软雅黑", "黑体","宋体",Verdana, Arial, Helvetica, sans-serif;
+    line-height:24px;
+        background-color: #2d5f8b;background: url(/zwmb4/images/bjtoo.jpg) 0px bottom no-repeat #2D5F8B;
+        
+}
+</style>
+<div class="LeftBox">
+
+
+
+
+
+
+
+ <div class="Logo"><a href="https://faculty.sdu.edu.cn" title="山东大学教师主页"><img src="/_resource/fileshow/muQbMzARRNza" width="198" height="53" /><img src="/zwmb4/images/logo2.gif" width="198" height="23" /></a></div>
+
+
+
+
+
+ <div class="lanrenBox">
+<div class="lanren">
+    <ul class="nav1">
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/index/1550491/list/index.htm">首页</a>
+    </li>
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/zhym/1550492/list/index.htm">科学研究</a>
+        <ul class="nav2">
+            <li class="li2"><a href="/qiezijun/zh_CN/yjgk/1550493/list/index.htm">研究领域</a></li>
+            <li class="li2"><a href="/qiezijun/zh_CN/lwcg/1550494/list/index.htm">论文成果</a></li>
+            <li class="li2"><a href="/qiezijun/zh_CN/zlcg/1550495/list/index.htm">专利</a></li>
+            <li class="li2"><a href="/qiezijun/zh_CN/zzcg/1550496/list/index.htm">著作成果</a></li>
+            <li class="li2"><a href="/qiezijun/zh_CN/kyxm/1550497/list/index.htm">科研项目</a></li>
+            <li class="li2"><a href="/qiezijun/zh_CN/article/1550498/list/index.htm">科研团队</a></li>
+        </ul>
+    </li>
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/zhym/1550499/list/index.htm">教学研究</a>
+        <ul class="nav2">
+            <li class="li2"><a href="/qiezijun/zh_CN/jxzy/1550500/list/index.htm">教学资源</a></li>
+            <li class="li2"><a href="/qiezijun/zh_CN/skxx/1550501/list/index.htm">授课信息</a></li>
+            <li class="li2"><a href="/qiezijun/zh_CN/jxcg/1550502/list/index.htm">教学成果</a></li>
+        </ul>
+    </li>
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/hjxx/1550503/list/index.htm">获奖信息</a>
+    </li>
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/zsxx/1550504/list/index.htm">招生信息</a>
+    </li>
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/xsxx/1550505/list/index.htm">学生信息</a>
+    </li>
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/img/1550506/list/index.htm">我的相册</a>
+    </li>
+    <li class="li1">
+     <a href="/qiezijun/zh_CN/article/1550507/list/index.htm">教师博客</a>
+    </li>
+</ul>
+  </div>
+</div>
+<div class="QRCodeBox">
+<div class="QRCode">
+
+
+
+
+
+
+ <!-- 下面这个div是二维码容器,ID不能变-->
+<div id="outputu4" style="padding-top:16px;"></div>
+<!-- 下面是生成二维码调用的JS，不要动-->
+<script src="/system/resource/qrcode/js/jquery.qrcode.js"></script>
+<script src="/system/resource/qrcode/js/qrcode.js"></script>
+<script>
+var codeInfo = "" ==""? window.location.href:"";
+jQuery(function(){
+    jQuery('#outputu4').qrcode({
+        text:codeInfo,
+        render: !!document.createElement('canvas').getContext?"canvas":"table",//设置渲染方式  
+        width: 109,     //设置宽度  
+        height: 109,     //设置高度  
+        correctLevel: 2,//纠错等级  
+        background: "#FFFFFF",//背景颜色  
+        foreground: "#0d0d0e",//前景颜色  
+        logo:""//图像logo
+    });
+})
+</script>
+<p>扫描手机二维码</p></div>
+
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/tsitesclick.js"></script><script type='text/javascript'>jQuery(document).ready(function(){(new TsitesClickUtil()).getHomepageClickByType(document.getElementById('u5_click'),0,10,'teacher','47416','92761');})</script><div class="AccessStatistics">欢迎您的访问<br />您是第 <strong><span id="u5_click"></span></strong> 位访客</div>
+
+
+
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/latestupdatetime.js"></script><script>(new TsitesLatestUpdate()).getHomepageLatestUpdateTime('u6_latestupdatetime_year','u6_latestupdatetime_month','u6_latestupdatetime_day','145517','47416','92761',0,false,2122812471,'zh_CN');</script><script>(new TsitesLatestUpdate()).getTeacherHomepageOpenTime('u6_opentime_year','u6_opentime_month','u6_opentime_day','145517','47416','92761',0,false,2122812471,'zh_CN');</script><div style="    text-align: center;
+    color: #cecece;
+    padding-top: 15px;">
+<p>开通时间：<span id="u6_opentime_year"></span>.<span id="u6_opentime_month"></span>.<span id="u6_opentime_day"></span>
+</p>
+<p>最后更新时间：<span id="u6_latestupdatetime_year"></span>.<span id="u6_latestupdatetime_month"></span>.<span id="u6_latestupdatetime_day"></span>
+</p>	
+</div>
+</div></div>
+<div></div>
+<div class="RightBox">
+<div class="TopClass">
+<div class="TopClassRight">
+<div class="Lookup"> <script language="javascript" src="/system/resource/tsites/com/search/tsitesearch.js"></script><script language="javascript" src="/system/resource/js/base64.js"></script><script> var current_language = "zh_CN";</script><form action="/qiezijun/zh_CN/search/1550491/search/result.htm" method="post" id="searchform145279" style="display:inline" onsubmit="return (new TsiteSearch()).checkSearch('searchform145279','keyWord_temp');">
+    <input type="hidden" name="tsites_search_content" id="tsites_search_content" value='' /><input type="hidden" name="_tsites_search_current_language_" id="_tsites_search_current_language_" value='zh_CN' />
+    <input type="text" name="keyWord_temp" id="keyWord_temp" value=""class="LookupInputBox" />
+     
+    <input type="image" src="/zwmb4/images/Lookup01.gif" value="查询"  style="width:25px;height:25px;vertical-align:middle;" >
+
+
+</form></div>
+<div class="LookupLink">
+
+
+
+
+
+
+
+ <script> var _tsites_com_view_mode_type_=8;</script><a href="https://faculty-cms.sdu.edu.cn/system/login/cas">登录</a>|
+<a href="https://www.sdu.edu.cn/">山东大学</a>|
+    <a href="https://faculty.sdu.edu.cn/qiezijun/en/index.htm">English</a>
+|
+<a href="javascript:void(0);" title="手机版" onclick="_vsb_multiscreen.setDevice('mobile')"style=" color:#333;">手机版</a>
+</div></div></div>
+<div class="ContentBox">
+
+
+
+
+ <div class="SameProfession" >
+<img src="/zwmb4/images/Personal3.gif" width="21" height="20" /><a href="/qiezijun/zh_CN/tzybd/1550491/list/index.htm">同专业博导</a>
+<img src="/zwmb4/images/Personal4.gif" width="21" height="20" /><a href="/qiezijun/zh_CN/tzysd/1550491/list/index.htm">同专业硕导</a>
+</div>
+
+<div class="PersonalIntroduction">
+
+
+
+
+
+ <script language="javascript" src="/system/resource/tsites/imagescale.js"></script><script type="text/javascript">  jQuery(document).ready(function(){  var u11_u11 = new ImageScale("u11",140,140,true,true);u11_u11.addimg("","","","47416"); }); </script> <div class="PersonalPhoto"><img src="/_resource/fileshow/2yE7VfUzE3Qf?randomid=1792231640187" style="margin-top: 10px; max-width: 150px; max-height: 180px;" /></div>
+<div class="PersonalContent">
+<ul>
+<li></li>
+<li><strong> <script> var _tsites_com_view_mode_type_=8;</script><script language="javascript" src="/system/resource/tsites/tsitesencrypt.js"></script>郄子君
+</strong>
+ <script> var _tsites_com_view_mode_type_=8;</script>(
+副研究员
+)
+<span class="Zambia">
+ <script language="javascript" src="/system/resource/tsites/TsitesPraiseUtil.js"></script><script> var _tsites_com_view_mode_type_=8;</script><script> var _TsitesPraiseUtil_u14= new TsitesPraiseUtil();_TsitesPraiseUtil_u14.setParam({'nodeid':'_parise_obj_u14','iscanclickidobj':'iscanclick_parise_obj_u14','pdtype':'0','imageid':'_parise_imgobj_u14','apptype':'teacher','basenum':'0','uid':'47416','homepageid':92761,'limttype':'allpage','limithour':24,'contentid':0});</script><img src="/zwmb4/images/ZambiaToo.gif" id="_parise_imgobj_u14" width="17px" height="18px" style="cursor:pointer">赞<span id="_parise_obj_u14"></span></span>
+<p> <script> var _tsites_com_view_mode_type_=8;</script>个人主页 https://faculty.sdu.edu.cn/qiezijun/zh_CN/index.htm</p>
+ <script> var _tsites_com_view_mode_type_=8;</script><li>
+    &nbsp;&nbsp;副研究员
+    &nbsp;&nbsp;博士生导师
+    &nbsp;&nbsp;硕士生导师
+</li>
+
+
+
+
+ 
+
+
+
+
+
+
+ 
+</li></ul>
+<div class="mom"></div></div></div>
+<div class="PersonalIntroductionMore">
+
+
+
+<div id=""><a href="javascript:void(0)" onclick="showDiv(this)" ss="1"><img id="change_img_k_1" src="/zwmb4/images/Personal6.gif"><img id="change_img_k_2" src="/zwmb4/images/Personal7.gif" style="display:none"></a></div>
+<div id="selshow" style="display: none">
+<div class="PersonalContent">
+ <script> var _tsites_com_view_mode_type_=8;</script><ul>
+<!--性别-->
+<li><span>性别：</span>女</li>
+<!--出生年月-->
+<!--毕业院校-->
+<li><span>毕业院校：</span>大连理工大学</li>
+<!--学历-->
+<li><span>学历：</span>博士研究生毕业</li>
+<!--学位-->
+<li><span>学位：</span>工学博士学位</li>
+<!--在职信息-->
+<!--所在单位-->
+<li><span>所在单位：</span>政治学与公共管理学院</li>
+<!--入职时间-->
+<li><span>入职时间：</span>2022-10</li>
+<!--所属院系-->
+<li><span>所属院系：</span>
+政治学与公共管理学院
+</li>
+<!--职务-->
+<!--
+-->
+<!--学科-->
+<p>学科：应急管理<br>行政管理<br></p>
+
+<!--办公地点-->
+<li><span>办公地点：</span>山东大学青岛校区华岗苑S311</li>
+<!--联系方式-->
+<!--email-->
+<li><span>电子邮箱：</span><span _tsites_encrypt_field="_tsites_encrypt_field" id="_tsites_encryp_tsteacher_tsemail" style="display:none;">66436527f023926accb73dae31b6732c5005a8aab9d4e323ec2a158fe5cb5291c815aca83152c08abbc6971fcbd8c19dd62c491fe6e06cd16c51ffec8b3932f0d2e462d12d9cf25f2501abc4e32126ce48d4915ed09dc9466d5fa8bb2fee3b5e50f2c537d55bfb35603d9d37b2f8b28872abd160daf95bcc90be3bd5e6c08ea5</span></li>
+
+</ul>
+<div class="mom"></div>
+</div>
+</div>
+</div>
+
+
+
+
+
+
+
+ <div class="CurrencyBox">
+<div class="CurrencyBit">个人简介</div>
+<div class="EducationExperience">
+<p><span style="font-family: 'times new roman';">郄子君，山东大学政治学与公共管理学院副研究员，博士生导师，毕业于大连理工大学 系统工程研究所，管理科学与工程专业<span style="font-family: 'times new roman'; text-wrap: wrap;">博士</span>。辽宁省哲学社会科学青年人才，入选山东大学青年学者未来计划。主要研究方向为复合型灾害风险评估、突发事件应急管理、城市适灾韧性等。近年来，主持国家自然科学基金面上项目和青年项目、教育部社科基金规划项目和青年项目、山东省自然科学基金面上项目、辽宁省社会科学青年人才委托项目等多项纵向研究课题，参与应急管理与公共安全领域国家级课题7项；人民出版社出版学术专著1部，相关研究成果发表于Safety Science、International Journal of Disaster Risk Reduction 、Natural Hazards、<span style="font-family: 'times new roman'; text-wrap: wrap;">Natural Hazards Review、</span>管理评论、系统管理学报、运筹与管理、灾害学等国内外权威期刊。近三年指导的研究生分别获得<em>省优秀硕士学位论文</em>（2人）、市优秀毕业生、国家奖学金等奖励和荣誉，个人获得<span style="font-family: 'times new roman'; text-wrap: wrap;">省优秀硕士学位论文指导老师</span>。</span></p>
+<p><span style="font-family: 'times new roman';">每年招收硕士研究生2-3名；博士研究生1名。欢迎对</span><span style="font-family: 'times new roman'; text-decoration: underline;"><em>灾害风险治理、应急管理、<span style="text-decoration: underline; font-family: 'times new roman'; text-wrap: wrap;">城市适灾韧性、</span>系统分析与评价</em></span><span style="font-family: 'times new roman';">等领域感兴趣的同学加入课题组！尤其欢迎具有</span><span style="font-family: 'times new roman'; text-decoration: underline;"><em>复杂网络、复杂系统、GIS</em></span><span style="font-family: 'times new roman';">基础同学的博士申请。</span></p>
+<p><span style="font-family: 'times new roman';">联系方式qiezijun@sdu.edu.cn，qiezj0723@163.com，请随附个人简历和研究计划概要。</span></p>
+<p><span style="font-family: 'times new roman';"><br></span></p>
+<p><span style="font-family: 'times new roman';"><br></span></p>
+</div>
+</div>
+
+
+
+
+
+
+ <div class="CurrencyBox">
+  <div class="CurrencyBit">教育经历</div>
+  <div class="EducationExperience">
+    <ul>
+      <li>[1]  
+        2008.09&nbsp;--
+		2012.06
+        <p> 
+          大连理工大学
+          <span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          &nbsp信息管理与信息系统
+          <span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          &nbsp管理学学士学位  
+ </p>
+      </li>
+      <li>[2]  
+        2012.09&nbsp;--
+		2018.03
+        <p> 
+          大连理工大学
+          <span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          &nbsp管理科学与工程
+          <span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          &nbsp工学博士学位  
+ </p>
+      </li>
+    </ul>
+  </div>
+</div>
+
+ <div class="CurrencyBox">
+<div class="CurrencyBit">工作经历</div>
+<div class="EducationExperience">
+        <ul>
+          <li>[1]  
+2022.10&nbsp;--
+至今
+<p>
+				山东大学
+	          		<span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+				政治学与公共管理学院
+</p>
+</li>
+          <li>[2]  
+2018.07&nbsp;--
+2022.10
+<p>
+				大连理工大学
+	          		<span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+				人文与社会科学学部 公共管理系
+	          		<span class="lxxfenge" style="padding:0px;color:#fff;">&nbsp;&nbsp;&nbsp;&nbsp;</span>
+				讲师
+</p>
+</li>
+
+        </ul>
+      </div>
+</div>
+
+ 
+
+
+
+
+
+
+
+ <div class="CurrencyBox">
+<div class="CurrencyBit">研究方向</div>
+<div class="EducationExperience">
+        <ul>
+    
+          <li><a href="/qiezijun/zh_CN/yjfx/1550491/content/11831.htm#yjfx">[1] 应急管理、级联灾害风险、突发事件情景应对</a></li>
+    
+        </ul>
+</div>
+</div>
+
+ <script> var _tsites_com_view_mode_type_=8;</script>
+
+
+
+
+
+ <script type="text/javascript">  jQuery(document).ready(function(){  var u26_u26 = new ImageScale("u26",240,160,true,true); }); </script>
+<div class="mom"></div></div>
+<div class="mom"></div>
+
+
+
+
+
+ <div class="foot">版权所有 &nbsp; ©山东大学　地址：中国山东省济南市山大南路27号　邮编：250100　<BR>查号台：（86）-0531-88395114<BR>值班电话：（86）-0531-88364731　建设维护：山东大学信息化工作办公室 　　</div>
+
+</div>
+
+</body></html>

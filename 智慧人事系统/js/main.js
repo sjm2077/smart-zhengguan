@@ -1,41 +1,27 @@
 // 菜单配置
 const menuItems = [
-  { key: 'dashboard', label: '数据概览', icon: 'fa-chart-pie', parent: false },
-  { key: 'basic', label: '基本信息', icon: 'fa-address-card', parent: false },
-  {
-    key: 'personnel', label: '人事信息', icon: 'fa-users', parent: true, children: [
-      { key: 'political', label: '政治面貌' }, { key: 'education', label: '学习经历' }, { key: 'work', label: '工作经历' },
-      { key: 'family', label: '家庭成员' }, { key: 'assessment', label: '年度考核' }, { key: 'transfer', label: '校内调动' },
-      { key: 'retire', label: '离退休信息' }, { key: 'staffing', label: '编制类型记录' }
-    ]
-  },
-  {
-    key: 'position', label: '职务/岗位', icon: 'fa-briefcase', parent: true, children: [
-      { key: 'positionInfo', label: '岗位信息' }, { key: 'partyPos', label: '党政职务' }, { key: 'professional', label: '专业技术职务' },
-      { key: 'skill', label: '工勤技能' }, { key: 'dual', label: '双聘单位' }
-    ]
-  },
-  {
-    key: 'teacher', label: '师资信息', icon: 'fa-graduation-cap', parent: true, children: [
-      { key: 'abroad', label: '公派出国' }, { key: 'teacherCert', label: '教师资格证' }, { key: 'training', label: '教师培训' },
-      { key: 'honor', label: '荣誉称号' }, { key: 'social', label: '学术与社会兼职' }
-    ]
-  },
-  {
-    key: 'analysis', label: '统计分析', icon: 'fa-chart-line', parent: true, children: [
-      { key: 'performance', label: '绩效统计' }, { key: 'promotion', label: '晋升预测' }
-    ]
-  },
-  { key: 'contact', label: '其他信息', icon: 'fa-address-book', parent: false },
-  { key: 'portrait', label: '全景画像', icon: 'fa-id-card', parent: false }
+  {key:'dashboard',label:'院情总览',icon:'fa-chart-pie'},
+  {key:'structure',label:'队伍结构',icon:'fa-layer-group'},
+  {key:'development',label:'发展与贡献',icon:'fa-chart-line'},
+  {key:'comparison',label:'机构对照',icon:'fa-scale-balanced'},
+  {key:'atlas',label:'人才全景地图',icon:'fa-diagram-project'},
+  {key:'insights',label:'智能院情简报',icon:'fa-wand-magic-sparkles'},
+  {key:'finder',label:'人才发现',icon:'fa-compass'},
+  {key:'portrait',label:'人才画像',icon:'fa-id-card'},
+  {key:'archives',label:'档案与依据',icon:'fa-folder-open',parent:true,children:[
+    {key:'basic',label:'人员名录'},{key:'education',label:'教育背景'},{key:'professional',label:'专业技术职务'},
+    {key:'positionInfo',label:'岗位信息'},{key:'staffing',label:'编制情况'},{key:'assessment',label:'年度考核'},
+    {key:'training',label:'培训记录'},{key:'honor',label:'荣誉记录'},{key:'abroad',label:'访学经历'},
+    {key:'social',label:'社会兼职'},{key:'transfer',label:'校内调动'},{key:'retire',label:'离退休信息'}
+  ]}
 ];
 
 const pageTitles = {
-  dashboard: '数据概览', basic: '基本信息', political: '政治面貌', education: '学习经历', work: '工作经历',
+  structure:'队伍结构', development:'发展与贡献', comparison:'机构对照', atlas:'人才全景地图', insights:'智能院情简报', finder:'人才发现', dashboard: '院情总览', basic: '人员名录', political: '政治面貌', education: '学习经历', work: '工作经历',
   family: '家庭成员', assessment: '年度考核', transfer: '校内调动', retire: '离退休信息', staffing: '编制类型记录',
   positionInfo: '岗位信息', partyPos: '党政职务', professional: '专业技术职务', skill: '工勤技能', dual: '双聘单位',
   abroad: '公派出国', teacherCert: '教师资格证', training: '教师培训', honor: '荣誉称号', social: '学术与社会兼职',
-  contact: '联系方式', performance: '绩效统计', promotion: '晋升预测', portrait: '全景画像'
+  contact: '联系方式', performance: '绩效统计', promotion: '晋升预测', portrait: '人才画像'
 };
 
 var currentPage = 'dashboard';
@@ -50,14 +36,27 @@ var tablePageState = { page: 1, pageSize: 15 };
 var chartRegistry = [];
 
 function createChart(el) {
-  var chart = echarts.init(el);
+  var chart = echarts.init(el, {
+    color: ['#2F6BFF', '#58A6FF', '#D4A017', '#8B9BB4', '#34A853', '#F59E0B'],
+    textStyle: { fontFamily: 'Microsoft YaHei, sans-serif', color: '#666666', fontSize: 12 },
+    valueAxis: { splitLine: { lineStyle: { color: '#E5E7EB', type: 'dashed' } } },
+    categoryAxis: { axisLine: { lineStyle: { color: '#E5E7EB' } }, axisTick: { show: false } }
+  });
+  if (typeof ResizeObserver !== 'undefined') {
+    var observer = new ResizeObserver(function() {
+      if (!chart.isDisposed()) chart.resize();
+    });
+    observer.observe(el);
+    chart.on('dispose', function() { observer.disconnect(); });
+    chart._hrResizeObserver = observer;
+  }
   chartRegistry.push(chart);
   return chart;
 }
 
 function disposeAllCharts() {
   chartRegistry.forEach(function(chart) {
-    try { if (chart && !chart.isDisposed()) chart.dispose(); } catch(e) {}
+    try { if (chart && !chart.isDisposed()) { if (chart._hrResizeObserver) chart._hrResizeObserver.disconnect(); chart.dispose(); } } catch(e) {}
   });
   chartRegistry = [];
 }
@@ -106,14 +105,14 @@ function renderSidebar() {
   var html = '';
   menuItems.forEach(function(item) {
     if (item.parent) {
-      html += '<div class="nav-item parent-menu" data-parent="'+item.key+'"><span class="menu-text"><i class="fas '+item.icon+'"></i> '+item.label+'</span><i class="fas fa-chevron-down"></i></div>';
+      html += '<div class="nav-item parent-menu" data-parent="'+item.key+'"><span class="menu-text"><i class="fas '+item.icon+'"></i> <span class="nav-label">'+item.label+'</span></span><i class="fas fa-chevron-down"></i></div>';
       html += '<div class="submenu" id="sub_'+item.key+'">';
       item.children.forEach(function(child) {
-        html += '<div class="nav-item sub-item" data-page="'+child.key+'" data-parent="'+item.key+'"><i class="fas fa-circle" style="font-size:0.4rem;"></i> '+child.label+'</div>';
+        html += '<div class="nav-item sub-item" data-page="'+child.key+'" data-parent="'+item.key+'"><i class="fas fa-circle" style="font-size:0.4rem;"></i> <span class="nav-label">'+child.label+'</span></div>';
       });
       html += '</div>';
     } else {
-      html += '<div class="nav-item" data-page="'+item.key+'"><i class="fas '+item.icon+'"></i> '+item.label+'</div>';
+      html += '<div class="nav-item" data-page="'+item.key+'"><i class="fas '+item.icon+'"></i> <span class="nav-label">'+item.label+'</span></div>';
     }
   });
   nav.innerHTML = html;
@@ -284,14 +283,6 @@ function bindGlobalSearch() {
       });
       return;
     }
-    // 如果在非仪表盘/全景画像/绩效统计/晋升预测页面，同时过滤当前表格
-    var tablePages = ['basic','political','education','work','family','assessment','transfer','retire','staffing','positionInfo','partyPos','professional','skill','dual','abroad','teacherCert','training','honor','social','contact'];
-    if (tablePages.indexOf(currentPage) !== -1) {
-      var kw = keyword.toLowerCase();
-      document.querySelectorAll('table tbody tr').forEach(function(row) {
-        row.style.display = row.innerText.toLowerCase().indexOf(kw) !== -1 ? '' : 'none';
-      });
-    }
     // 显示全局搜索下拉
     var results = fuzzySearchPersonnel(keyword);
     renderSearchSuggestions(results);
@@ -333,7 +324,7 @@ function bindGlobalSearch() {
 function renderPagination(totalRows, containerEl) {
   tablePageState.page = Math.max(1, Math.min(tablePageState.page, Math.ceil(totalRows / tablePageState.pageSize)));
   var totalPages = Math.ceil(totalRows / tablePageState.pageSize);
-  if (totalPages <= 1) return '';
+  totalPages = Math.max(1, totalPages);
   
   var html = '<div class="pagination-bar">';
   html += '<div class="pagination-info">共 ' + totalRows + ' 条记录，第 ' + tablePageState.page + '/' + totalPages + ' 页</div>';
@@ -367,15 +358,12 @@ function realExportTable(columns, rows) {
   // Build CSV content with BOM for Excel UTF-8 compatibility
   var csvContent = '\uFEFF';
   
-  // Header
-  var headerCols = columns.slice();
-  if (headerCols[headerCols.length - 1] !== '操作') headerCols.push('操作');
-  csvContent += headerCols.map(function(c) { return '"' + (c || '').replace(/"/g, '""') + '"'; }).join(',') + '\n';
-  
+  csvContent += columns.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',') + '\n';
+
   // Data rows (strip HTML tags for CSV)
   rows.forEach(function(row) {
     var csvRow = row.map(function(cell) {
-      var text = String(cell || '').replace(/<[^>]*>/g, '').replace(/"/g, '""');
+      var text = String(cell == null ? '' : cell).replace(/<[^>]*>/g, '').replace(/"/g, '""');
       return '"' + text + '"';
     });
     csvContent += csvRow.join(',') + '\n';
@@ -398,62 +386,8 @@ function realExportTable(columns, rows) {
 }
 
 // ===== 生成带排序和分页的表格 =====
-function generateTableHTML(columns, rows, rawRows) {
-  rawRows = rawRows || rows;
-  
-  var sortCol = tableSortState.col;
-  var sortDir = tableSortState.dir;
-  
-  // 排序
-  if (sortCol >= 0 && sortCol < columns.length && rows.length > 0) {
-    rows.sort(function(a, b) {
-      var va = (a[sortCol] || '').toString().replace(/<[^>]*>/g, '');
-      var vb = (b[sortCol] || '').toString().replace(/<[^>]*>/g, '');
-      var na = parseFloat(va), nb = parseFloat(vb);
-      if (!isNaN(na) && !isNaN(nb)) { va = na; vb = nb; }
-      if (va < vb) return -1 * sortDir;
-      if (va > vb) return 1 * sortDir;
-      return 0;
-    });
-  }
-  
-  // 分页
-  var totalRows = rows.length;
-  var startIdx = (tablePageState.page - 1) * tablePageState.pageSize;
-  var pagedRows = rows.slice(startIdx, startIdx + tablePageState.pageSize);
-  
-  var html = '<div class="card"><div class="card-header"><h3>'+(pageTitles[currentPage] || '')+'</h3><button class="btn btn-outline" onclick="window.exportTable()"><i class="fas fa-download"></i> 导出</button></div><div class="table-responsive"><table><thead><tr>';
-  
-  columns.forEach(function(col, idx) {
-    var sortIcon = '';
-    if (idx === sortCol) {
-      sortIcon = ' <i class="fas fa-sort-' + (sortDir === 1 ? 'up' : 'down') + ' sort-icon-active"></i>';
-    } else {
-      sortIcon = ' <i class="fas fa-sort sort-icon"></i>';
-    }
-    html += '<th class="sortable-th" data-col="'+idx+'">'+col+sortIcon+'</th>';
-  });
-  html += '<th>操作</th></tr></thead><tbody>';
-  
-  pagedRows.forEach(function(row) {
-    // 所有列表页约定第 0 列为「工号」，直接作为人员 ID 关联（B-03 统一使用 ID）
-    var personId = row[0];
-    html += '<tr>';
-    row.forEach(function(cell, idx) {
-      if (idx === 1) {
-        html += '<td><span class="clickable-name" data-id="'+(personId||'')+'">'+cell+'</span></td>';
-      } else { html += '<td>'+cell+'</td>'; }
-    });
-    html += '<td><button class="btn btn-outline" style="padding:4px 12px;" onclick="window.showDetailById(\''+(personId||'')+'\')"><i class="fas fa-eye"></i> 详情</button></td>';
-    html += '</tr>';
-  });
-  html += '</tbody></table></div>';
-  html += renderPagination(totalRows);
-  html += '</div>';
-  
-  // 存储原始数据供导出使用
-  html += '<script type="application/json" class="export-data" style="display:none;">' + JSON.stringify({ columns: columns, rows: rawRows }) + '</sc' + 'ript>';
-  return html;
+function generateTableHTML(columns, rows) {
+  return renderWorkspaceTable(columns, rows);
 }
 
 function renderSimpleTable(type, columns, rowMapper) {
@@ -471,13 +405,14 @@ function renderListTable(field, columns, rowMapper) {
 }
 
 function renderBasicTable() {
-  var columns = ['工号','姓名','性别','出生日期','民族','籍贯','身份证号'];
-  var rows = personnelData.map(function(p) { return [p.id, p.name, p.gender, p.birthdate, p.nation, p.nativePlace, p.idCard]; });
+  if (typeof officialData==='function' && officialData()) return generateTableHTML(['工号','姓名','机构','职称','人员类别','状态'],personnelData.map(function(p){return [p.id,p.name,p.department,p.professionalTitle.title,p.staffCategory,p.statusLabel];}));
+  var columns = ['工号','姓名','专业','职称','岗位','人员状态'];
+  var rows = personnelData.map(function(p) { return [p.id,p.name,p.professionalTitle.major||'未填写',p.professionalTitle.title||'未填写',p.positionInfo.title||'未填写',p.statusLabel|| (p.retireInfo.isRetired===null?'未填写':p.retireInfo.isRetired?'离退休':'在职')]; });
   return generateTableHTML(columns, rows);
 }
 
 // ============ ECharts 仪表盘 ============
-var COLORS = ['#1E3A8A','#2563EB','#3B82F6','#60A5FA','#93C5FD','#BFDBFE','#DBEAFE','#EFF6FF'];
+var COLORS = ['#2F6BFF','#58A6FF','#D4A017','#8B9BB4','#34A853','#F59E0B','#819FE8','#64748B'];
 var SEC_COLORS = ['#1E3A8A','#10B981','#6366F1','#F59E0B','#EF4444'];
 
 function cc(title, icon, id, extraClass) { return '<div class="chart-card'+(extraClass?' '+extraClass:'')+'"><div class="chart-title"><i class="fas '+icon+'"></i> '+title+'</div><div class="chart-wrap" id="'+id+'"></div></div>'; }
@@ -495,32 +430,20 @@ function getPromoYears() {
 
 function renderDashboardHTML() {
   var total = personnelData.length;
-  var active = 0, retired = 0, partyMembers = 0, maleCount = 0;
-  for (var i = 0; i < personnelData.length; i++) { var p = personnelData[i]; if (!p.retireInfo.isRetired) active++; else retired++; if (p.politicalStatus === '中共党员') partyMembers++; if (p.gender === '男') maleCount++; }
+  var active = 0, retired = 0, partyMembers = 0, maleCount = 0, femaleCount = 0;
+  for (var i = 0; i < personnelData.length; i++) { var p = personnelData[i]; if (!p.retireInfo.isRetired) active++; else retired++; if (p.politicalStatus === '中共党员') partyMembers++; if (p.gender === '男') maleCount++; if (p.gender === '女') femaleCount++; }
 
   var html = '<div class="stats-grid">'+
-    '<div class="stat-card" data-filter="all"><div class="stat-icon" style="background:#1E3A8A;"><i class="fas fa-user-group"></i></div><div><div class="stat-value">'+total+'</div><div class="stat-label">教职工总数</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#3B82F6;"><i class="fas fa-user-check"></i></div><div><div class="stat-value">'+active+'</div><div class="stat-label">在职人数</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#F59E0B;"><i class="fas fa-person-cane"></i></div><div><div class="stat-value">'+retired+'</div><div class="stat-label">离退休</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#10B981;"><i class="fas fa-flag"></i></div><div><div class="stat-value">'+partyMembers+'</div><div class="stat-label">党员人数</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#6366F1;"><i class="fas fa-mars"></i></div><div><div class="stat-value">'+maleCount+' / '+(total-maleCount)+'</div><div class="stat-label">男 / 女</div></div></div>'+
+    '<div class="stat-card" data-filter="all"><div class="stat-icon" style="--stat-tone:#1E3A8A;"><i class="fas fa-user-group"></i></div><div><div class="stat-value">'+total+'</div><div class="stat-label">教职工总数</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#3B82F6;"><i class="fas fa-user-check"></i></div><div><div class="stat-value">'+active+'</div><div class="stat-label">在职人数</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#F59E0B;"><i class="fas fa-person-cane"></i></div><div><div class="stat-value">'+retired+'</div><div class="stat-label">离退休</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#10B981;"><i class="fas fa-flag"></i></div><div><div class="stat-value">'+partyMembers+'</div><div class="stat-label">党员人数</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#6366F1;"><i class="fas fa-mars"></i></div><div><div class="stat-value">'+maleCount+' / '+femaleCount+'</div><div class="stat-label">男 / 女</div></div></div>'+
   '</div>';
 
-  html += section('组织架构', '学院支部体系与人员构成', 'fa-sitemap', '#1E3A8A',
-    '<div class="dash-grid">'+cc('组织架构旭日图', 'fa-sitemap', 'chart-tree')+cc('编制 → 岗位 → 性别 桑基图', 'fa-diagram-project', 'chart-sankey')+'</div>');
-
-  html += section('队伍结构', '职称、学历与绩效面面观', 'fa-layer-group', '#10B981',
-    '<div class="dash-grid-3">'+cc('职称分布', 'fa-chart-pie', 'chart-pie-title')+cc('学历分布', 'fa-graduation-cap', 'chart-pie-degree')+cc('绩效雷达图', 'fa-crosshairs', 'chart-radar')+'</div>');
-
-  html += section('学科与人才', '教师专业分布与科研能力', 'fa-microscope', '#6366F1',
-    '<div class="dash-grid">'+cc('各学科教师人数', 'fa-chart-bar', 'chart-bar-major')+cc('年龄 vs 科研得分散点图', 'fa-circle-dot', 'chart-scatter')+'</div>');
-
-  html += section('党建与荣誉', '党支部、培训及荣誉词云', 'fa-award', '#F59E0B',
-    '<div class="dash-grid-3">'+cc('培训与荣誉词云', 'fa-cloud', 'chart-wordcloud')+cc('绩效气泡图', 'fa-chart-bubble', 'chart-bubble')+cc('各党支部人数', 'fa-building-columns', 'chart-bar-party')+'</div>');
-
-  html += section('考核与晋升', '历年考核趋势与晋升预测', 'fa-chart-line', '#EF4444',
-    '<div class="dash-grid">'+cc('历年考核堆叠面积图', 'fa-chart-area', 'chart-area')+cc('历年晋升概率折线图', 'fa-chart-line', 'chart-line')+'</div>'+
-    '<div class="dash-grid"><div class="chart-card full-width tall"><div class="chart-title"><i class="fas fa-table-cells"></i> 晋升概率热力图</div><div class="chart-wrap" id="chart-heatmap" style="min-height:380px;"></div></div></div>');
+  html = renderOverviewIntro() + html + renderDataHealth();
+  html += '<div class="dash-section-header"><div><span class="section-title">在职队伍结构</span><span class="section-subtitle">以下三图仅统计在职人员，每人归入一个类别；缺失信息单列。</span></div></div>';
+  html += '<div class="dash-grid">'+overviewCard('编制构成','按人员编制类型计数','overview-staffing')+overviewCard('职称构成','按当前专业技术职务计数','overview-title')+overviewCard('最高学历 / 学位层次','每人取学习经历中可识别的最高层次；不区分是否已毕业','overview-degree')+overviewCard('最近年度考核','全体档案人员；同年度重复记录去重，冲突单列','overview-assessment')+'</div>';
 
   return html;
 }
@@ -528,13 +451,9 @@ function renderDashboardHTML() {
 // ===== 图表点击联动：跳转到基本信息页并筛选 =====
 function navigateToFilteredList(keyword) {
   renderPage('basic');
-  setTimeout(function() {
-    var searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-      searchInput.value = keyword;
-      searchInput.dispatchEvent(new Event('input'));
-    }
-  }, 300);
+  workspaceFilter.keyword = keyword;
+  tablePageState.page = 1;
+  renderPage('basic');
 }
 
 function bindChartClick(chart, dataMapFn) {
@@ -547,19 +466,8 @@ function bindChartClick(chart, dataMapFn) {
 }
 
 function initAllCharts() {
-  try { initTreeChart(); } catch(e) { console.warn('tree', e); }
-  try { initSankeyChart(); } catch(e) { console.warn('sankey', e); }
-  try { initPieTitle(); } catch(e) { console.warn('pie-title', e); }
-  try { initPieDegree(); } catch(e) { console.warn('pie-degree', e); }
-  try { initRadarChart(); } catch(e) { console.warn('radar', e); }
-  try { initBarMajor(); } catch(e) { console.warn('bar-major', e); }
-  try { initScatterChart(); } catch(e) { console.warn('scatter', e); }
-  try { initWordCloud(); } catch(e) { console.warn('wordcloud', e); }
-  try { initBubbleChart(); } catch(e) { console.warn('bubble', e); }
-  try { initBarParty(); } catch(e) { console.warn('bar-party', e); }
-  try { initStackedArea(); } catch(e) { console.warn('area', e); }
-  try { initLineChart(); } catch(e) { console.warn('line', e); }
-  try { initHeatmap(); } catch(e) { console.warn('heatmap', e); }
+  if (currentPage !== 'dashboard') return;
+  initOverviewCharts();
 }
 
 function initTreeChart() {
@@ -710,7 +618,7 @@ function initBarMajor() {
   for (var i = topN; i < pairs.length; i++) { othersCount += pairs[i][1]; }
   if (othersCount > 0) topPairs.push(['其他', othersCount]);
   var xData = topPairs.map(function(e){return e[0]}); var yData = topPairs.map(function(e){return e[1]});
-  chart.setOption({ tooltip: { trigger: 'axis' }, xAxis: { type: 'category', data: xData, axisLabel: { fontSize: 10, rotate: 30, interval: 0 } }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: yData, barWidth: '60%', borderRadius: [6,6,0,0], itemStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#6366f1'},{offset:1,color:'#2563eb'}]) } }], grid: { left: '8%', right: '5%', bottom: '22%', top: '5%' } });
+  chart.setOption({ tooltip: { trigger: 'axis' }, xAxis: { type: 'category', data: xData, axisLabel: { fontSize: 10, rotate: 30, interval: 0 } }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: yData, barWidth: '60%', borderRadius: 0, itemStyle: { color: '#2F6BFF' } }], grid: { left: '8%', right: '5%', bottom: '22%', top: '5%' } });
   bindChartClick(chart, function(params) { return params.name; });
 }
 
@@ -798,7 +706,7 @@ function initBarParty() {
   for (var i = topN; i < pairs.length; i++) { othersCount += pairs[i][1]; }
   if (othersCount > 0) topPairs.push(['其他支部', othersCount]);
   var xData = topPairs.map(function(e){ return e[0].length > 10 ? e[0].substring(0,10)+'...' : e[0]; });
-  chart.setOption({ tooltip: { trigger: 'axis', formatter: function(params) { var origName = topPairs[params[0].dataIndex][0]; return origName + ': ' + params[0].value + '人'; } }, xAxis: { type: 'category', data: xData, axisLabel: { fontSize: 10, rotate: 30, interval: 0 } }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: topPairs.map(function(e){return e[1]}), barWidth: '60%', borderRadius: [6,6,0,0], itemStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#8b5cf6'},{offset:1,color:'#6366f1'}]) } }], grid: { left: '8%', right: '5%', bottom: '22%', top: '5%' } });
+  chart.setOption({ tooltip: { trigger: 'axis', formatter: function(params) { var origName = topPairs[params[0].dataIndex][0]; return origName + ': ' + params[0].value + '人'; } }, xAxis: { type: 'category', data: xData, axisLabel: { fontSize: 10, rotate: 30, interval: 0 } }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: topPairs.map(function(e){return e[1]}), barWidth: '60%', borderRadius: 0, itemStyle: { color: '#2F6BFF' } }], grid: { left: '8%', right: '5%', bottom: '22%', top: '5%' } });
   bindChartClick(chart, function(params) {
     var origName = topPairs[params.dataIndex][0];
     return origName !== '其他支部' ? origName : null;
@@ -892,10 +800,10 @@ function renderPerformanceStats() {
     if (s >= 85) excellent++; else if (s >= 70) good++; else fair++;
   }
   var html = '<div class="stats-grid">'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#2563eb;"><i class="fas fa-star"></i></div><div><div class="stat-value">'+(sorted[0]?sorted[0].performanceScore.toFixed(1):'—')+'</div><div class="stat-label">最高得分 ('+(sorted[0]?sorted[0].name:'')+')</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#10b981;"><i class="fas fa-medal"></i></div><div><div class="stat-value">'+excellent+'</div><div class="stat-label">优秀 (≥85分)</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#f59e0b;"><i class="fas fa-thumbs-up"></i></div><div><div class="stat-value">'+good+'</div><div class="stat-label">良好 (70~84分)</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#ef4444;"><i class="fas fa-chart-simple"></i></div><div><div class="stat-value">'+fair+'</div><div class="stat-label">待提升 (<70分)</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#2563eb;"><i class="fas fa-star"></i></div><div><div class="stat-value">'+(sorted[0]?sorted[0].performanceScore.toFixed(1):'—')+'</div><div class="stat-label">最高得分 ('+(sorted[0]?sorted[0].name:'')+')</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#10b981;"><i class="fas fa-medal"></i></div><div><div class="stat-value">'+excellent+'</div><div class="stat-label">优秀 (≥85分)</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#f59e0b;"><i class="fas fa-thumbs-up"></i></div><div><div class="stat-value">'+good+'</div><div class="stat-label">良好 (70~84分)</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#ef4444;"><i class="fas fa-chart-simple"></i></div><div><div class="stat-value">'+fair+'</div><div class="stat-label">待提升 (<70分)</div></div></div>'+
   '</div>';
   var top20 = sorted.slice(0, 20);
   html += '<div class="card"><div class="card-header"><h3><i class="fas fa-trophy"></i> 绩效 Top 20</h3></div><div class="table-responsive"><table><thead><tr><th>排名</th><th>姓名</th><th>综合得分</th><th>教学</th><th>科研</th><th>服务</th></tr></thead><tbody>';
@@ -922,10 +830,10 @@ function renderPromotionPrediction() {
   var lowCount = candidates.filter(function(c){return c.prob>0&&c.prob<0.5;}).length;
   var zeroCount = candidates.filter(function(c){return c.prob===0;}).length;
   var html = '<div class="stats-grid">'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#2563eb;"><i class="fas fa-arrow-trend-up"></i></div><div><div class="stat-value">'+highCount+'</div><div class="stat-label">高概率晋升 (≥80%)</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#6366f1;"><i class="fas fa-chart-line"></i></div><div><div class="stat-value">'+midCount+'</div><div class="stat-label">中等概率 (50~79%)</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#f59e0b;"><i class="fas fa-circle-question"></i></div><div><div class="stat-value">'+lowCount+'</div><div class="stat-label">较低概率 (<50%)</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#94a3b8;"><i class="fas fa-circle-xmark"></i></div><div><div class="stat-value">'+zeroCount+'</div><div class="stat-label">暂无概率数据</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#2563eb;"><i class="fas fa-arrow-trend-up"></i></div><div><div class="stat-value">'+highCount+'</div><div class="stat-label">高概率晋升 (≥80%)</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#6366f1;"><i class="fas fa-chart-line"></i></div><div><div class="stat-value">'+midCount+'</div><div class="stat-label">中等概率 (50~79%)</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#f59e0b;"><i class="fas fa-circle-question"></i></div><div><div class="stat-value">'+lowCount+'</div><div class="stat-label">较低概率 (<50%)</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#94a3b8;"><i class="fas fa-circle-xmark"></i></div><div><div class="stat-value">'+zeroCount+'</div><div class="stat-label">暂无概率数据</div></div></div>'+
   '</div>';
   var top15 = candidates.filter(function(c){return c.prob>0;}).slice(0, 15);
   if (top15.length > 0) {
@@ -945,8 +853,9 @@ function renderPromotionPrediction() {
 
 function showDetailModal(personId) {
   var p = findPersonById(personId); if (!p) return;
-  var html = '<div class="modal-header"><h2><i class="fas fa-user"></i> '+p.name+' 全景档案</h2><button class="close-btn" onclick="window.closeModal()">&times;</button></div><div class="detail-grid"><div class="detail-item"><span class="label">工号</span><span class="value">'+p.id+'</span></div><div class="detail-item"><span class="label">性别 / 民族</span><span class="value">'+p.gender+' / '+p.nation+'</span></div><div class="detail-item"><span class="label">出生日期</span><span class="value">'+p.birthdate+'</span></div><div class="detail-item"><span class="label">籍贯</span><span class="value">'+p.nativePlace+'</span></div><div class="detail-item"><span class="label">政治面貌</span><span class="value">'+(p.politicalStatus||'群众')+'</span></div><div class="detail-item"><span class="label">入党时间</span><span class="value">'+(p.partyJoinDate||'-')+'</span></div><div class="detail-item"><span class="label">编制类型</span><span class="value">'+p.staffingType.type+' ('+p.staffingType.entryDate+')</span></div><div class="detail-item"><span class="label">岗位</span><span class="value">'+p.positionInfo.title+' '+p.positionInfo.level+'</span></div><div class="detail-item"><span class="label">职称</span><span class="value">'+(p.professionalTitle.title||'-')+'</span></div><div class="detail-item"><span class="label">离退休</span><span class="value">'+(p.retireInfo.isRetired?'是':'否')+'</span></div><div class="detail-item"><span class="label">联系方式</span><span class="value">'+p.contact.phone+' / '+p.contact.email+'</span></div></div><hr style="margin:20px 0;opacity:0.3;"><h4>学习经历</h4>'+(p.educationList.map(function(e){return '<p>'+e.degree+' - '+e.school+' '+e.major+' ('+e.start+'~'+e.end+')</p>';}).join('')||'<p>无</p>')+'<h4>工作经历</h4>'+(p.workList.map(function(w){return '<p>'+w.company+' '+w.position+' ('+w.start+'~'+w.end+')</p>';}).join('')||'<p>无</p>')+'<h4>家庭成员</h4>'+(p.familyMembers.map(function(f){return '<p>'+f.name+' ('+f.relation+') '+f.workplace+'</p>';}).join('')||'<p>无</p>')+'<h4>年度考核</h4>'+(p.annualAssessments.map(function(a){return '<span style="margin-right:12px;">'+a.year+':'+a.result+'</span>';}).join('')||'无')+'<h4>荣誉称号</h4>'+(p.honors.map(function(h){return '<p>'+h.name+' ('+h.grantor+','+h.date+')</p>';}).join('')||'<p>无</p>');
-  document.getElementById('modalContent').innerHTML = html; document.getElementById('modalOverlay').style.display = 'flex';
+  if (p.sourceType === 'official') { portraitSelectedPerson=p; window.closeModal(); renderPage('portrait'); return; }
+  var html = '<div class="modal-header"><h2><i class="fas fa-user"></i> '+p.name+' 全景档案</h2><button class="close-btn" onclick="window.closeModal()">&times;</button></div><div class="detail-grid"><div class="detail-item"><span class="label">工号</span><span class="value">'+p.id+'</span></div><div class="detail-item"><span class="label">性别 / 民族</span><span class="value">'+p.gender+' / '+p.nation+'</span></div><div class="detail-item"><span class="label">出生日期</span><span class="value">'+p.birthdate+'</span></div><div class="detail-item"><span class="label">籍贯</span><span class="value">'+p.nativePlace+'</span></div><div class="detail-item"><span class="label">政治面貌</span><span class="value">'+(p.politicalStatus||'群众')+'</span></div><div class="detail-item"><span class="label">入党时间</span><span class="value">'+(p.partyJoinDate||'-')+'</span></div><div class="detail-item"><span class="label">编制类型</span><span class="value">'+p.staffingType.type+' ('+p.staffingType.entryDate+')</span></div><div class="detail-item"><span class="label">岗位</span><span class="value">'+p.positionInfo.title+' '+p.positionInfo.level+'</span></div><div class="detail-item"><span class="label">职称</span><span class="value">'+(p.professionalTitle.title||'-')+'</span></div><div class="detail-item"><span class="label">离退休</span><span class="value">'+(p.statusLabel|| (p.retireInfo.isRetired===null?'未填写':p.retireInfo.isRetired?'是':'否'))+'</span></div><div class="detail-item"><span class="label">联系方式</span><span class="value">'+p.contact.phone+' / '+p.contact.email+'</span></div></div><hr style="margin:20px 0;opacity:0.3;"><h4>学习经历</h4>'+(p.educationList.map(function(e){return '<p>'+e.degree+' - '+e.school+' '+e.major+' ('+e.start+'~'+e.end+')</p>';}).join('')||'<p>无</p>')+'<h4>工作经历</h4>'+(p.workList.map(function(w){return '<p>'+w.company+' '+w.position+' ('+w.start+'~'+w.end+')</p>';}).join('')||'<p>无</p>')+'<h4>家庭成员</h4>'+(p.familyMembers.map(function(f){return '<p>'+f.name+' ('+f.relation+') '+f.workplace+'</p>';}).join('')||'<p>无</p>')+'<h4>年度考核</h4>'+(p.annualAssessments.map(function(a){return '<span style="margin-right:12px;">'+a.year+':'+a.result+'</span>';}).join('')||'无')+'<h4>荣誉称号</h4>'+(p.honors.map(function(h){return '<p>'+h.name+' ('+h.grantor+','+h.date+')</p>';}).join('')||'<p>无</p>');
+  document.getElementById('modalContent').innerHTML = html; document.getElementById('modalOverlay').style.display = 'flex'; document.querySelector('#modalContent .close-btn').focus();
 }
 
 // ============ 全景画像功能 ============
@@ -988,11 +897,11 @@ function renderPortraitPageHTML() {
   var html = renderPortraitSearch();
 
   html += '<div class="stats-grid">'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#1E3A8A;"><i class="fas fa-hashtag"></i></div><div><div class="stat-value">'+p.id+'</div><div class="stat-label">工号</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#3B82F6;"><i class="fas fa-ranking-star"></i></div><div><div class="stat-value">第 '+(rank||'—')+' 名</div><div class="stat-label">综合得分排名（共'+n+'人）</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#10B981;"><i class="fas fa-chart-line"></i></div><div><div class="stat-value">'+p.performanceScore.toFixed(1)+'</div><div class="stat-label">综合绩效得分</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#6366F1;"><i class="fas fa-percent"></i></div><div><div class="stat-value">'+(p.promotionProbability*100).toFixed(0)+'%</div><div class="stat-label">晋升概率</div></div></div>'+
-    '<div class="stat-card"><div class="stat-icon" style="background:#F59E0B;"><i class="fas fa-calendar-check"></i></div><div><div class="stat-value">'+(p.annualAssessments.filter(function(a){return a.result==='优秀';}).length)+'次</div><div class="stat-label">考核优秀次数</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#1E3A8A;"><i class="fas fa-hashtag"></i></div><div><div class="stat-value">'+p.id+'</div><div class="stat-label">工号</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#3B82F6;"><i class="fas fa-ranking-star"></i></div><div><div class="stat-value">第 '+(rank||'—')+' 名</div><div class="stat-label">综合得分排名（共'+n+'人）</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#10B981;"><i class="fas fa-chart-line"></i></div><div><div class="stat-value">'+p.performanceScore.toFixed(1)+'</div><div class="stat-label">综合绩效得分</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#6366F1;"><i class="fas fa-percent"></i></div><div><div class="stat-value">'+(p.promotionProbability*100).toFixed(0)+'%</div><div class="stat-label">晋升概率</div></div></div>'+
+    '<div class="stat-card"><div class="stat-icon" style="--stat-tone:#F59E0B;"><i class="fas fa-calendar-check"></i></div><div><div class="stat-value">'+(p.annualAssessments.filter(function(a){return a.result==='优秀';}).length)+'次</div><div class="stat-label">考核优秀次数</div></div></div>'+
   '</div>';
 
   html += section('基本信息', p.name+' · '+p.id, 'fa-address-card', '#1E3A8A',
@@ -1012,7 +921,7 @@ function renderPortraitPageHTML() {
     '<div class="detail-item"><span class="label">职称</span><span class="value">'+(p.professionalTitle.title||'-')+' · '+(p.professionalTitle.major||'')+'</span></div>'+
     '<div class="detail-item"><span class="label">职称获取时间</span><span class="value">'+(p.professionalTitle.obtainDate||'-')+'</span></div>'+
     '<div class="detail-item"><span class="label">党政职务</span><span class="value">'+(p.partyPosition.title||'无')+'</span></div>'+
-    '<div class="detail-item"><span class="label">离退休状态</span><span class="value">'+(p.retireInfo.isRetired?'是':'否')+'</span></div>'+
+    '<div class="detail-item"><span class="label">离退休状态</span><span class="value">'+(p.statusLabel|| (p.retireInfo.isRetired===null?'未填写':p.retireInfo.isRetired?'是':'否'))+'</span></div>'+
     '<div class="detail-item"><span class="label">联系方式</span><span class="value">'+p.contact.phone+' / '+p.contact.email+'</span></div>'+
     '<div class="detail-item"><span class="label">办公电话</span><span class="value">'+(p.contact.officePhone||'-')+'</span></div>'+
     '</div></div>');
@@ -1038,7 +947,7 @@ function renderPortraitPageHTML() {
 
   html += section('详细记录', '学习经历、工作经历、家庭成员、年度考核、荣誉、培训、社会兼职', 'fa-list-check', '#EF4444',
     '<div class="card"><div class="card-header"><h3><i class="fas fa-graduation-cap"></i> 学习经历 ('+(p.educationList.length)+'条)</h3></div>'+
-    (p.educationList.length > 0 ? '<div class="table-responsive"><table><thead><tr><th>学历</th><th>毕业院校</th><th>专业</th><th>入学时间</th><th>毕业时间</th></tr></thead><tbody>'+
+    (p.educationList.length > 0 ? '<div class="table-responsive"><table><thead><tr><th>学历</th><th>毕业院校</th><th>机构 / 专业</th><th>入学时间</th><th>毕业时间</th></tr></thead><tbody>'+
     p.educationList.map(function(e){ return '<tr><td>'+e.degree+'</td><td>'+e.school+'</td><td>'+e.major+'</td><td>'+e.start+'</td><td>'+e.end+'</td></tr>'; }).join('')+
     '</tbody></table></div>' : '<p style="color:#94a3b8;text-align:center;padding:20px;">暂无数据</p>')+
     '</div>'+
@@ -1151,8 +1060,8 @@ function initPortraitBar() {
     xAxis: { type: 'category', data: categories, axisLabel: { fontSize: 10 } },
     yAxis: { type: 'value', name: '得分' },
     series: [
-      { name: p.name, type: 'bar', data: personData, barWidth: '35%', itemStyle: { borderRadius: [6,6,0,0], color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#2563eb'},{offset:1,color:'#1E3A8A'}]) } },
-      { name: '全校均值', type: 'bar', data: avgData, barWidth: '35%', itemStyle: { borderRadius: [6,6,0,0], color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#94a3b8'},{offset:1,color:'#cbd5e1'}]) } }
+      { name: p.name, type: 'bar', data: personData, barWidth: '35%', itemStyle: { borderRadius: 0, color: '#2F6BFF' } },
+      { name: '全校均值', type: 'bar', data: avgData, barWidth: '35%', itemStyle: { borderRadius: 0, color: '#8B9BB4' } }
     ],
     grid: { left: '10%', right: '5%', bottom: '14%', top: '5%' }
   });
@@ -1226,7 +1135,7 @@ function initPortraitTimeline() {
     series: [{
       type: 'line', data: yData, smooth: true, symbol: 'circle', symbolSize: 10,
       lineStyle: { color: '#2563eb', width: 3 },
-      itemStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#2563eb'},{offset:1,color:'#10B981'}]) },
+      itemStyle: { color: '#2F6BFF' },
       areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(37,99,235,0.3)'},{offset:1,color:'rgba(16,185,129,0.1)'}]) },
       markLine: { silent: true, lineStyle: { color: '#94a3b8', type: 'dashed' }, data: [{ yAxis: 3, label: { formatter: '合格线' } }] }
     }],
@@ -1340,6 +1249,7 @@ function selectPortraitPerson(id) {
 
 function refreshPortraitView() {
   disposeAllCharts();
+  if (typeof execPortrait === 'function') { execPortrait(); return; }
   var container = document.getElementById('contentArea');
   container.innerHTML = renderBreadcrumb('portrait') + renderPortraitPageHTML();
   bindPortraitSearch();
@@ -1349,20 +1259,30 @@ function refreshPortraitView() {
 // ============ 页面路由 ============
 
 function renderPage(pageKey, parentKey) {
+  if (!parentKey && menuItems.find(function(m){return m.key==='archives';}).children.some(function(c){return c.key===pageKey;})) parentKey='archives';
   parentKey = parentKey || null;
+  var changingPage = currentPage !== pageKey;
+  var area = document.getElementById('contentArea');
+  area.dataset.page = pageKey;
+  if (changingPage) area.scrollTop = 0;
   currentPage = pageKey;
   disposeAllCharts();
   currentParent = parentKey;
   
   // 重置分页和排序状态
-  tableSortState = { col: -1, dir: 1 };
-  tablePageState = { page: 1, pageSize: 15 };
+  if (changingPage) {
+    tableSortState = { col: -1, dir: 1 };
+    tablePageState.page = 1;
+    workspaceFilter = { keyword: '', status: '', department: '', quality: '' };
+  }
   
   updatePageTitle(pageKey);
   setActiveMenu(pageKey, parentKey);
   
   var container = document.getElementById('contentArea');
   var breadcrumbHtml = renderBreadcrumb(pageKey, parentKey);
+  if (typeof renderExecutivePage === 'function' && ['dashboard','structure','development','comparison','atlas','insights','finder'].indexOf(pageKey)!==-1) { renderExecutivePage(pageKey); return; }
+  if (typeof execPortrait === 'function' && pageKey === 'portrait') { execPortrait(); return; }
   var html = '';
   
   switch (pageKey) {
@@ -1385,7 +1305,7 @@ function renderPage(pageKey, parentKey) {
     case 'family': html = renderListTable('familyMembers', ['工号','姓名','成员姓名','关系','工作单位','联系方式'], function(p,i) { return [p.id,p.name,i.name,i.relation,i.workplace,i.phone]; }); toggleSearchBox(true); break;
     case 'assessment': html = renderListTable('annualAssessments', ['工号','姓名','年度','考核结果'], function(p,i) { return [p.id,p.name,i.year,i.result]; }); toggleSearchBox(true); break;
     case 'transfer': html = renderListTable('internalTransfers', ['工号','姓名','原部门','新部门','调动时间'], function(p,i) { return [p.id,p.name,i.fromDept,i.toDept,i.date]; }); toggleSearchBox(true); break;
-    case 'retire': html = renderSimpleTable('retire', ['工号','姓名','是否离退休','退休时间'], function(p) { return [p.id,p.name,p.retireInfo.isRetired?'是':'否',p.retireInfo.retireDate||'-']; }); toggleSearchBox(true); break;
+    case 'retire': html = renderSimpleTable('retire', ['工号','姓名','是否离退休','退休时间'], function(p) { return [p.id,p.name,p.statusLabel|| (p.retireInfo.isRetired===null?'未填写':p.retireInfo.isRetired?'是':'否'),p.retireInfo.retireDate||'-']; }); toggleSearchBox(true); break;
     case 'staffing': html = renderSimpleTable('staffing', ['工号','姓名','编制类型','入编时间'], function(p) { return [p.id,p.name,p.staffingType.type,p.staffingType.entryDate]; }); toggleSearchBox(true); break;
     case 'positionInfo': html = renderSimpleTable('positionInfo', ['工号','姓名','岗位名称','岗位等级','聘用时间'], function(p) { return [p.id,p.name,p.positionInfo.title,p.positionInfo.level,p.positionInfo.hireDate]; }); toggleSearchBox(true); break;
     case 'partyPos': html = renderSimpleTable('partyPos', ['工号','姓名','党政职务','任职部门','任职时间'], function(p) { return [p.id,p.name,p.partyPosition.title||'-',p.partyPosition.dept||'-',p.partyPosition.startDate||'-']; }); toggleSearchBox(true); break;
@@ -1398,8 +1318,8 @@ function renderPage(pageKey, parentKey) {
     case 'honor': html = renderListTable('honors', ['工号','姓名','称号','授予单位','时间'], function(p,i) { return [p.id,p.name,i.name,i.grantor,i.date]; }); toggleSearchBox(true); break;
     case 'social': html = renderListTable('socialPositions', ['工号','姓名','兼职组织','职务'], function(p,i) { return [p.id,p.name,i.org,i.title]; }); toggleSearchBox(true); break;
     case 'contact': html = renderSimpleTable('contact', ['工号','姓名','手机','邮箱','办公电话','地址'], function(p) { return [p.id,p.name,p.contact.phone,p.contact.email,p.contact.officePhone||'-',p.contact.address||'-']; }); toggleSearchBox(true); break;
-    case 'performance': html = renderPerformanceStats(); toggleSearchBox(false); break;
-    case 'promotion': html = renderPromotionPrediction(); toggleSearchBox(false); break;
+    case 'performance': html = renderAnalysisHeading('绩效统计', '全体教职工 · 按综合得分降序展示前 20 名。分档为当前页面展示规则。') + renderPerformanceStats(); toggleSearchBox(false); break;
+    case 'promotion': html = renderAnalysisHeading('晋升预测', '在职人员 · 展示 Excel 已有概率记录，不作为实际晋升决定。年份以数据记录为准。') + renderPromotionPrediction(); toggleSearchBox(false); break;
     default: html = breadcrumbHtml + '<div class="card">页面开发中...</div>'; toggleSearchBox(false);
   }
   
@@ -1460,6 +1380,7 @@ window.showDetailById = function(id) { if(id) showDetailModal(id); };
 
 window.exportTable = function() {
   // 尝试从卡片中提取表格数据
+  if (currentTableResult && currentTableResult.page === currentPage) { realExportTable(currentTableResult.columns, currentTableResult.rows); return; }
   var card = document.querySelector('.card');
   if (!card) {
     var toast = document.getElementById('toast');
@@ -1532,6 +1453,16 @@ function bindEvents() {
     if (e.target === this) window.closeModal();
   });
   
+  document.getElementById('sidebarToggle').addEventListener('click', function() {
+    var isCollapsed = document.body.classList.contains('nav-collapsed') || (window.innerWidth <= 1200 && !document.body.classList.contains('nav-expanded'));
+    var expanded = isCollapsed;
+    document.body.classList.toggle('nav-expanded', expanded);
+    document.body.classList.toggle('nav-collapsed', !expanded);
+    this.setAttribute('aria-expanded', String(expanded));
+  });
+  document.querySelectorAll('.nav-item').forEach(function(item) {
+    item.title = item.textContent.trim();
+  });
   // 初始化全局模糊搜索
   bindGlobalSearch();
 }
@@ -1542,4 +1473,4 @@ function init() {
   document.getElementById('contentArea').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:300px;flex-direction:column;gap:16px;"><i class="fas fa-spinner fa-spin" style="font-size:3rem;color:#2563eb;"></i><p style="color:#64748b;font-size:1rem;">正在读取 Excel 数据...</p></div>';
   loadPersonnelData(function() { renderPage('dashboard'); });
 }
-init();
+document.addEventListener('DOMContentLoaded', init);

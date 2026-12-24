@@ -17,13 +17,13 @@ function normalizePerson(p) {
   function asObj(v) { return (v && typeof v === 'object') ? v : {}; }
   function asArray(v) { return Array.isArray(v) ? v : []; }
   function asStr(v, fallback) { return (v === null || v === undefined || v === '') ? (fallback || '') : v; }
-  function asNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function asNum(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
 
   p.id = asStr(p.id, '');
   p.name = asStr(p.name, '');
 
   p.retireInfo = asObj(p.retireInfo);
-  p.retireInfo.isRetired = !!p.retireInfo.isRetired;
+  p.retireInfo.isRetired = typeof p.retireInfo.isRetired === 'boolean' ? p.retireInfo.isRetired : null;
   p.retireInfo.retireDate = asStr(p.retireInfo.retireDate, '');
 
   p.staffingType = asObj(p.staffingType);
@@ -140,6 +140,8 @@ function loadPersonnelData(callback) {
     .catch(err => {
       dataLoading = false;
       console.error('数据加载失败:', err.message);
+      var container = document.getElementById('contentArea');
+      if (container) container.innerHTML = '<div class="card empty-state"><h3>人员数据加载失败</h3><p>请确认 Node 服务已启动，且 Excel 文件存在并可以读取。</p><button class="btn" onclick="location.reload()">重新加载</button></div>';
       // 如果 API 不可用，尝试使用内嵌数据回退
       if (typeof personnelDataFallback !== 'undefined') {
         console.warn('使用内嵌回退数据');

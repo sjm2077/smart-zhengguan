@@ -1,0 +1,15 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),XLSX=require('xlsx');
+test('混合数据保留真实值，虚拟值含X且全员字段非空',()=>{
+ const w=XLSX.readFile('outputs/field-policy-20261120/山东大学政管学院字段统一数据.xlsx');
+ const manifest=JSON.parse(fs.readFileSync('data/field-policy/field-policy.json','utf8'));
+ const main=XLSX.utils.sheet_to_json(w.Sheets['教职工主表']);
+ assert.equal(main.length,122);const ids=new Set(main.map(r=>r['工号']));assert.equal(ids.size,122);
+ const old=XLSX.utils.sheet_to_json(XLSX.readFile('outputs/official-20261120/山东大学政管学院公开人员数据.xlsx').Sheets['教职工主表']);
+ assert.deepEqual(main.map(r=>[r['姓名'],r['人员类别']]),old.map(r=>[r['姓名'],r['人员类别']]));
+ for(const policy of manifest){const rows=XLSX.utils.sheet_to_json(w.Sheets[policy.sheet]);assert.ok(rows.length>=122);for(const row of rows){assert.ok(ids.has(row['工号']));if(policy.type==='全部虚拟')assert.match(String(row[policy.field]),/^X/,policy.sheet+'.'+policy.field);if(policy.type==='全部真实')assert.ok(row[policy.field]&&!String(row[policy.field]).startsWith('X'));}}
+ for(const field of ['学历层次','所属系所','性别']){assert.ok(main.some(r=>String(r[field]).startsWith('X-')));assert.ok(main.some(r=>!String(r[field]).startsWith('X-')));} for(const policy of manifest){for(const row of XLSX.utils.sheet_to_json(w.Sheets[policy.sheet],{defval:''})){assert.notEqual(row[policy.field],'',policy.sheet+'.'+policy.field);}} 
+});
+test('X分数不会被当作真实得分统计，页面不包含核实文案',()=>{const c=ctx();assert.equal(c.execScore({performanceHistory:[{year:'X-2024',total:'X-85'}]},'X-2024','total'),null);assert.ok(!/已核实|未核实/.test(fs.readFileSync('js/official.js','utf8')));});
+function ctx(){const c=vm.createContext({Intl,Date,console,document:{addEventListener(){}},window:{addEventListener(){}}});for(const f of ['data','workspace','executive','official'])vm.runInContext(fs.readFileSync('js/'+f+'.js','utf8'),c);return c;}
+test('公开资料未知状态和绩效不归零，不计作在职',()=>{const c=ctx();vm.runInContext("indexPersonnelData([{id:'X-1',sourceType:'official',publicDegree:'博士',retireInfo:{isRetired:null}}]);var p=findPersonById('X-1');var active=execPopulation(false);executiveState.status='all';var all=execPopulation(false);",c);assert.equal(c.p.performanceScore,null);assert.equal(c.p.retireInfo.isRetired,null);assert.equal(c.active.length,0);assert.equal(c.all.length,1);assert.equal(c.execDegree(c.p,'2026-11-20'),'博士');});
+test('工作簿可回读，人数、关联键、占位符与缺失业务符合公开资料口径',()=>{const w=XLSX.readFile('outputs/official-20261120/山东大学政管学院公开人员数据.xlsx');const p=XLSX.utils.sheet_to_json(w.Sheets['教职工主表']);assert.equal(p.length,122);const ids=new Set(p.map(x=>x['工号']));assert.equal(ids.size,122);assert.equal(new Set(p.map(x=>x['姓名'])).size,122);for(const r of p){assert.match(r['工号'],/^X-SDU-/);assert.match(r['身份证号'],/^X-未公开-/);assert.equal(r['离退休状态'],'未公开');assert.ok(r['来源链接'].startsWith('http'));}for(const sheet of ['绩效得分','年度考核','家庭成员','晋升历史'])assert.equal(XLSX.utils.sheet_to_json(w.Sheets[sheet]).length,0);for(const sheet of ['学习经历','专业技术职务','党政职务'])for(const row of XLSX.utils.sheet_to_json(w.Sheets[sheet]))assert.ok(ids.has(row['工号']));});
