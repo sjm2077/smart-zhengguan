@@ -350,6 +350,14 @@ function navigateToModule(match: SearchModuleEntry | null) {
 
   const currentPath = route.path === '/dashboard' || route.path === '/' ? '/' : route.path
 
+  // TEACHING_WARNING_UNIFY_V1: use the AI page's explicit section navigation.
+  // TEACHING_EVALUATION_V1: section links work when the layout stays mounted.
+  if (['/ai-warning', '/analysis'].includes(match.path) && match.moduleId) {
+    const hash = '#' + match.moduleId
+    if (currentPath === match.path && route.hash === hash) scrollToModule(match.moduleId)
+    else void router.push({ path: match.path, hash })
+    return
+  }
   if (currentPath === match.path) {
     // 已在目标页面，直接滚动到模块
     scrollToModule(match.moduleId)
@@ -469,9 +477,6 @@ const menuItems: MenuItem[] = [
     path: '/dashboard',
     label: '数据总览',
     icon: 'M3 3h7v7H3V3z M14 3h7v7h-7V3z M3 14h7v7H3v-7z M14 14h7v7h-7v-7z',
-    children: [
-      { path: '/dashboard/warning', label: '教学预警' },
-    ],
   },
   { path: '/course', label: '课程管理', icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20 M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z' },
   { path: '/teacher', label: '教师管理', icon: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75' },

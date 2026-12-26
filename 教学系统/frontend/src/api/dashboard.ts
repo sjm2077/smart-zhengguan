@@ -28,12 +28,26 @@ export interface CollegeItem {
   name: string;
 }
 
+// 兼容直接返回的数组和 DRF 按页返回的字典数据，保留学期的 is_current 等字段。
+async function loadOptions<T>(url: string): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const data = await api.get<unknown, T[] | { results: T[]; next: string | null }>(
+      url, { params: { page } },
+    );
+    if (Array.isArray(data)) return rows.concat(data);
+    if (!Array.isArray(data?.results)) throw new Error("基础数据格式异常");
+    rows.push(...data.results);
+    if (!data.next || !data.results.length) return rows;
+  }
+}
+
 export function getSemesters(): Promise<SemesterItem[]> {
-  return api.get("/dashboard/semesters/");
+  return loadOptions<SemesterItem>("/dashboard/semesters/");
 }
 
 export function getColleges(): Promise<CollegeItem[]> {
-  return api.get("/dashboard/colleges/");
+  return loadOptions<CollegeItem>("/dashboard/colleges/");
 }
 
 export interface GraduateEmploymentItem {
@@ -109,6 +123,19 @@ export function saveGraduateEmploymentStat(
 /** GET /api/dashboard/alerts/ */
 export function getDashboardAlerts(): Promise<{ results: DashboardAlertItem[] }> {
   return api.get("/dashboard/alerts/") as unknown as Promise<{ results: DashboardAlertItem[] }>;
+}
+
+// TEACHING_WARNING_UNIFY_V1: only the management dashboard uses this unified read-only preview.
+export interface UnifiedWarningPreview {
+  semester: { id: number; name: string } | null;
+  demo_data?: boolean;
+  rule_total: number;
+  rules_complete: boolean;
+  rule_preview: Array<{ key: string; severity: string; title: string; description: string }>;
+}
+
+export function getUnifiedWarningPreview(): Promise<UnifiedWarningPreview> {
+  return api.get("/ai/overview/") as unknown as Promise<UnifiedWarningPreview>;
 }
 
 /** GET /api/dashboard/live-feed/ */

@@ -32,16 +32,13 @@ export const searchModuleMap: SearchModuleEntry[] = [
   { keywords: ['教学异常预警', '异常预警'], path: '/', moduleId: 'module-teaching-alerts', label: '教学异常预警' },
   { keywords: ['实时动态', '动态'], path: '/', moduleId: 'module-live-stream', label: '实时动态' },
 
-  // ======================== 教学预警 WarningCenter ========================
-  { keywords: ['教学预警', '预警中心', '学业预警'], path: '/dashboard/warning', label: '教学预警' },
-  { keywords: ['学业预警与风险分析', '风险分析'], path: '/dashboard/warning', moduleId: 'module-academic-risk', label: '学业预警与风险分析' },
-  { keywords: ['风险等级学生数量', '风险等级趋势', '各风险等级学生数量趋势'], path: '/dashboard/warning', moduleId: 'module-risk-trend', label: '各风险等级学生数量趋势' },
-  { keywords: ['当前风险等级分布', '风险等级分布'], path: '/dashboard/warning', moduleId: 'module-risk-distribution', label: '当前风险等级分布' },
-  { keywords: ['学院预警排行', '预警排行', '学院预警排行与重点学生'], path: '/dashboard/warning', moduleId: 'module-college-ranking', label: '学院预警排行与重点学生' },
-  { keywords: ['各学院预警学生数量排行', '预警学生排行'], path: '/dashboard/warning', moduleId: 'module-college-warning-ranking', label: '各学院预警学生数量排行' },
-  { keywords: ['重点预警学生', '预警学生', '重点预警'], path: '/dashboard/warning', moduleId: 'module-key-warning-students', label: '重点预警学生' },
-  { keywords: ['教学异常事件记录', '异常事件', '异常记录'], path: '/dashboard/warning', moduleId: 'module-exception-events', label: '教学异常事件记录' },
-  { keywords: ['异常事件列表'], path: '/dashboard/warning', moduleId: 'module-exception-list', label: '异常事件列表' },
+  // TEACHING_WARNING_UNIFY_V1: unified warning search, no retired mock modules.
+  { keywords: ['教学预警', '预警中心', '学业预警', '智能分析预警', '智能分析与预警中心'], path: '/ai-warning', label: '智能分析与预警中心' },
+  { keywords: ['学业预警与风险分析', '风险分析', '风险等级分布', '规则识别', '教学异常事件记录', '异常事件列表'], path: '/ai-warning', moduleId: 'ai-risk-zone', label: '风险核查与处置' },
+  { keywords: ['预警台账', '预警处理', '预警管理与处理记录', '结案'], path: '/ai-warning', moduleId: 'ai-case-section', label: '预警管理与处理记录' },
+  { keywords: ['智能问答', '教务咨询'], path: '/ai-warning', moduleId: 'ai-chat-zone', label: '智能问答' },
+  { keywords: ['历史趋势分析', '跨学期教学'], path: '/ai-warning', moduleId: 'ai-history-zone', label: '历史趋势分析' },
+  { keywords: ['智能预测', '风险研判', '演示预测'], path: '/ai-warning', moduleId: 'ai-replay-zone', label: '智能预测与风险研判' },
 
   // ======================== 课程管理 CourseManage ========================
   { keywords: ['课程管理', '课程'], path: '/course', label: '课程管理' },
@@ -108,15 +105,17 @@ export const searchModuleMap: SearchModuleEntry[] = [
   { keywords: ['AI 建议', 'AI建议', '成绩分析建议'], path: '/grade', moduleId: 'module-ai-suggestions', label: 'AI 成绩分析建议' },
 
   // ======================== 教学分析 TeachingAnalysis ========================
-  { keywords: ['教学分析', '分析', '统计', '报表'], path: '/analysis', label: '教学分析' },
-  { keywords: ['数据驾驶舱', '驾驶舱'], path: '/analysis', moduleId: 'module-data-cockpit', label: '数据驾驶舱' },
-  { keywords: ['AI 分析建议', '人工智能分析', 'AI分析'], path: '/analysis', moduleId: 'module-ai-analysis', label: 'AI 分析建议' },
-  { keywords: ['教研室对比雷达图', '对比雷达图', '教研室对比'], path: '/analysis', moduleId: 'module-dept-radar', label: '教研室对比雷达图' },
-  { keywords: ['教学热点词云', '热点词云', '词云'], path: '/analysis', moduleId: 'module-hot-word-cloud', label: '教学热点词云' },
-  { keywords: ['教学质量分析与趋势预测', '质量分析', '趋势预测'], path: '/analysis', moduleId: 'module-quality-trend', label: '教学质量分析与趋势预测' },
-  { keywords: ['风险预警'], path: '/analysis', moduleId: 'module-risk-warning', label: '风险预警' },
+  // TEACHING_EVALUATION_V1
+  { keywords: ['教学分析', '本科教学质量', '教研改进中心', '评教'], path: '/analysis', label: '本科教学质量与教研改进中心' },
+  { keywords: ['数据驾驶舱', '评教进度', '评价进度'], path: '/analysis', moduleId: 'module-evaluation-progress', label: '教学质量评价进度' },
+  { keywords: ['教研改进', '教学质量改进事项', '改进备忘'], path: '/analysis', moduleId: 'module-quality-memo', label: '教研改进备忘' },
+  { keywords: ['专业教学评价', '教研室对比雷达图', '专业对比'], path: '/analysis', moduleId: 'module-major-evaluation', label: '本科专业教学评价对比' },
   { keywords: ['教学满意度分析', '满意度分析', '满意度'], path: '/analysis', moduleId: 'module-satisfaction-analysis', label: '教学满意度分析' },
-  { keywords: ['教师教学质量分布', '质量分布'], path: '/analysis', moduleId: 'module-teacher-quality-distribution', label: '教师教学质量分布' },
+  { keywords: ['历年教学评价', '评教趋势', '质量分析'], path: '/analysis', moduleId: 'module-quality-trend', label: '历年教学评价变化趋势' },
+  { keywords: ['课程教学评价', '课程评教', '评价数据管理', '教师教学质量分布'], path: '/analysis', moduleId: 'module-course-evaluation', label: '课程教学评价对照' },
+  { keywords: ['风险预警'], path: '/ai-warning', moduleId: 'ai-risk-zone', label: '风险核查与处置' },
+  { keywords: ['AI 分析建议', '人工智能分析', 'AI分析'], path: '/ai-warning', moduleId: 'ai-chat-zone', label: '智能问答' },
+  { keywords: ['趋势预测'], path: '/ai-warning', moduleId: 'ai-replay-zone', label: '智能预测与风险研判' },
 ]
 
 /**

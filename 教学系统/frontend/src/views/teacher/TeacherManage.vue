@@ -82,7 +82,7 @@
           <div
             class="profile-card"
             v-for="tp in filteredTeacherProfiles"
-            :key="tp.id"
+            :key="tp.id ?? tp.teacherNo"
             role="button"
             tabindex="0"
             :aria-label="'查看' + tp.name + '的教师详细资料'"
@@ -162,20 +162,13 @@
             </svg>
             科研成果统计
           </span>
-          <span class="hub-panel-badge">2025年度 · 演示数据</span>
+          <span class="hub-panel-badge">官网资料 · 全部可见档案</span>
         </div>
         <!-- 上方：科研成果总览 — 6 横向指标卡片 -->
         <div class="research-overview">
           <div class="research-indicator" v-for="ind in researchIndicators" :key="ind.label">
             <div class="ri-header">
               <span class="ri-label">{{ ind.label }}</span>
-              <span class="ri-trend" :class="ind.trendUp ? 'trend-up' : 'trend-down'">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ri-trend-icon">
-                  <polyline v-if="ind.trendUp" points="23 6 13.5 15.5 8.5 10.5 1 18"/>
-                  <polyline v-else points="23 18 13.5 8.5 8.5 13.5 1 6"/>
-                </svg>
-                {{ ind.trendText }}
-              </span>
             </div>
             <div class="ri-value-row">
               <span class="ri-value">{{ ind.value }}</span>
@@ -187,15 +180,11 @@
               </div>
               <span class="ri-progress-label">{{ ind.progressLabel }}</span>
             </div>
-            <div class="ri-sparkline">
-              <svg viewBox="0 0 100 24" class="ri-spark-svg">
-                <polyline :points="ind.sparkline" fill="none" :stroke="ind.color" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <polygon :points="ind.sparkline + ' 100,24 0,24'" :fill="ind.color" opacity="0.08"/>
-              </svg>
-            </div>
+
           </div>
         </div>
-        <!-- 下方：科研成果趋势图 + 教师科研贡献排行 -->
+        <p class="teacher-current-tip" style="margin: 8px 0">统计为已收录代表性资料的教师人数，类别可重叠；不代表年度成果总量、经费或绩效。</p>
+        <!-- 原有双图布局：官网资料覆盖 -->
         <div class="research-charts-row">
           <!-- 科研成果趋势图 -->
           <div class="research-chart-panel">
@@ -203,7 +192,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="rch-title-icon">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
               </svg>
-              科研成果趋势
+              各系所科研资料分类覆盖
             </div>
             <div class="rch-chart-wrap" ref="researchTrendChartRef"></div>
           </div>
@@ -213,7 +202,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="rch-title-icon">
                 <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
               </svg>
-              教师科研贡献排行
+              各系所资料覆盖率
             </div>
             <div class="rch-chart-wrap" ref="researchRankChartRef"></div>
           </div>
@@ -495,6 +484,32 @@
                 <span :style="{ width: (selectedProfile.teachingScore ?? 0) + '%' }"></span>
               </div>
             </div>
+          </section>
+
+          <section class="teacher-drawer-section">
+            <h4 class="teacher-drawer-section-title">官网公开授课资料</h4>
+            <p class="teacher-current-tip">来源为官方个人主页公开资料，仅作教师专业档案参考，不代表本学期教学安排或完整授课记录。</p>
+            <div v-if="selectedProfile.publicCourses?.length" class="teacher-course-list">
+              <div v-for="course in selectedProfile.publicCourses" :key="course" class="teacher-course-card">
+                <strong>{{ course }}</strong>
+              </div>
+            </div>
+            <div v-else class="teacher-course-empty">本次采集暂未取得明确的公开授课资料。</div>
+          </section>
+
+          <section class="teacher-drawer-section">
+            <h4 class="teacher-drawer-section-title">官网公开科研资料</h4>
+            <p class="teacher-current-tip">官方个人主页代表性资料摘录（非完整清单）；不代表科研绩效、成果认定或项目主持身份。</p>
+            <template v-for="category in researchCategories" :key="category.key">
+              <details v-if="selectedProfile.publicResearch?.[category.key]?.length" style="margin: 8px 0">
+                <summary class="teacher-course-count" style="cursor:pointer">{{ category.label }} · {{ selectedProfile.publicResearch[category.key].length }} 条摘录</summary>
+                <div class="teacher-course-list">
+                  <div v-for="entry in selectedProfile.publicResearch[category.key]" :key="entry" class="teacher-course-card" style="overflow-wrap:anywhere">{{ entry }}</div>
+                </div>
+              </details>
+            </template>
+            <div v-if="!selectedProfile.publicResearch || !researchCategoryCount(selectedProfile.publicResearch)" class="teacher-course-empty">本次尚未收录可明确分类的科研资料，不代表没有科研成果。</div>
+            <p v-if="selectedProfile.profileUrl" class="teacher-drawer-intro"><a :href="selectedProfile.profileUrl" target="_blank" rel="noopener noreferrer">查看官网原始资料</a></p>
           </section>
 
           <section class="teacher-drawer-section teacher-current-courses">
@@ -860,6 +875,22 @@ function descriptionField(row: TeacherApiRow, label: string): string {
   const line = teacherApiText(row.description).split(/\r?\n/).find(x => x.startsWith(label + '：') || x.startsWith(label + ':'))
   return line ? line.slice(label.length + 1).trim() : ''
 }
+type PublicResearch = { publications: string[]; projects: string[]; books: string[] }
+function readPublicResearch(row: TeacherApiRow): PublicResearch {
+  const empty: PublicResearch = { publications: [], projects: [], books: [] }
+  try {
+    const value = JSON.parse(descriptionField(row, '公开科研资料'))
+    for (const key of ['publications', 'projects', 'books'] as const) {
+      if (Array.isArray(value?.[key])) empty[key] = [...new Set<string>(value[key].filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()).map((x: string) => x.trim()))]
+    }
+  } catch { /* 未采集或无法解析，保留空值 */ }
+  return empty
+}
+const researchCategories = [
+  { key: 'publications', label: '论文类', color: '#1E3A8A' },
+  { key: 'projects', label: '科研项目', color: '#3B82F6' },
+  { key: 'books', label: '著作类', color: '#64748B' },
+] as const
 function isOfficialDirectory(row: TeacherApiRow): boolean {
   return teacherNumber(row).startsWith('DIR-') &&
     teacherApiText(row.description).includes('【官网公开师资档案】') &&
@@ -877,6 +908,8 @@ async function loadFacultyDirectory(): Promise<void> {
   } finally {
     directoryLoading.value = false
     if (titleDistChart) initTitleDistChart()
+    if (researchTrendChart) initResearchTrendChart()
+    if (researchRankChart) initResearchRankChart()
   }
 }
 const avgAge = computed(() => '43.2')
@@ -939,7 +972,9 @@ const teacherProfiles = computed(() => directoryRows.value.map(row => {
     level, barColor: level === 1 ? '#1E3A8A' : '#3B82F6',
     courses: '—', students: '—', rating: null as number | null, teachingHours: '—', teachingScore: null as number | null,
     joinYear: '未采集', office: '未采集', researchFocus: descriptionField(row, '研究方向') || '未采集',
-    researchSummary: teacherApiText(row.description), profileUrl: safeUrl,
+    publicCourses: descriptionField(row, '公开授课资料').split('；').map(x => x.trim()).filter(Boolean),
+    publicResearch: readPublicResearch(row),
+    researchSummary: teacherApiText(row.description).split(/\r?\n/).filter(x => !/^(公开授课资料|公开科研资料)[：:]/.test(x)).join('\n'), profileUrl: safeUrl,
   }
 }))
 const filteredDirectory = computed(() => majorFilter.value ? teacherProfiles.value.filter(t => t.major === majorFilter.value) : teacherProfiles.value)
@@ -1057,7 +1092,9 @@ function facultyMajorFromApi(row: TeacherApiRow): string {
   return talentMajorOptions.some(m => m && m === savedMajor) ? savedMajor : ''
 }
 function facultyDescriptionWithoutMajor(row: TeacherApiRow): string {
-  return teacherApiText(row.description).replace(/(?:^|\n)所属专业[：:]\s*[^\r\n]+\n?/, '').trim()
+  const description = teacherApiText(row.description).replace(/(?:^|\n)所属专业[：:]\s*[^\r\n]+\n?/, '').split(/\r?\n/).filter(x => !/^公开科研资料[：:]/.test(x)).join('\n').trim()
+  const data = readPublicResearch(row)
+  return [description, ...researchCategories.filter(c => data[c.key].length).map(c => c.label + '资料摘录：' + data[c.key].join('；'))].join('\n')
 }
 
 // 单文件 XLSX 导出，无需新增前端依赖；每行标注“教务接口”或“画像演示”。
@@ -1214,6 +1251,13 @@ function exportTeacherProfile() {
     `研究方向：${teacher.researchFocus}`,
     '',
     `档案来源及公开资料：${teacher.researchSummary}`,
+    '',
+    '公开科研资料摘录（非完整清单）',
+    ...researchCategories.flatMap(c => [c.label + '：', ...(teacher.publicResearch?.[c.key]?.length ? teacher.publicResearch[c.key].map((x: string) => '- ' + x) : ['未收录'])]),
+    '',
+    '官网公开授课资料（非本学期排课）',
+    ...(teacher.publicCourses?.length ? teacher.publicCourses.map((course: string) => `- ${course}`) : ['本次采集暂未取得明确资料']),
+    '',
     '教学数据（未核实指标显示 —）',
     `授课门次：${teacher.courses}`,
     `授课学生：${teacher.students}`,
@@ -1483,219 +1527,76 @@ const teams = [
   { name: '国际政治与外交团队', leader: '示例05', members: ['示例05', '示例08', '示例10'], courses: 6, funding: 180, papers: 22, strength: 76 },
 ]
 
-// ========== 10. 科研成果统计 (科研驾驶舱数据) ==========
-const researchIndicators = [
-  {
-    label: 'CSSCI/SSCI 论文', value: '156', unit: '篇', progress: 82, progressLabel: '完成年度目标 82%',
-    trendUp: true, trendText: '同比 +12.4%', color: '#1E3A8A',
-    sparkline: '0,18 14,16 28,17 42,15 56,18 70,16 84,19 100,14',
-  },
-  {
-    label: '国家级课题', value: '28', unit: '项', progress: 75, progressLabel: '含国家社科基金 18 项',
-    trendUp: true, trendText: '同比 +8.2%', color: '#2563EB',
-    sparkline: '0,20 14,18 28,19 42,17 56,20 70,18 84,21 100,16',
-  },
-  {
-    label: '横向科研项目', value: '42', unit: '项', progress: 68, progressLabel: '到账经费 ¥2,860 万',
-    trendUp: true, trendText: '同比 +15.6%', color: '#3B82F6',
-    sparkline: '0,16 14,14 28,17 42,15 56,18 70,16 84,19 100,14',
-  },
-  {
-    label: '智库成果', value: '35', unit: '篇', progress: 70, progressLabel: '省部级以上采纳 28 篇',
-    trendUp: false, trendText: '同比 -3.1%', color: '#64748B',
-    sparkline: '0,12 14,14 28,11 42,15 56,12 70,14 84,10 100,13',
-  },
-  {
-    label: '政策咨询报告', value: '48', unit: '份', progress: 85, progressLabel: '服务数字政府与基层治理',
-    trendUp: true, trendText: '同比 +22.0%', color: '#0891B2',
-    sparkline: '0,10 14,13 28,9 42,14 56,11 70,15 84,12 100,16',
-  },
-  {
-    label: '专著教材', value: '38', unit: '部', progress: 62, progressLabel: '国家级规划教材 12 部',
-    trendUp: true, trendText: '同比 +5.8%', color: '#4B5563',
-    sparkline: '0,18 14,15 28,17 42,16 56,18 70,15 84,19 100,14',
-  },
-]
-
-// ========== 11. 科研成果趋势图 (折线 + 面积图) ==========
+// ========== 10. 官网科研资料覆盖（不是科研绩效或年度成果） ==========
+const researchCoverageRows = computed(() => directoryRows.value.map(row => ({
+  department: descriptionField(row, '所属系所') || '未说明',
+  data: readPublicResearch(row),
+})))
+function researchCategoryCount(data: PublicResearch) {
+  return researchCategories.filter(c => data[c.key].length > 0).length
+}
+const researchIndicators = computed(() => {
+  const rows = researchCoverageRows.value
+  const total = rows.length
+  const any = rows.filter(r => researchCategoryCount(r.data) > 0).length
+  const multiple = rows.filter(r => researchCategoryCount(r.data) >= 2).length
+  return [
+    ['有科研资料', any, '#1E3A8A'],
+    ['有论文资料', rows.filter(r => r.data.publications.length).length, '#2563EB'],
+    ['有项目资料', rows.filter(r => r.data.projects.length).length, '#3B82F6'],
+    ['有著作资料', rows.filter(r => r.data.books.length).length, '#64748B'],
+    ['有两类及以上资料', multiple, '#0891B2'],
+    ['暂未收录科研资料', total - any, '#4B5563'],
+  ].map(([label, count, color]) => ({ label: String(label), value: directoryReady.value ? String(count) : '—',
+    unit: '人', progress: directoryReady.value && total ? 100 * Number(count) / total : 0,
+    progressLabel: !directoryReady.value ? '名录尚未就绪' : total ? `占可见名录 ${(100 * Number(count) / total).toFixed(1)}%` : '暂无可见档案', color: String(color),
+  }))
+})
+const researchDepartmentRows = computed(() => majorOptions.slice(1).map(department => {
+  const rows = researchCoverageRows.value.filter(r => r.department === department)
+  return { name: department === '科社系、当代社会主义研究基地' ? '科社系/基地' : department, total: rows.length,
+    covered: rows.filter(r => researchCategoryCount(r.data) > 0).length,
+    publications: rows.filter(r => r.data.publications.length).length,
+    projects: rows.filter(r => r.data.projects.length).length,
+    books: rows.filter(r => r.data.books.length).length,
+  }
+}))
+function researchChartEmpty(chart: echarts.ECharts) {
+  if (directoryReady.value && researchCoverageRows.value.length) return false
+  chart.setOption({ title: { text: directoryLoading.value ? '正在读取官网档案' : directoryError.value ? '名录读取失败' : '暂无可见档案', left: 'center', top: 'middle', textStyle: { fontSize: 12, color: '#64748B' } } }, true)
+  return true
+}
+// 保持原有两个图表容器与位置，改用真实的资料覆盖分布。
 function initResearchTrendChart() {
   if (!researchTrendChartRef.value) return
-  researchTrendChart = echarts.init(researchTrendChartRef.value)
-  const years = ['2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025']
+  researchTrendChart = researchTrendChart || echarts.init(researchTrendChartRef.value)
+  if (researchChartEmpty(researchTrendChart)) return
+  const rows = researchDepartmentRows.value
   researchTrendChart.setOption({
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: '#FFFFFF',
-      borderColor: '#E5E7EB',
-      textStyle: { color: '#374151', fontSize: 11 },
-      boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
-    },
-    legend: {
-      bottom: 0,
-      textStyle: { color: '#6B7280', fontSize: 10 },
-      itemWidth: 16,
-      itemHeight: 2,
-      itemGap: 16,
-    },
-    grid: { top: 15, right: 20, bottom: 38, left: 48 },
-    xAxis: {
-      type: 'category',
-      data: years,
-      axisLabel: { color: '#6B7280', fontSize: 10 },
-      axisTick: { show: false },
-      axisLine: { lineStyle: { color: '#E5E7EB' } },
-    },
-    yAxis: [
-      {
-        type: 'value',
-        name: '论文(篇)',
-        nameTextStyle: { color: '#9CA3AF', fontSize: 9 },
-        axisLabel: { color: '#6B7280', fontSize: 9 },
-        splitLine: { lineStyle: { color: '#F3F4F6', type: 'dashed' } },
-      },
-      {
-        type: 'value',
-        name: '项目(项)',
-        nameTextStyle: { color: '#9CA3AF', fontSize: 9 },
-        axisLabel: { color: '#6B7280', fontSize: 9 },
-        splitLine: { show: false },
-      },
-    ],
-    series: [
-      {
-        name: 'CSSCI/SSCI 论文',
-        type: 'line',
-        data: [68, 76, 82, 95, 108, 122, 139, 156],
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 6,
-        lineStyle: { width: 2.5, color: '#1E3A8A' },
-        itemStyle: { color: '#1E3A8A', borderColor: '#FFF', borderWidth: 1.5 },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(30,58,138,0.18)' },
-            { offset: 1, color: 'rgba(30,58,138,0.0)' },
-          ]),
-        },
-      },
-      {
-        name: '国家社科基金',
-        type: 'line',
-        yAxisIndex: 1,
-        data: [8, 9, 10, 12, 14, 16, 18, 22],
-        smooth: true,
-        symbol: 'diamond',
-        symbolSize: 7,
-        lineStyle: { width: 2.5, color: '#3B82F6' },
-        itemStyle: { color: '#3B82F6', borderColor: '#FFF', borderWidth: 1.5 },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(59,130,246,0.15)' },
-            { offset: 1, color: 'rgba(59,130,246,0.0)' },
-          ]),
-        },
-      },
-      {
-        name: '横向科研项目',
-        type: 'line',
-        yAxisIndex: 1,
-        data: [14, 18, 20, 24, 28, 32, 36, 42],
-        smooth: true,
-        symbol: 'triangle',
-        symbolSize: 8,
-        lineStyle: { width: 2, color: '#64748B', type: 'dashed' },
-        itemStyle: { color: '#64748B', borderColor: '#FFF', borderWidth: 1.5 },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(100,116,139,0.12)' },
-            { offset: 1, color: 'rgba(100,116,139,0.0)' },
-          ]),
-        },
-      },
-    ],
-  })
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { bottom: 0, textStyle: { fontSize: 10 } },
+    grid: { top: 15, left: 36, right: 12, bottom: 64 },
+    xAxis: { type: 'category', data: rows.map(r => r.name), axisLabel: { fontSize: 10, interval: 0, rotate: 25 } },
+    yAxis: { type: 'value', minInterval: 1, name: '人数', nameTextStyle: { fontSize: 9 }, splitLine: { lineStyle: { color: '#F3F4F6' } } },
+    series: researchCategories.map(c => ({ name: c.label, type: 'bar', data: rows.map(r => r[c.key]), itemStyle: { color: c.color }, barMaxWidth: 13 })),
+  }, true)
 }
-
-// ========== 12. 教师科研贡献排行 (横向条形图) ==========
 function initResearchRankChart() {
   if (!researchRankChartRef.value) return
-  researchRankChart = echarts.init(researchRankChartRef.value)
-  const rankData = [
-    { name: '示例01', papers: 28, projects: 8, funding: 580 },
-    { name: '示例02', papers: 24, projects: 7, funding: 420 },
-    { name: '示例03', papers: 22, projects: 6, funding: 390 },
-    { name: '示例04', papers: 18, projects: 5, funding: 280 },
-    { name: '示例05', papers: 16, projects: 4, funding: 220 },
-    { name: '示例06', papers: 14, projects: 3, funding: 180 },
-    { name: '示例07', papers: 12, projects: 3, funding: 150 },
-  ]
-  const sorted = [...rankData].sort((a, b) => {
-    const sa = a.papers * 2 + a.projects * 5 + a.funding * 0.1
-    const sb = b.papers * 2 + b.projects * 5 + b.funding * 0.1
-    return sa - sb
-  })
-
+  researchRankChart = researchRankChart || echarts.init(researchRankChartRef.value)
+  if (researchChartEmpty(researchRankChart)) return
+  const rows = researchDepartmentRows.value
   researchRankChart.setOption({
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' },
-      backgroundColor: '#FFFFFF',
-      borderColor: '#E5E7EB',
-      textStyle: { color: '#374151', fontSize: 11 },
-      boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
-      formatter: (params: any) => {
-        const found = sorted.find((s: any) => s.name === params[0].name)
-        if (!found) return ''
-        return `<b>${found.name}</b><br/>论文：${found.papers} 篇<br/>项目：${found.projects} 项<br/>科研经费：¥${found.funding} 万`
-      },
-    },
-    grid: { top: 10, right: 30, bottom: 10, left: 50 },
-    xAxis: {
-      type: 'value',
-      name: '综合指数',
-      nameTextStyle: { color: '#9CA3AF', fontSize: 9 },
-      axisLabel: { color: '#6B7280', fontSize: 9 },
-      splitLine: { lineStyle: { color: '#F3F4F6', type: 'dashed' } },
-    },
-    yAxis: {
-      type: 'category',
-      data: sorted.map(d => d.name),
-      axisLabel: { color: '#6B7280', fontSize: 10, fontWeight: 500 },
-      axisLine: { show: false },
-      axisTick: { show: false },
-    },
-    series: [
-      {
-        type: 'bar',
-        data: sorted.map((d, i) => {
-          const score = d.papers * 2 + d.projects * 5 + d.funding * 0.1
-          const alpha = 1 - i * 0.08
-          return {
-            value: score,
-            itemStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                { offset: 0, color: `rgba(30,58,138,${alpha})` },
-                { offset: 1, color: `rgba(147,197,253,${alpha * 0.6})` },
-              ]),
-              borderRadius: [0, 4, 4, 0],
-            },
-          }
-        }),
-        barWidth: 14,
-        label: {
-          show: true,
-          position: 'right',
-          color: '#374151',
-          fontSize: 10,
-          fontWeight: 600,
-          formatter: (p: any) => {
-            const d = sorted[p.dataIndex]
-           return `${d?.papers ?? 0}篇 ${d?.projects ?? 0}项`
-          },
-        },
-      },
-    ],
-  })
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: any) => v == null ? '暂无档案' : `${v}%` },
+    grid: { top: 10, left: 95, right: 42, bottom: 28 },
+    xAxis: { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%' }, splitLine: { lineStyle: { color: '#F3F4F6' } } },
+    yAxis: { type: 'category', data: rows.map(r => r.name), axisLabel: { fontSize: 10 } },
+    series: [{ name: '资料覆盖率', type: 'bar', barMaxWidth: 15,
+      data: rows.map(r => r.total ? +(100 * r.covered / r.total).toFixed(1) : null),
+      itemStyle: { color: '#1E3A8A', borderRadius: [0, 4, 4, 0] },
+      label: { show: true, position: 'right', fontSize: 10, formatter: (p: any) => `${rows[p.dataIndex]?.covered ?? 0}/${rows[p.dataIndex]?.total ?? 0}` },
+    }],
+  }, true)
 }
 
 // ========== Lifecycle ==========

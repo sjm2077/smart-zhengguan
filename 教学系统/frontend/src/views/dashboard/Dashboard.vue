@@ -21,7 +21,7 @@
     <!-- ===== Layer 2: Core Teaching Analysis (Visual Center) ===== -->
     <div id="module-teaching-analysis" class="section-header">
       <h2 class="section-title">教学运行分析</h2>
-      <span class="section-subtitle">本学期 · 实时数据</span>
+      <span class="section-subtitle">均分和及格率按全部学期的成绩记录计算，含未发布记录</span>
     </div>
     <div class="row-core">
       <!-- Left 4-col stack -->
@@ -43,7 +43,8 @@
       <div class="core-right">
         <div id="module-major-course-trend" class="panel panel--flex panel--hero">
           <div class="panel-header">
-            <h3 class="panel-title">本学期成绩类型对比</h3>
+            <h3 class="panel-title">成绩类型对比</h3>
+            <span v-if="comparisonSemester" class="panel-hint">{{ comparisonSemester }}</span>
           </div>
           <div class="panel-chart panel-chart--lg" ref="trendRef"></div>
         </div>
@@ -53,7 +54,7 @@
     <!-- ===== Layer 3: Student Development + Teaching Hotspot ===== -->
     <div id="module-student-cultivation" class="section-header">
       <h2 class="section-title">学生培养与教学热点</h2>
-      <span class="section-subtitle">本科 · 研究生</span>
+      <span class="section-subtitle">成绩分布按全部学期的登记记录统计</span>
     </div>
     <div class="row-half">
       <!-- Left 6-col -->
@@ -139,13 +140,15 @@
       <!-- Middle 4-col: Alerts -->
       <div id="module-teaching-alerts" class="panel info-alerts" :class="{ 'info-alerts--empty': alerts.length === 0 }">
         <div class="panel-header">
-          <h3 class="panel-title">教学异常预警</h3>
-          <span class="alert-total" :class="{ 'alert-total--empty': alerts.length === 0 }">{{ alerts.length }} 项</span>
+          <h3 class="panel-title">教学异常待核查</h3>
+          <span class="alert-total" :class="{ 'alert-total--empty': warningSummary?.total === 0 }">{{ warningSummary && warningSummary.semester ? (warningSummary.complete ? '' : '≥') + warningSummary.total + ' 项' : '—' }}</span>
         </div>
         <div class="alert-list">
           <div v-if="alertsLoading" class="empty-state">正在计算教学预警…</div>
           <div v-else-if="alertsLoadError" class="empty-state">教学预警加载失败，请检查接口</div>
-          <div v-else-if="alerts.length === 0" class="empty-state">当前暂无符合规则的教学异常</div>
+          <div v-else-if="!warningSummary?.semester" class="empty-state">未登记当前学期，暂不统计</div>
+          <div v-else-if="!warningSummary?.complete && alerts.length === 0" class="empty-state">扫描未完成，不能判定无异常</div>
+          <div v-else-if="alerts.length === 0" class="empty-state">当前暂无规则命中事项</div>
           <template v-else>
             <div v-for="a in alerts" :key="a.id" class="alert-item" :class="'alert-' + a.level">
               <span class="alert-tag" :class="'tag-' + a.level">{{ a.levelLabel }}</span>
@@ -153,6 +156,10 @@
               <span class="alert-meta">{{ a.desc }}</span>
             </div>
           </template>
+        </div>
+        <div class="unified-risk-footer">
+          <span v-if="warningSummary?.semester && !alertsLoadError">{{ warningSummary.semester }}<template v-if="warningSummary.demo"> · 演示数据环境</template> · {{ warningSummary.complete ? '规则命中' : '扫描未完成' }}<template v-if="warningSummary.total > alerts.length"> · 仅展示 {{ alerts.length }} 项</template></span>
+          <router-link to="/ai-warning#ai-risk-zone" class="unified-risk-link">进入风险核查与处置 ›</router-link>
         </div>
       </div>
       <!-- Right 3-col: Live Stream -->
@@ -182,7 +189,7 @@ import * as echarts from 'echarts'
 import {
   getDashboardSummary,
   getGraduateEmploymentStats,
-  getDashboardAlerts,
+  getUnifiedWarningPreview,
   getDashboardLiveFeed,
   type KpiSummary,
   type GraduateEmploymentItem,
@@ -278,6 +285,7 @@ const scoreDistribution = ref<ScoreDistribution[]>([])
 const scoreDistributionError = ref(false)
 
 const gradeTypeRows = ref<GradeTypeRow[]>([])
+const comparisonSemester = ref('')
 const gradeTypeError = ref(false)
 
 const teachers = ref<TeacherRecord[]>([])
@@ -307,6 +315,9 @@ const researchTrendRows = ref<ResearchTrendRow[]>([])
 const researchLoadError = ref(false)
 
 const alerts = ref<DashboardAlert[]>([])
+// TEACHING_WARNING_UNIFY_V1
+const warningSummary = ref<{ semester: string; total: number; complete: boolean; demo: boolean } | null>(null)
+let warningRequestInFlight = false
 const alertsLoading = ref(true)
 const alertsLoadError = ref(false)
 const liveStream = ref<DashboardLiveItem[]>([])
@@ -565,8 +576,10 @@ function normalizeGradeTypeLabel(value: unknown): string {
 
 async function loadGradeTypeComparison(): Promise<void> {
   gradeTypeError.value = false
+  comparisonSemester.value = ''
   try {
-    const response: unknown = await getGradeTypeComparison()
+    const response = await getGradeTypeComparison()
+    comparisonSemester.value = response?.semester_name ?? ''
     gradeTypeRows.value = extractArray(response)
       .map((item): GradeTypeRow | null => {
         if (!item || typeof item !== 'object') return null
@@ -1287,16 +1300,34 @@ async function loadResearchTrend(): Promise<void> {
 }
 
 async function loadDashboardAlerts(): Promise<void> {
+  if (warningRequestInFlight) return
+  warningRequestInFlight = true
   alertsLoadError.value = false
   try {
-    const response = await getDashboardAlerts()
-    alerts.value = Array.isArray(response?.results) ? response.results : []
+    const response = await getUnifiedWarningPreview()
+    if (!response || !Number.isInteger(response.rule_total) || response.rule_total < 0 ||
+        typeof response.rules_complete !== 'boolean' || !Array.isArray(response.rule_preview) ||
+        response.rule_preview.length > response.rule_total ||
+        (response.rule_total > 0 && response.rule_preview.length === 0) ||
+        (response.semester !== null && (!response.semester || typeof response.semester.name !== 'string'))) {
+      throw new Error('统一预警响应格式异常')
+    }
+    warningSummary.value = { semester: response.semester?.name || '', total: response.rule_total, complete: response.rules_complete, demo: response.demo_data === true }
+    alerts.value = response.semester ? response.rule_preview.slice(0, 5).map((row): DashboardAlert => ({
+      id: row.key,
+      level: row.severity === 'high' ? 'red' : 'orange',
+      levelLabel: row.severity === 'high' ? '优先核查' : '待核查',
+      title: row.title,
+      desc: row.description,
+    })) : []
   } catch (error) {
     alerts.value = []
+    warningSummary.value = null
     alertsLoadError.value = true
-    console.error('加载教学异常预警失败：', error)
+    console.error('加载统一预警摘要失败：', error)
   } finally {
     alertsLoading.value = false
+    warningRequestInFlight = false
   }
 }
 
@@ -2005,4 +2036,8 @@ $shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.06);
     grid-column: span 1;
   }
 }
+
+.unified-risk-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-top:10px; font-size:11px; color:#8796ad; }
+.unified-risk-link { color:#254b9c; font-weight:600; text-decoration:none; }
+.unified-risk-link:hover { text-decoration:underline; }
 </style>

@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
+from .evaluation_views import EvaluationView, EvaluationDetailView  # TEACHING_EVALUATION_V1
 from .views import (
     LoginView, MeView, CollegeViewSet, SemesterViewSet, TeacherViewSet,
     StudentViewSet, CourseViewSet, TeachingClassViewSet, ExamViewSet,
@@ -22,6 +23,9 @@ router.register("grades", GradeViewSet, basename="grade")
 router.register("notices", NoticeViewSet, basename="notice")
 
 urlpatterns = [
+    path("platform/", include("teaching.platform_views")),
+    path("analysis/evaluation/", EvaluationView.as_view(), name="teaching-evaluation"),
+    path("analysis/evaluation/<int:pk>/", EvaluationDetailView.as_view(), name="teaching-evaluation-detail"),
     path("auth/login/", LoginView.as_view(), name="login"),
     path("auth/me/", MeView.as_view(), name="me"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
