@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>科研成果分析 · 智慧政管科研系统</title>
+<link rel="stylesheet" href="{% static 'real_research/dashboard.css' %}">
+<script defer src="{% static 'real_research/dashboard.js' %}"></script>
+</head>
+<body>
+<header class="top"><a href="/" class="brand">政治学与公共管理学院 <small>科研系统</small></a><a href="/achievement/">返回成果管理</a></header>
+<div class="shell">
+<aside><nav aria-label="科研系统导航">
+<a href="/">科研总览</a><a href="/project/">科研项目</a><a href="/fund/">科研经费</a><a href="/achievement/">科研成果</a><a href="/real-research/" aria-current="page">科研成果分析</a><a href="/research-query/">综合查询</a>
+</nav></aside>
+<main>
+<div class="heading"><div><h1>科研成果分析</h1></div><button id="refresh" class="secondary">刷新数据</button></div>
+<p id="overview-status" role="status" class="status">正在读取数据库…</p>
+<section class="kpis" aria-label="科研数据指标" id="kpis"></section>
+<div class="tabs" role="tablist" aria-label="数据视图">
+<button role="tab" aria-selected="true" aria-controls="overview" id="tab-overview" data-tab="overview">数据概况</button>
+<button role="tab" aria-selected="false" aria-controls="records" id="tab-records" data-tab="records">成果检索</button>
+<button role="tab" aria-selected="false" aria-controls="teacher" id="tab-teacher" data-tab="teacher">教师画像</button>
+<button role="tab" aria-selected="false" aria-controls="network" id="tab-network" data-tab="network">共同署名</button>
+<button role="tab" aria-selected="false" aria-controls="education" id="tab-education" data-tab="education">教育背景</button>
+</div>
+<section id="overview" role="tabpanel" aria-labelledby="tab-overview">
+<div class="two"><article class="panel"><h2>科研记录年度分布</h2><p class="muted" id="year-note" hidden></p><div id="year-chart" class="bars"></div></article>
+<article class="panel"><h2>科研记录类型</h2><div id="type-chart" class="bars"></div><h2 class="subheading">教师科研成果覆盖</h2><div id="coverage"></div></article></div>
+</section>
+<section id="records" role="tabpanel" aria-labelledby="tab-records" hidden>
+<article class="panel"><h2>科研成果检索</h2>
+<form id="search-form" class="filters"><input id="keyword" aria-label="搜索关键词" type="search" maxlength="300" placeholder="标题、作者、期刊、关键词或 DOI">
+<select id="year" aria-label="年份"><option value="">全部年份</option></select><select id="kind" aria-label="类型"><option value="">全部类型</option></select><select id="record-teacher" aria-label="关联教师"><option value="">全部教师</option></select>
+<button type="submit">查询</button><button type="button" id="reset" class="secondary">重置</button></form>
+<p class="status" id="record-status" role="status"></p>
+<div class="table-wrap"><table><thead><tr><th>标题 / 作者原文</th><th>年份</th><th>类型</th><th>刊物</th><th>已关联教师</th><th>来源</th></tr></thead><tbody id="record-rows"></tbody></table></div>
+<div class="pagination"><button class="secondary" id="prev">上一页</button><span id="page-info"></span><button class="secondary" id="next">下一页</button></div></article>
+</section>
+<section id="teacher" role="tabpanel" aria-labelledby="tab-teacher" hidden>
+<article class="panel"><h2>教师科研画像</h2><div class="filters"><select id="teacher-select" aria-label="选择教师"><option value="">选择教师</option></select><button id="teacher-load">查看画像</button></div><p id="teacher-status" class="status" role="status">请选择教师</p><div id="teacher-content"></div></article>
+</section>
+<section id="network" role="tabpanel" aria-labelledby="tab-network" hidden>
+<article class="panel"><h2>学院内部共同署名关系</h2><p class="muted">仅统计已关联的教师共同署名；不代表全部科研合作。奖项、项目和类型冲突记录不计入。</p><div class="filters"><select id="network-year" aria-label="署名年份"><option value="">全部年份</option></select><button id="network-load">查询</button></div><p id="network-status" class="status" role="status"></p>
+<div id="network-graph"></div><div class="table-wrap"><table><thead><tr><th>教师</th><th>共同署名教师</th><th>共同记录数</th></tr></thead><tbody id="edge-rows"></tbody></table></div></article>
+</section>
+<section id="education" role="tabpanel" aria-labelledby="tab-education" hidden>
+<article class="panel"><h2>教师教育背景地理分布</h2><p class="muted">按来源坐标绘制经纬度散点，不含行政区边界；仅纳入已匹配教师的有效坐标。</p><p class="status" id="education-status" role="status"></p>
+<div id="education-plot"></div><div class="table-wrap"><table><thead><tr><th>学校 / 机构</th><th>教育记录</th><th>教师人数</th><th>阶段</th><th>经纬度</th></tr></thead><tbody id="education-rows"></tbody></table></div></article>
+</section>
+</main></div>
+<dialog id="detail"><div class="dialog-head"><h2>科研记录详情</h2><button class="secondary" id="close-detail">关闭</button></div><div id="detail-body" aria-live="polite"></div></dialog>
+</body></html>

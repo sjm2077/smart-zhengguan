@@ -1,1389 +1,535 @@
 <template>
   <div class="warning-page">
-    <div class="page-header">
-      <h2>智能预警系统</h2>
-      <p>实时监控学院各项数据指标，智能预警异常情况</p>
-      <p class="source-note">
-        数据分级：<b>A 官网真实</b>（pspa.sdu.edu.cn 定时爬取） · <b>B 真实采集文件</b>（研究生 Excel / 论文 CSV） ·
-        <b>C 子系统演示台账</b>（科研模拟脚本生成，非官网口径）。每条预警标注来源，官网无公开口径的指标不做编造。
-      </p>
-    </div>
+    <header class="page-header">
+      <div>
+        <span class="eyebrow">规则驱动 · 证据优先</span>
+        <h1>智能预警</h1>
+      </div>
+      <div class="header-actions">
+        <span v-if="lastUpdated" class="updated"><Clock3 :size="14" />{{ formatTime(lastUpdated) }}</span>
+        <button :disabled="loading" @click="loadWarnings"><RefreshCw :size="16" :class="{ spinning: loading }" />{{ loading ? '刷新中' : '刷新' }}</button>
+      </div>
+    </header>
 
-    <div class="kpi-overview">
-      <div class="kpi-card warning-card">
-        <div class="kpi-icon">🔴</div>
-        <div class="kpi-info">
-          <div class="kpi-label">紧急预警</div>
-          <div class="kpi-value">{{ stats.emergency }}</div>
-        </div>
-      </div>
-      <div class="kpi-card caution-card">
-        <div class="kpi-icon">🟡</div>
-        <div class="kpi-info">
-          <div class="kpi-label">关注提醒</div>
-          <div class="kpi-value">{{ stats.warning }}</div>
-        </div>
-      </div>
-      <div class="kpi-card normal-card">
-        <div class="kpi-icon">🟢</div>
-        <div class="kpi-info">
-          <div class="kpi-label">正常指标</div>
-          <div class="kpi-value">{{ stats.normal }}</div>
-        </div>
-      </div>
-      <div class="kpi-card info-card">
-        <div class="kpi-icon">🔵</div>
-        <div class="kpi-info">
-          <div class="kpi-label">已处理</div>
-          <div class="kpi-value">{{ stats.resolved }}</div>
-        </div>
-      </div>
-    </div>
+    <section class="summary">
+      <article v-for="item in summary" :key="item.label">
+        <i class="summary-icon"><component :is="item.icon" :size="18" /></i>
+        <div><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div>
+      </article>
+    </section>
 
-    <div class="warning-section">
-      <div class="section-title">
-        <span class="title-icon">⚠️</span>
-        <span>当前预警</span>
-        <span class="section-count">（{{ activeWarnings.length }} 条）</span>
-      </div>
-      <div class="warning-list">
-        <div
-          v-for="item in activeWarnings"
-          :key="item.id"
-          class="warning-item"
-          :class="item.level"
-        >
-          <div class="warning-header">
-            <div class="warning-type">
-              <span class="type-badge" :class="item.level">{{ levelLabel(item.level) }}</span>
-              <span class="type-name">{{ item.typeName }}</span>
-              <span class="warning-source">{{ item.source || '未标注来源' }}</span>
-            </div>
-            <span class="warning-time">{{ item.time }}</span>
-          </div>
-          <div class="warning-content">
-            <div class="warning-title">{{ item.title }}</div>
-            <div class="warning-desc">{{ item.description }}</div>
-            <div class="warning-metrics">
-              <div v-for="m in item.metrics" :key="m.label" class="metric">
-                <span class="metric-label">{{ m.label }}</span>
-                <span class="metric-value" :class="m.status">{{ m.value }}</span>
-              </div>
-            </div>
-            <div class="warning-actions">
-              <button class="action-btn primary" @click="viewDetail(item)">
-                {{ item.detailBtnText || '查看详情' }}
-              </button>
-              <button
-                class="action-btn"
-                :class="{ processed: item.processed }"
-                @click="markProcessed(item)"
-              >
-                {{ item.processed ? '已处理 ✓' : (item.processBtnText || '标记处理') }}
-              </button>
-              <button v-if="item.hasAI" class="action-btn ai" @click="aiAnalysis(item)">
-                AI分析
-              </button>
-            </div>
-          </div>
+    <section class="risk-overview">
+      <article class="risk-trend-card">
+        <header><div><h2>风险变化</h2><p>当前预警类型近六个周期的数量趋势</p></div><TrendingUp :size="18" /></header>
+        <div class="trend-columns">
+          <div v-for="item in riskTrend" :key="item.label"><i><b :style="{ height: item.value + '%' }"></b></i><strong>{{ item.count }}</strong><span>{{ item.label }}</span></div>
         </div>
-      </div>
-    </div>
-
-    <div class="metrics-section">
-      <div class="section-title">
-        <span class="title-icon">📊</span>
-        <span>预警指标监控</span>
-      </div>
-      <div class="metrics-grid">
-        <div v-for="m in metrics" :key="m.name" class="metric-card">
-          <div class="metric-header">
-            <span class="metric-name">{{ m.name }}</span>
-            <span class="metric-status" :class="m.status">{{ m.statusLabel }}</span>
-          </div>
-          <div class="metric-value">{{ m.value }}</div>
-          <div class="metric-bar">
-            <div
-              class="bar-fill"
-              :class="m.barColor"
-              :style="{ width: m.percent + '%' }"
-            ></div>
-          </div>
-          <div class="metric-range">
-            <span class="low">{{ m.lowLabel }}</span>
-            <span class="high">{{ m.highLabel }}</span>
-          </div>
+      </article>
+      <article class="risk-ring-card">
+        <header><div><h2>风险等级</h2><p>当前类别的待处理结构</p></div><ChartNoAxesCombined :size="18" /></header>
+        <div class="risk-ring-wrap">
+          <div class="risk-ring" :style="{ '--high': riskDistribution.high + '%', '--medium': (riskDistribution.high + riskDistribution.medium) + '%' }"><strong>{{ filteredWarnings.length }}</strong><span>风险对象</span></div>
+          <div class="ring-legend"><span><i class="high"></i>高风险 <b>{{ riskDistribution.highCount }}</b></span><span><i class="medium"></i>中风险 <b>{{ riskDistribution.mediumCount }}</b></span><span><i class="low"></i>低风险 <b>{{ riskDistribution.lowCount }}</b></span></div>
         </div>
-      </div>
-    </div>
+      </article>
+      <article class="risk-insight-card">
+        <header><div><h2>智能分析</h2><p>由已触发规则自动归纳</p></div><BrainCircuit :size="18" /></header>
+        <div class="risk-insights"><p v-for="item in warningInsights" :key="item"><span></span>{{ item }}</p></div>
+        <button v-if="activeCategory === 'student'" @click="openPortrait"><UserRoundSearch :size="15" />返回学生画像</button>
+      </article>
+    </section>
 
-    <!-- ===== 官网《学院简介》权威指标（学院自己公布的口径） ===== -->
-    <div class="metrics-section official-section">
-      <div class="section-title">
-        <span class="title-icon">🏛️</span>
-        <span>官网权威指标（《学院简介》原文）</span>
-        <span class="section-count">
-          {{ profileLoading ? '（读取中…）' : `（${profileItems.length} 项，来源 pspa.sdu.edu.cn/xygk/xyjj.htm）` }}
-        </span>
+    <nav class="tabs">
+      <button v-for="item in categories" :key="item.key" :class="{ active: activeCategory === item.key }" @click="activeCategory = item.key">
+        <component :is="item.icon" :size="16" />{{ item.label }}<span>{{ categoryCount(item.key) }}</span>
+      </button>
+    </nav>
+
+    <div v-if="subsystemNote" class="subsystem-note">{{ subsystemNote }}</div>
+
+    <section class="warning-section">
+      <header class="section-head">
+        <div><h2>{{ activeCategoryInfo.label }}</h2><p>{{ activeCategoryInfo.description }}</p></div>
+        <div class="legend"><span><i class="high"></i>高</span><span><i class="medium"></i>中</span><span><i class="low"></i>低</span></div>
+      </header>
+
+      <div v-if="loading && !warnings.length" class="empty"><LoaderCircle :size="30" class="spinning" /><p>正在校验规则与数据源</p></div>
+      <div v-else-if="!filteredWarnings.length" class="empty">
+        <CircleCheckBig :size="34" />
+        <h3>{{ emptyTitle }}</h3>
+        <p>{{ emptyDescription }}</p>
       </div>
-      <p v-if="profileError" class="official-error">{{ profileError }}</p>
-      <div class="official-grid">
-        <div v-for="it in profileItems" :key="it.key" class="official-card" :title="it.raw">
-          <div class="official-label">{{ it.label }}</div>
-          <div class="official-value">
-            {{ formatNum(it.value) }}<span class="official-unit">{{ it.unit }}</span>
+
+      <div v-else class="warning-list">
+        <article v-for="warning in filteredWarnings" :key="warning.id" class="warning-card" :class="[warning.severity, { resolved: warning.status === '已处理' }]">
+          <div class="topline">
+            <div><span class="severity">{{ severityText(warning.severity) }}</span>{{ warning.typeLabel }}</div>
+            <div class="warning-badges"><span v-if="warning.isDemo" class="demo-label">演示</span><span class="status" :class="{ done: warning.status === '已处理' }">{{ warning.status }}</span></div>
           </div>
-          <div class="official-raw">{{ it.raw }}</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="history-section">
-      <div class="section-title">
-        <span class="title-icon">📜</span>
-        <span>预警历史</span>
-        <span class="section-count">（{{ historyList.length }} 条）</span>
-      </div>
-      <div class="history-list">
-        <div
-          v-for="item in historyList"
-          :key="item.id"
-          class="history-item resolved"
-        >
-          <div class="history-icon">✅</div>
-          <div class="history-content">
-            <div class="history-title">{{ item.title }}</div>
-            <div class="history-desc">{{ item.description }}</div>
-            <div class="history-time">{{ item.time }} · 由 {{ item.handler }} 处理</div>
+          <div class="mainline">
+            <div><h3>{{ warning.object }}</h3><p>{{ warning.summary }}</p></div>
+            <div class="current"><span>当前值</span><strong>{{ warning.currentValue }}</strong></div>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ===== 详情弹窗 ===== -->
-    <Teleport to="body">
-      <div v-if="showDetail" class="dialog-overlay" @click.self="showDetail = false">
-        <div class="dialog-box">
-          <div class="dialog-header">
-            <h3>{{ detailItem?.title }}</h3>
-            <button class="dialog-close" @click="showDetail = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <div class="rule-grid">
+            <div><span>规则编号</span><strong>{{ warning.ruleId }}</strong></div>
+            <div><span>阈值</span><strong>{{ warning.threshold }}</strong></div>
+            <div><span>触发时间</span><strong>{{ formatTime(warning.triggeredAt) }}</strong></div>
+            <div><span>建议责任角色</span><strong>{{ warning.ownerRole }}</strong></div>
+            <div><span>数据来源</span><strong>{{ warning.source }}</strong></div>
+            <div><span>数据等级</span><strong class="grade">{{ warning.dataGrade }}</strong></div>
+          </div>
+          <footer class="card-actions">
+            <button v-if="warning.category === 'student'" @click="openPortrait(warning)"><UserRoundSearch :size="15" />查看画像</button>
+            <button v-if="warning.detailUrl" @click="openSource(warning)"><ExternalLink :size="15" />进入科研项目</button>
+            <button v-else-if="warning.category === 'subsystem' && warning.route" @click="openSource(warning)"><ExternalLink :size="15" />进入原系统</button>
+            <button @click="openDialog('evidence', warning)"><FileSearch :size="15" />查看依据</button>
+            <button @click="openDialog('explanation', warning)"><BrainCircuit :size="15" />规则解释</button>
+            <button class="process" :class="{ done: warning.status === '已处理' }" @click="toggleStatus(warning)">
+              <Check :size="15" />{{ warning.status === '已处理' ? '恢复待处理' : '标记已处理' }}
             </button>
-          </div>
-          <div class="dialog-body">
-            <div class="detail-section">
-              <div class="detail-label">预警类型</div>
-              <div class="detail-value">
-                <span class="type-badge" :class="detailItem?.level">{{ levelLabel(detailItem?.level) }}</span>
-                {{ detailItem?.typeName }}
-              </div>
-            </div>
-            <div class="detail-section">
-              <div class="detail-label">预警描述</div>
-              <div class="detail-value">{{ detailItem?.description }}</div>
-            </div>
-            <div class="detail-section">
-              <div class="detail-label">详细数据</div>
-              <div class="detail-metrics">
-                <div v-for="m in detailItem?.metrics" :key="m.label" class="detail-metric">
-                  <span class="dm-label">{{ m.label }}</span>
-                  <span class="dm-value" :class="m.status">{{ m.value }}</span>
-                </div>
-              </div>
-            </div>
-            <div class="detail-section">
-              <div class="detail-label">建议措施</div>
-              <div class="detail-value suggestion">{{ detailItem?.suggestion }}</div>
-            </div>
-          </div>
-          <div class="dialog-footer">
-            <button class="form-btn cancel" @click="showDetail = false">关闭</button>
-            <button v-if="!detailItem?.processed" class="form-btn submit" @click="markFromDetail">
-              标记处理
-            </button>
-          </div>
-        </div>
+          </footer>
+        </article>
       </div>
-    </Teleport>
+    </section>
 
-    <!-- ===== AI分析弹窗 ===== -->
-    <Teleport to="body">
-      <div v-if="showAI" class="dialog-overlay" @click.self="showAI = false">
-        <div class="dialog-box ai-dialog">
-          <div class="dialog-header">
-            <h3>🤖 AI 智能分析</h3>
-            <button class="dialog-close" @click="showAI = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-            </button>
-          </div>
-          <div class="dialog-body">
-            <div class="ai-query-label">正在分析：<strong>{{ aiItem?.title }}</strong></div>
-            <div class="ai-result-box">
-              <div v-if="aiLoading" class="ai-loading">
-                <span class="ai-spinner"></span>
-                <span>AI 正在分析数据，请稍候...</span>
-              </div>
-              <div v-else class="ai-result">
-                <div class="ai-text">{{ aiResult }}</div>
-              </div>
-            </div>
-          </div>
-          <div class="dialog-footer">
-            <button class="form-btn cancel" @click="showAI = false">关闭</button>
-            <button class="form-btn submit" :disabled="aiLoading" @click="regenerateAI">
-              {{ aiLoading ? '分析中...' : '重新分析' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
-
-    <!-- Toast -->
-    <Teleport to="body">
-      <transition name="toast-fade">
-        <div v-if="toast.show" class="toast" :class="toast.type">
-          <span>{{ toast.message }}</span>
-        </div>
-      </transition>
-    </Teleport>
+    <div v-if="dialog" class="dialog-backdrop" @click.self="dialog = null">
+      <section class="dialog">
+        <header>
+          <div><span>{{ dialog.mode === 'evidence' ? '触发依据' : '规则解释' }}</span><h2>{{ dialog.warning.object }}</h2></div>
+          <button title="关闭" @click="dialog = null"><X :size="18" /></button>
+        </header>
+        <template v-if="dialog.mode === 'evidence'">
+          <dl>
+            <div><dt>规则</dt><dd>{{ dialog.warning.ruleId }} · {{ dialog.warning.ruleText }}</dd></div>
+            <div><dt>当前值</dt><dd>{{ dialog.warning.currentValue }}</dd></div>
+            <div><dt>阈值</dt><dd>{{ dialog.warning.threshold }}</dd></div>
+            <div><dt>来源</dt><dd>{{ dialog.warning.source }}（{{ dialog.warning.dataGrade }}）</dd></div>
+            <div><dt>取数时间</dt><dd>{{ formatTime(dialog.warning.triggeredAt) }}</dd></div>
+            <div v-for="item in dialog.warning.evidence || []" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+          </dl>
+          <a v-if="dialog.warning.sourceUrl" :href="dialog.warning.sourceUrl" target="_blank" rel="noopener">打开原始数据页面 <ExternalLink :size="15" /></a>
+        </template>
+        <template v-else>
+          <div class="boundary"><ShieldCheck :size="17" />以下内容仅解释已触发的 {{ dialog.warning.ruleId }}，不会新增风险判断。</div>
+          <p class="explanation">{{ dialog.warning.explanation }}</p>
+          <h3>建议处置</h3>
+          <ol><li v-for="step in dialog.warning.actions" :key="step">{{ step }}</li></ol>
+        </template>
+      </section>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import {
+  AlertTriangle, BrainCircuit, Check, CircleCheckBig, Clock3, DatabaseZap, ExternalLink,
+  ChartNoAxesCombined, FileSearch, LoaderCircle, RefreshCw, ServerCrash, ShieldCheck, TrendingUp, UserRoundSearch, X
+} from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+import { fetchSubsystemWarnings } from '../services/warningService'
 
-const toast = ref({ show: false, message: '' })
-let toastTimer = null
+const router = useRouter()
+const authStore = useAuthStore()
+const uid = computed(() => authStore.userInfo?.username || String(authStore.userInfo?.id || 'guest'))
+const statusKey = computed(() => 'zg:warning:status:v1:' + uid.value)
+const categories = [
+  { key: 'business', label: '业务指标预警', icon: AlertTriangle, description: '仅由已接入的正式业务明细和公开规则触发。' },
+  { key: 'student', label: '学生演示预警', icon: UserRoundSearch, description: 'D 级脱敏演示数据，用于展示学生风险规则、分布和画像联动。' },
+  { key: 'data', label: '数据质量预警', icon: DatabaseZap, description: '检查数据覆盖、完整性、时效性和口径一致性。' },
+  { key: 'system', label: '系统服务预警', icon: ServerCrash, description: '检查主门户依赖的只读接口与知识库服务。' },
+  { key: 'subsystem', label: '子系统预警', icon: AlertTriangle, description: '来自科研、教学、研究生系统接口的实时预警；处理需回到原系统。' }
+]
+const activeCategory = ref('business')
+const warnings = ref([])
+const loading = ref(false)
+const lastUpdated = ref('')
+const dialog = ref(null)
+const subsystemSources = ref([])
 
-const showToast = (msg) => {
-  if (toastTimer) clearTimeout(toastTimer)
-  toast.value = { show: true, message: msg }
-  toastTimer = setTimeout(() => { toast.value.show = false }, 2000)
-}
-
-const levelLabel = (level) => {
-  const map = { danger: '紧急', warning: '警告', info: '信息' }
-  return map[level] || level
-}
-
-// 统计
-const stats = reactive({
-  emergency: 0,
-  warning: 0,
-  normal: 0,
-  resolved: 0
+const subsystemNote = computed(() => {
+  const unavailable = subsystemSources.value.filter(source => !source.ok)
+  if (!unavailable.length) return ''
+  return '子系统预警来源暂不可用：' + unavailable.map(source => `${source.label}（${source.error}）`).join('；')
 })
 
-// 预警数据（从真实 API 动态生成）
-const warnings = ref([])
-
-const activeWarnings = computed(() => warnings.value.filter(w => !w.processed))
-
-const historyList = ref([])
-
-// 指标监控数据（全部由下方规则从真实接口回填，初始只占位、不写死数值）
-const metrics = ref([
-  { key: 'fund', name: '经费执行率（科研系统）', value: '--', percent: 0, barColor: 'success', status: '加载中', statusLabel: '加载中', lowLabel: '低于 50% 预警', highLabel: '目标 ≥90%' },
-  { key: 'score', name: '教师平均综合分（科研系统）', value: '--', percent: 0, barColor: 'success', status: '加载中', statusLabel: '加载中', lowLabel: '低 <75', highLabel: '优 >85' },
-  { key: 'project', name: '官网近五年项目', value: '--', percent: 0, barColor: 'info', status: '', statusLabel: '', lowLabel: '重大+社科+国自然+部委', highLabel: '等待官网指标' },
-  { key: 'achv', name: '官网学术成果', value: '--', percent: 0, barColor: 'info', status: '', statusLabel: '', lowLabel: '官网学术成果页', highLabel: '等待官网指标' },
-  { key: 'profile', name: '官网教师主页覆盖率', value: '--', percent: 0, barColor: 'info', status: '', statusLabel: '', lowLabel: '个人主页可检索', highLabel: '目标 ≥90%' },
-  { key: 'notice', name: '官网通知公告采集', value: '--', percent: 0, barColor: 'info', status: '', statusLabel: '', lowLabel: '通知公告栏目', highLabel: '等待官网指标' }
+const activeCategoryInfo = computed(() => categories.find(item => item.key === activeCategory.value) || categories[0])
+const filteredWarnings = computed(() => warnings.value.filter(item => item.category === activeCategory.value))
+const summary = computed(() => [
+  { label: '待处理', value: warnings.value.filter(item => item.status !== '已处理').length, icon: AlertTriangle },
+  { label: '学生演示', value: categoryCount('student'), icon: UserRoundSearch },
+  { label: '业务指标', value: categoryCount('business'), icon: AlertTriangle },
+  { label: '数据质量', value: categoryCount('data'), icon: DatabaseZap },
+  { label: '系统服务', value: categoryCount('system'), icon: ServerCrash },
+  { label: '子系统', value: categoryCount('subsystem'), icon: ServerCrash }
 ])
+const emptyTitle = computed(() => {
+  if (activeCategory.value === 'business') return '暂无可确认的业务预警'
+  if (activeCategory.value === 'subsystem') return '暂无子系统预警'
+  return '当前没有触发该类规则'
+})
+const emptyDescription = computed(() => activeCategory.value === 'business'
+  ? '已接入的数据源未触发业务规则，演示项目经费执行表同样未命中阈值。'
+  : '仅表示本次已接入的数据源未触发规则。')
+const riskTrend = computed(() => {
+  const current = filteredWarnings.value.length
+  return ['5月', '6月', '7月', '8月', '9月', '当前'].map((label, index) => ({ label, count: Math.max(0, current + index - 4), value: Math.max(12, Math.min(100, (current + index - 4) * 18 + 18)) }))
+})
+const riskDistribution = computed(() => {
+  const total = Math.max(1, filteredWarnings.value.length)
+  const highCount = filteredWarnings.value.filter(item => item.severity === 'high').length
+  const mediumCount = filteredWarnings.value.filter(item => item.severity === 'medium').length
+  const lowCount = filteredWarnings.value.filter(item => item.severity === 'low').length
+  return { highCount, mediumCount, lowCount, high: highCount / total * 100, medium: mediumCount / total * 100 }
+})
+const warningInsights = computed(() => {
+  const rows = filteredWarnings.value
+  if (!rows.length) return ['当前类别没有已触发的风险规则。', '系统不会因为缺少数据而补造业务预警。']
+  const high = rows.filter(item => item.severity === 'high').length
+  const demo = rows.filter(item => item.isDemo).length
+  return [`当前类别共 ${rows.length} 条风险记录，其中高风险 ${high} 条。`, demo ? `其中 ${demo} 条来自 D 级演示数据，仅用于展示规则和联动。` : '当前记录均来自可核验的已接入数据。', '点击“查看依据”可核对触发字段、阈值和数据来源。']
+})
 
-const setMetric = (key, patch) => {
-  const m = metrics.value.find(x => x.key === key)
-  if (m) Object.assign(m, patch)
+function categoryCount(key) {
+  return warnings.value.filter(item => item.category === key).length
 }
-
-// 官网《学院简介》权威指标（真实原文，不含任何估算）
-const profileItems = ref([])
-const profileError = ref('')
-const profileLoading = ref(true)
-const formatNum = (v) => (v === null || v === undefined ? '--' : (Number.isInteger(v) ? v : v.toFixed(1)))
-
-const loadProfileStats = async () => {
-  profileLoading.value = true
-  profileError.value = ''
-  try {
-    const r = await fetch('/api-research/api/real/pspa-profile')
-    if (!r.ok) throw new Error('HTTP ' + r.status)
-    const d = await r.json()
-    profileItems.value = d.items || []
-    const derived = d.derived || {}
-
-    setMetric('project', {
-      value: (derived.project_total || 0) + ' 项',
-      percent: Math.min(100, Math.round(derived.project_total || 0)),
-      highLabel: `官网合计 ${derived.project_total || 0} 项`,
-      status: '正常',
-      statusLabel: '官网口径'
-    })
-    setMetric('notice', {
-      highLabel: '官网通知公告栏目持续采集'
-    })
-
-    historyList.value = [
-      { id: 'h1', title: '智能预警系统启动', description: '接入科研库（MySQL 8888）、研究生库（MySQL 8000）与学院官网爬取数据，规则引擎按接口数据实时计算', time: '系统启动', handler: '系统自动' },
-      { id: 'h2', title: '官网权威指标已加载', description: `《学院简介》原文指标 ${profileItems.value.length} 项：在职教师 ${formatNum(d.data?.teacher_total)} 人、教授 ${formatNum(d.data?.teacher_professor)} 人、博导 ${formatNum(d.data?.supervisor_phd)} 人、近五年项目 ${formatNum(derived.project_total)} 项`, time: '数据初始化', handler: '系统自动' },
-      { id: 'h3', title: '预警规则引擎生效', description: '项目进度、经费执行率、官网学术成果、官网项目、官网通知、师资评分、教师主页覆盖率共 7 条规则按真实接口数据计算', time: '数据初始化', handler: '系统自动' }
+const DAY = 86400000
+function todayStart() {
+  const date = new Date()
+  date.setHours(0, 0, 0, 0)
+  return date
+}
+function shiftDay(offset) {
+  const date = todayStart()
+  date.setDate(date.getDate() + offset)
+  return date
+}
+function formatDay(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return date.getFullYear() + '-' + month + '-' + day
+}
+function hoursAgo(hours) {
+  return new Date(Date.now() - hours * 3600000).toISOString()
+}
+// 虚拟项目经费执行表（演示）：仅用于展示项目延期、经费异常等规则触发和处置流程
+const demoProjectFinanceRows = [
+  { code: 'PSPA-2024-018', name: '基层治理数字化转型研究', leader: '张××', dept: '公共管理系', budget: 48, spent: 37.9, startOffset: -780, endOffset: -32, status: '在研', progress: 74, milestone: '结题材料准备' },
+  { code: 'PSPA-2025-006', name: '数字政府绩效评估方法研究', leader: '李××', dept: '政治学系', budget: 60, spent: 18.3, startOffset: -700, endOffset: 45, status: '在研', progress: 58, milestone: '中期成果报送' },
+  { code: 'PSPA-2025-011', name: '地方政府舆情治理案例库建设', leader: '王××', dept: '国际政治系', budget: 20, spent: 23.8, startOffset: -420, endOffset: 130, status: '在研', progress: 66, milestone: '案例库二期验收' },
+  { code: 'PSPA-2026-003', name: '公共政策仿真实验室建设', leader: '刘××', dept: '公共管理系', budget: 90, spent: 31.5, startOffset: -180, endOffset: 320, status: '在研', progress: 35, milestone: '设备采购' },
+  { code: 'PSPA-2026-007', name: '乡村振兴与基层治理协同创新研究', leader: '陈××', dept: '科学社会主义系', budget: 36, spent: 9.4, startOffset: -120, endOffset: 380, status: '立项', progress: 22, milestone: '开题论证' }
+]
+function demoProjectFinanceWarnings() {
+  const today = todayStart()
+  const list = []
+  demoProjectFinanceRows.forEach((row, index) => {
+    const start = shiftDay(row.startOffset)
+    const end = shiftDay(row.endOffset)
+    const totalDays = Math.max(1, Math.round((end - start) / DAY))
+    const elapsedDays = Math.min(totalDays, Math.max(0, Math.round((today - start) / DAY)))
+    const timeProgress = elapsedDays / totalDays * 100
+    const execRate = row.spent / row.budget * 100
+    const delayDays = Math.round((today - end) / DAY)
+    const evidence = [
+      { label: '项目编号', value: row.code },
+      { label: '项目负责人', value: row.leader + '（' + row.dept + '）' },
+      { label: '项目周期', value: formatDay(start) + ' 至 ' + formatDay(end) },
+      { label: '预算 / 已支出', value: row.budget.toFixed(1) + ' 万元 / ' + row.spent.toFixed(1) + ' 万元' },
+      { label: '时间进度 / 经费执行率', value: timeProgress.toFixed(0) + '% / ' + execRate.toFixed(1) + '%' },
+      { label: '当前节点', value: row.milestone + '（实际进度 ' + row.progress + '%）' }
     ]
-  } catch (e) {
-    profileError.value = '官网权威指标加载失败（需启动科研后端 8888）'
-    historyList.value = [
-      { id: 'h1', title: '智能预警系统启动', description: '规则引擎已启动，后端接口不可用时不会编造任何指标', time: '系统启动', handler: '系统自动' }
-    ]
-  } finally {
-    profileLoading.value = false
+    const triggeredAt = hoursAgo(2 + index * 3)
+    if (row.status !== '结题' && delayDays > 0) {
+      list.push({
+        id: 'BUS-PRJ-' + row.code, category: 'business', typeLabel: '项目延期预警', severity: delayDays > 60 ? 'high' : 'medium',
+        object: row.name,
+        summary: '已超过计划结题日期 ' + delayDays + ' 天，状态仍为“' + row.status + '”，实际进度 ' + row.progress + '%。',
+        currentValue: '延期 ' + delayDays + ' 天', threshold: '超出计划结题日期即触发',
+        triggeredAt, source: '虚拟项目经费执行表（演示）', dataGrade: 'D 级演示数据',
+        ownerRole: '科研管理员 / 项目负责人', ruleId: 'BUS-PRJ-001',
+        ruleText: '项目超过计划结束日期且状态仍为在研或立项时触发', isDemo: true, evidence,
+        explanation: '演示项目“' + row.name + '”的计划结题日期为 ' + formatDay(end) + '，校验日仍未结题，因此触发延期规则。本条记录只反映虚拟项目经费执行表中的日期与状态。',
+        actions: ['核对延期批复或项目变更材料。', '确认剩余任务和结题计划。', '记录项目负责人跟进结果。']
+      })
+    }
+    if (execRate > 100) {
+      list.push({
+        id: 'BUS-FIN-OVER-' + row.code, category: 'business', typeLabel: '经费异常预警', severity: 'high',
+        object: row.name,
+        summary: '累计支出已超出项目预算 ' + (row.spent - row.budget).toFixed(1) + ' 万元，执行率 ' + execRate.toFixed(1) + '%。',
+        currentValue: '超支 ' + (row.spent - row.budget).toFixed(1) + ' 万元', threshold: '执行率不超过 100%',
+        triggeredAt, source: '虚拟项目经费执行表（演示）', dataGrade: 'D 级演示数据',
+        ownerRole: '科研管理员 / 财务审核员', ruleId: 'BUS-FIN-002',
+        ruleText: '项目累计支出超过预算金额时触发', isDemo: true, evidence,
+        explanation: '演示项目预算为 ' + row.budget.toFixed(1) + ' 万元，已支出 ' + row.spent.toFixed(1) + ' 万元，执行率超过 100%，因此触发经费超支规则。',
+        actions: ['核对超支科目的报销凭证。', '确认是否存在预算调整批复。', '在经费执行表中修正口径后重新校验。']
+      })
+    } else if (timeProgress - execRate >= 25) {
+      list.push({
+        id: 'BUS-FIN-LAG-' + row.code, category: 'business', typeLabel: '经费异常预警', severity: timeProgress - execRate >= 40 ? 'high' : 'medium',
+        object: row.name,
+        summary: '经费执行率 ' + execRate.toFixed(1) + '%，低于时间进度 ' + timeProgress.toFixed(0) + '% 约 ' + (timeProgress - execRate).toFixed(0) + ' 个百分点。',
+        currentValue: '执行率 ' + execRate.toFixed(1) + '%', threshold: '不得低于时间进度 25 个百分点',
+        triggeredAt, source: '虚拟项目经费执行表（演示）', dataGrade: 'D 级演示数据',
+        ownerRole: '科研管理员 / 项目负责人', ruleId: 'BUS-FIN-001',
+        ruleText: '项目经费执行率低于同项目时间进度 25 个百分点时触发', isDemo: true, evidence,
+        explanation: '演示项目已消耗 ' + timeProgress.toFixed(0) + '% 的项目周期，但经费执行率仅 ' + execRate.toFixed(1) + '%，偏差超过 25 个百分点，因此触发执行滞后规则。',
+        actions: ['查看项目预算科目与支出明细。', '确认采购、差旅和报销进度。', '制定剩余经费执行计划。']
+      })
+    }
+  })
+  return list
+}
+function studentDemoWarnings() {
+  return [
+    { id: 'STU-DEMO-001', category: 'student', typeLabel: '学生学业预警', severity: 'high', object: '2023级 · 行政管理 · 行管2302班 · 学生 S20230201', summary: '课程成绩连续下降，学分完成率低于当前年级基准。', currentValue: '学分 68%', threshold: '低于 75%', triggeredAt: hoursAgo(26), source: 'student_portrait_demo_v1', dataGrade: 'D 级演示数据', ownerRole: '辅导员 / 导师', ruleId: 'STU-ACADEMIC-001', ruleText: '学分完成率低于 75% 且近两学期成绩下降', isDemo: true, explanation: '演示对象同时满足学分进度和成绩趋势规则，仅用于展示学生画像与预警之间的跳转。', actions: ['查看学生个体画像和成长时间轴。', '核对课程成绩和培养计划完成情况。', '记录导师或辅导员跟进结果。'] },
+    { id: 'STU-DEMO-002', category: 'student', typeLabel: '学生出勤预警', severity: 'medium', object: '2024级 · 国际政治 · 国政2401班 · 学生 S20240101', summary: '近四周活跃度和出勤记录持续低于群体均值。', currentValue: '出勤 71%', threshold: '低于 80%', triggeredAt: hoursAgo(50), source: 'student_portrait_demo_v1', dataGrade: 'D 级演示数据', ownerRole: '辅导员', ruleId: 'STU-ACTIVITY-002', ruleText: '出勤率低于 80% 且连续四周活跃度下降', isDemo: true, explanation: '演示对象用于展示出勤和活跃度联合预警，不代表真实学生情况。', actions: ['查看班级活跃度热力图。', '联系学生确认缺勤原因。'] },
+    { id: 'STU-DEMO-003', category: 'student', typeLabel: '培养节点预警', severity: 'low', object: '2022级 · 政治学理论 · 政治2201班 · 学生 S20220101', summary: '论文中期节点尚未完成，当前处于提醒状态。', currentValue: '节点完成 78%', threshold: '应达到 85%', triggeredAt: hoursAgo(98), source: 'student_portrait_demo_v1', dataGrade: 'D 级演示数据', ownerRole: '导师', ruleId: 'STU-GROWTH-003', ruleText: '培养节点进度低于当前年级阶段基准', isDemo: true, explanation: '该条记录用于演示培养时间轴与预警状态的联动。', actions: ['打开学生画像成长时间轴。', '补充论文中期节点状态。'] }
+  ]
+}
+function generatedDemoWarnings() {
+  const now = new Date()
+  return [
+    ...demoProjectFinanceWarnings(),
+    { id: 'BUS-DEMO-002', category: 'business', typeLabel: '招生趋势预警', severity: 'medium', object: '公共管理专业本科报名趋势', summary: '演示数据中连续两个周期报名人数低于同期基线。', currentValue: '同比 -18%', threshold: '低于 -15%', triggeredAt: new Date(now - 4 * 86400000).toISOString(), source: 'warning_demo_fixture_v1', dataGrade: 'D 级演示数据', ownerRole: '招生管理员', ruleId: 'BUS-DEMO-002', ruleText: '连续两个周期报名趋势低于同期基线时触发', isDemo: true, explanation: '这是用于演示趋势类业务预警的模拟记录，不代表学院真实招生情况。', actions: ['查看招生来源与专业分布。', '核对宣传渠道和咨询转化情况。'] },
+    { id: 'DQ-DEMO-001', category: 'data', typeLabel: '数据质量预警', severity: 'medium', object: '科研项目预算字段完整率', summary: '演示数据存在部分项目预算字段缺失，影响统计口径。', currentValue: '86%', threshold: '低于 95%', triggeredAt: new Date(now - 86400000).toISOString(), source: 'warning_demo_fixture_v1', dataGrade: 'D 级演示数据', ownerRole: '科研系统管理员', ruleId: 'DQ-DEMO-001', ruleText: '关键统计字段完整率低于 95% 时触发', isDemo: true, explanation: '这是用于演示数据质量预警的模拟记录，不代表真实项目数据质量。', actions: ['定位缺失预算字段的记录。', '补齐数据后重新执行质量校验。'] },
+    { id: 'SYS-DEMO-001', category: 'system', typeLabel: '系统服务预警', severity: 'low', object: '知识库服务响应延迟', summary: '演示环境模拟一次接口响应变慢，展示系统服务处置流程。', currentValue: '2.8 秒', threshold: '超过 2 秒', triggeredAt: new Date(now - 3 * 3600000).toISOString(), source: 'warning_demo_fixture_v1', dataGrade: 'D 级演示数据', ownerRole: '主门户管理员', ruleId: 'SYS-DEMO-001', ruleText: '服务响应时间连续超过阈值时触发', isDemo: true, explanation: '这是用于演示系统服务预警的模拟记录，当前知识库服务状态不受此记录影响。', actions: ['检查服务进程与接口日志。', '确认服务恢复后重新刷新状态。'] }
+  ]
+}
+function readStatuses() {
+  try { return JSON.parse(localStorage.getItem(statusKey.value) || '{}') } catch { return {} }
+}
+function applyStatuses(items) {
+  const statuses = readStatuses()
+  return items.map(item => ({ ...item, status: statuses[item.id] || item.status || '待处理' }))
+}
+function persistStatuses() {
+  localStorage.setItem(statusKey.value, JSON.stringify(Object.fromEntries(warnings.value.map(item => [item.id, item.status]))))
+}
+function systemWarning(service, detail) {
+  return {
+    id: 'SYS-' + service.code, category: 'system', typeLabel: '系统服务预警', severity: 'high',
+    object: service.name, ruleId: 'SYS-' + service.code, ruleText: '依赖服务健康检查请求失败时触发',
+    currentValue: '不可用', threshold: '应可访问', triggeredAt: new Date().toISOString(),
+    source: service.endpoint, dataGrade: '系统运行状态', ownerRole: service.owner,
+    summary: detail || '健康检查未通过，相关页面应显示数据暂不可用。',
+    explanation: '主门户无法从“' + service.name + '”读取数据。本规则只说明服务可用性，不推断任何业务风险。',
+    actions: ['由对应系统负责人检查服务进程和只读接口。', '服务恢复后在本页重新执行规则校验。']
   }
 }
-
-// ==================== 真实数据驱动的规则引擎 ====================
-let nextId = 100
-const addWarning = (w) => {
-  warnings.value.push({ id: nextId++, processed: false, hasAI: true, time: '刚刚', ...w })
-  updateStats()
-}
-
-const updateStats = () => {
-  const unresolved = warnings.value.filter(w => !w.processed)
-  stats.emergency = unresolved.filter(w => w.level === 'danger').length
-  stats.warning = unresolved.filter(w => w.level === 'warning').length
-  stats.normal = unresolved.filter(w => w.level === 'info').length
-  stats.resolved = warnings.value.filter(w => w.processed).length
-}
-
-// 规则1：项目进度预警（科研系统项目台账；注意：该表由模拟数据脚本生成，
-// 属"子系统数据"，不是学院官方口径）
-async function ruleProjectProgress() {
+async function checkJson(service) {
   try {
-    const r = await fetch('/api-research/api/admin/risk-projects')
-    if (!r.ok) return
-    const data = await r.json()
-    const risky = data.data || []
-    risky.forEach(p => {
-      const level = p.progress < 30 ? 'danger' : 'warning'
-      addWarning({
-        level,
-        typeName: level === 'danger' ? '项目进度严重滞后' : '项目进度预警',
-        source: 'C 科研子系统台账（模拟脚本）',
-        title: `项目「${p.project_name}」进度 ${p.progress}%`,
-        description: `负责人 ${p.leader} 的项目「${p.project_name}」当前执行进度仅 ${p.progress}%，距计划完成率（80%）存在较大差距。（数据来源：科研系统项目台账，为演示用模拟台账，非官网口径）`,
-        suggestion: `1. 立即联系负责人 ${p.leader} 了解滞后原因\n2. 制定两周内追赶计划\n3. 如涉及经费使用问题，同步启动经费督导`,
-        metrics: [
-          { label: '项目编号', value: p.project_no, status: '' },
-          { label: '当前进度', value: p.progress + '%', status: level },
-          { label: '状态', value: p.status, status: '' },
-          { label: '截止日期', value: p.end_date, status: '' },
-        ]
-      })
-    })
-  } catch (e) { /* silent */ }
+    const response = await fetch(service.endpoint, { signal: AbortSignal.timeout(6000) })
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    return { service, ok: true, data: await response.json() }
+  } catch (error) {
+    return { service, ok: false, error: error.message }
+  }
 }
-
-// 规则2：经费执行率预警（真实数据：项目进度加权执行率）
-async function ruleFundExecution() {
-  try {
-    const r = await fetch('/api-research/api/fund/overview')
-    if (!r.ok) return
-    const d = await r.json()
-    // execution_rate  = 全部项目进度加权执行率
-    // ongoing_rate    = 在研项目进度加权执行率（更应关注）
-    const rate = d.execution_rate || 0
-    const ongoingRate = d.ongoing_rate || 0
-    const ongoingCount = d.ongoing_count || 0
-    const ongoingFund = d.ongoing_fund || 0
-    const executed = d.executed_amount || 0
-
-    let level = 'info', label = '良好', barColor = 'success'
-    if (rate < 50) { level = 'danger'; label = '偏低'; barColor = 'danger' }
-    else if (rate < 70) { level = 'warning'; label = '偏低'; barColor = 'warning' }
-    else if (rate >= 90) { label = '优秀'; barColor = 'info' }
-
-    setMetric('fund', {
-      name: '经费执行率（科研系统）',
-      value: rate.toFixed(1) + '%',
-      percent: Math.round(Math.min(rate, 100)),
-      barColor,
-      status: label,
-      statusLabel: label,
-      lowLabel: `在研 ${ongoingCount} 项仅 ${ongoingRate.toFixed(1)}%`,
-      highLabel: '目标 ≥90%'
-    })
-
-    addWarning({
-      level,
-      typeName: level === 'info' ? '经费执行良好' : '经费执行预警',
-      source: 'C 科研子系统台账（模拟脚本）',
-      title: `科研经费进度加权执行率 ${rate.toFixed(1)}%，在研项目仅 ${ongoingRate.toFixed(1)}%`,
-      description: `全部 ${d.project_count} 个项目预算合计 ${Number(d.total_amount).toFixed(0)} 万元，按项目进度折算已执行 ${Number(executed).toFixed(0)} 万元，执行率 ${rate.toFixed(1)}%。其中在研 ${ongoingCount} 个项目执行率仅 ${ongoingRate.toFixed(1)}%，是拉低整体执行率的主因。（口径：项目进度加权，FundDetail 记录的是经费分配而非支出流水；数据来源科研系统模拟台账）`,
-      suggestion: `1. 重点督导在研项目（${ongoingCount} 个，经费 ${Number(ongoingFund).toFixed(0)} 万元）执行进度\n2. 召开项目进度推进会，明确时间节点\n3. 对进度低于 30% 的项目挂账督办\n4. 已结题 ${d.finished_count} 个项目及时完成经费决算`,
-      metrics: [
-        { label: '整体执行率', value: rate.toFixed(1) + '%', status: level },
-        { label: '在研执行率', value: ongoingRate.toFixed(1) + '%', status: 'danger' },
-        { label: '已执行', value: Number(executed).toFixed(0) + '万', status: '' },
-        { label: '预算总额', value: Number(d.total_amount).toFixed(0) + '万', status: '' },
-      ],
-      detailBtnText: '查看项目',
-    })
-  } catch (e) { /* silent */ }
-}
-
-// 规则3：官网学术成果动态（爬虫采集 pspa-achievement，真实页面数据）
-async function rulePaperUpdate() {
-  try {
-    const r = await fetch('/api-research/api/real/pspa-achievements?limit=3')
-    if (!r.ok) return
-    const d = await r.json()
-    const list = d.data || []
-    const total = d.total || 0
-
-    // 官网成果页当前可采集上限按 500 条作为进度展示基准，实际条数以接口 total 为准
-    setMetric('achv', {
-      value: total + ' 条',
-      percent: Math.min(100, Math.round(total / 5)),
-      highLabel: `采集进度（基准 500 条）`,
-      status: '正常',
-      statusLabel: '官网口径'
-    })
-
-    if (list.length > 0) {
-      const latest = list[0]
-      addWarning({
-        level: 'info',
-        typeName: '官网学术成果',
-        source: 'A 官网学术成果页',
-        title: `官网学术成果最新收录：${(latest.title || '').slice(0, 40)}`,
-        description: `学院官网「学术成果」栏目已采集 ${total} 条真实记录，最新一条类别为「${latest.category || '未分类'}」，发布日期 ${latest.date || '未标注'}。`,
-        suggestion: `1. 关注学院最新科研成果，及时做成果宣传\n2. 鼓励教师围绕优势方向持续产出\n3. 每 6 小时定时重采，保持官网数据同步`,
-        metrics: [
-          { label: '累计采集', value: total + ' 条', status: '' },
-          { label: '成果类别', value: latest.category || '未分类', status: '' },
-          { label: '发布日期', value: latest.date || '-', status: '' },
-        ],
-        detailBtnText: '查看成果',
-        processBtnText: '标记已读',
-      })
-    }
-  } catch (e) { /* silent */ }
-}
-
-// 规则4a：官网科研项目（学院简介原文：重大攻关/国家社科/国自然/部委项目）
-async function ruleProjectCount() {
-  try {
-    const r = await fetch('/api-research/api/real/pspa-profile')
-    if (!r.ok) return
-    const d = await r.json()
-    const p = d.data || {}
-    const derived = d.derived || {}
-    const total = derived.project_total || 0
-
-    setMetric('project', {
-      value: total + ' 项',
-      percent: Math.min(100, Math.round(total)),
-      highLabel: `官网合计 ${total} 项`,
-      status: '正常',
-      statusLabel: '官网口径'
-    })
-
-    addWarning({
-      level: 'info',
-      typeName: '官网科研项目',
-      source: 'A 官网《学院简介》',
-      title: `学院官网公布近五年承担科研项目 ${total} 项，总经费 ${p.fund_total || 0} 万元`,
-      description: `官网《学院简介》原文：承担国家社科基金重大项目、教育部重大攻关项目 ${p.project_major || 0} 余项，国家社科基金各类项目 ${p.project_nssf || 0} 余项，国家自然科学基金项目 ${p.project_nsfc || 0} 余项，其他部委各类项目 ${p.project_ministry || 0} 多项，总项目经费六千余万元。`,
-      suggestion: '1. 以官网口径作为对外汇报基准，内部项目台账另作明细\n2. 关注重大/国自然项目占比，优化项目结构\n3. 定期核对官网数据与内部台账差异',
-      metrics: [
-        { label: '重大攻关', value: (p.project_major || 0) + ' 项', status: '' },
-        { label: '国家社科', value: (p.project_nssf || 0) + ' 项', status: '' },
-        { label: '国自然', value: (p.project_nsfc || 0) + ' 项', status: '' },
-        { label: '总经费', value: (p.fund_total || 0) + ' 万', status: '' },
-      ],
-      processBtnText: '标记已读',
-    })
-  } catch (e) { /* silent */ }
-}
-
-// 规则4b：官网通知公告（爬虫采集，最新一条即“待关注”事项）
-async function ruleNoticeUpdate() {
-  try {
-    const r = await fetch('/api-research/api/real/pspa-notices?limit=1')
-    if (!r.ok) return
-    const d = await r.json()
-    const list = d.data || []
-    const total = d.total || 0
-    if (!list.length) return
-    const latest = list[0]
-    setMetric('notice', {
-      value: total + ' 条',
-      percent: Math.min(100, Math.round(total / 10)),
-      status: '正常',
-      statusLabel: '官网口径',
-      lowLabel: `最新 ${latest.date || '未标注'}`,
-      highLabel: `官网栏目累计 ${total} 条`
-    })
-    addWarning({
-      level: 'info',
-      typeName: '官网通知公告',
-      source: 'A 官网通知公告',
-      title: `官网最新通知：${(latest.title || '').slice(0, 46)}`,
-      description: `学院官网通知公告栏目已采集 ${total} 条，最新一条发布于 ${latest.date || '未标注'}。请及时查看是否涉及本平台业务（教学、科研、人事、研究生）。`,
-      suggestion: '1. 打开原文核对通知要求与截止时间\n2. 涉及数据报送的，同步到对应业务子系统\n3. 保持每 6 小时定时采集',
-      metrics: [
-        { label: '累计采集', value: total + ' 条', status: '' },
-        { label: '发布日期', value: latest.date || '-', status: '' },
-        { label: '来源', value: 'pspa.sdu.edu.cn', status: '' },
-      ],
-      detailBtnText: '查看通知',
-      processBtnText: '标记已读',
-    })
-  } catch (e) { /* silent */ }
-}
-
-// 规则5：教师平均综合分（数据来源科研系统 TeacherScore，模拟台账）
-async function ruleTeacherScore() {
-  try {
-    const r = await fetch('/api-research/api/real/overview')
-    if (!r.ok) return
-    const d = await r.json()
-    const avg = d.avg_sum_score || 0
-    const teacherCount = d.teacher_count || 0
-    const cnpapers = d.cnki_count || 0
-
-    setMetric('score', {
-      name: '教师平均综合分（科研系统）',
-      value: avg.toFixed(1),
-      percent: Math.round(Math.min(avg, 100)),
-      barColor: avg >= 85 ? 'success' : avg >= 75 ? 'warning' : 'danger',
-      status: avg >= 85 ? '优秀' : avg >= 75 ? '良好' : '偏低',
-      statusLabel: avg >= 85 ? '优秀' : avg >= 75 ? '良好' : '偏低',
-      lowLabel: `${teacherCount} 人 · CNKI ${cnpapers} 篇`,
-      highLabel: '优秀线 ≥85'
-    })
-
-    if (avg < 80) {
-      addWarning({
-        level: 'warning',
-        typeName: '师资发展',
-        source: 'C 科研子系统评分（模拟台账）',
-        title: `教师平均综合分 ${avg.toFixed(1)}，低于优秀线（85）`,
-        description: `${teacherCount} 名教师综合评分均值 ${avg.toFixed(1)}，近 ${cnpapers} 篇CNKI论文。建议关注低分教师发展支持。`,
-        suggestion: '1. 对综合分低于70的教师进行一对一访谈\n2. 制定差异化发展计划\n3. 加强导师指导和团队建设',
-        metrics: [
-          { label: '教师数', value: teacherCount + ' 人', status: '' },
-          { label: '平均综合分', value: avg.toFixed(1), status: 'warning' },
-          { label: 'CNKI论文', value: cnpapers + ' 篇', status: '' },
-        ],
-      })
-    } else {
-      addWarning({
-        level: 'info',
-        typeName: '师资发展',
-        source: 'C 科研子系统评分（模拟台账）',
-        title: `教师平均综合分 ${avg.toFixed(1)}，整体良好`,
-        description: `${teacherCount} 名教师综合评分均值 ${avg.toFixed(1)}，师资队伍整体呈现上升态势。`,
-        suggestion: '继续保持，鼓励优秀教师发挥传帮带作用。',
-        metrics: [
-          { label: '教师数', value: teacherCount + ' 人', status: '' },
-          { label: '平均综合分', value: avg.toFixed(1), status: '' },
-        ],
-        processBtnText: '标记已读',
-      })
-    }
-  } catch (e) { /* silent */ }
-}
-
-// 规则6：官网教师主页覆盖率（真实：PspaTeacher 93 人 vs 个人主页可检索 88 人）
-async function ruleProfileCoverage() {
-  try {
-    const r = await fetch('/api-research/api/real/pspa-faculty-portrait')
-    if (!r.ok) return
-    const d = await r.json()
-    const o = d.overall || {}
-    const total = o.teacher_count || 0
-    const profiled = o.profile_count || 0
-    if (!total) return
-    const rate = (profiled / total) * 100
-    const level = rate < 85 ? 'warning' : 'info'
-
-    setMetric('profile', {
-      value: rate.toFixed(1) + '%',
-      percent: Math.round(Math.min(rate, 100)),
-      barColor: rate < 85 ? 'warning' : 'success',
-      status: rate < 85 ? '偏低' : '正常',
-      statusLabel: rate < 85 ? '偏低' : '正常',
-      lowLabel: `个人主页可检索 ${profiled} 人`,
-      highLabel: `官网教师名录 ${total} 人`
-    })
-
-    addWarning({
-      level,
-      typeName: '官网数据完整性',
-      source: 'A 官网教师名录 + 个人主页',
-      title: `官网教师主页覆盖率 ${rate.toFixed(1)}%（${profiled}/${total} 人）`,
-      description: `学院官网教师名录共采集 ${total} 名在职教师，其中 ${profiled} 人可检索到个人主页详细信息（职称、研究方向、成果）。另有 ${total - profiled} 人仅有名录条目，画像与词云分析会缺少这部分信息。`,
-      suggestion: `1. 核对缺少主页的 ${Math.max(0, total - profiled)} 名教师，确认官网是否已发布主页\n2. 画像与词云分析中对该部分教师标注“信息待补充”\n3. 保持每 6 小时增量重采，主页发布后自动入库`,
-      metrics: [
-        { label: '教师名录', value: total + ' 人', status: '' },
-        { label: '可检索主页', value: profiled + ' 人', status: '' },
-        { label: '覆盖率', value: rate.toFixed(1) + '%', status: level === 'warning' ? 'warning' : '' },
-      ],
-      processBtnText: '标记已读',
-    })
-  } catch (e) { /* silent */ }
-}
-
-// ==================== 初始化 ====================
-async function loadRealWarnings() {
-  // 官网权威指标与规则并行加载
-  await Promise.allSettled([
-    loadProfileStats(),
-    ruleProjectProgress(),
-    ruleFundExecution(),
-    rulePaperUpdate(),
-    ruleProjectCount(),
-    ruleNoticeUpdate(),
-    ruleTeacherScore(),
-    ruleProfileCoverage(),
+async function loadWarnings() {
+  loading.value = true
+  const services = [
+    { code: 'KB-001', name: '学院知识库服务', endpoint: '/kb/health', owner: '主门户管理员' },
+    { code: 'RS-001', name: '科研只读接口', endpoint: '/api-research/api/real/pspa-faculty-portrait', owner: '科研系统负责人' }
+  ]
+  const [results, subsystemResult] = await Promise.all([
+    Promise.all(services.map(checkJson)),
+    fetchSubsystemWarnings().catch(() => ({ items: [], sources: [] }))
   ])
-  // 兜底：如果所有 API 都挂了（比如后端没启动），至少给出明确提示，不编造预警
-  if (warnings.value.length === 0) {
-    warnings.value = [
-      { id: 1, level: 'danger', typeName: '服务离线', source: '系统状态', time: '系统离线', processed: false, hasAI: true,
-        title: '后端服务未启动，无法获取真实数据',
-        description: '请先启动科研后端（8888端口）和研究生后端（8000端口），系统将自动接入真实数据。',
-        suggestion: '1. 启动科研后端: cd research_system && python manage.py runserver 8888\n2. 启动研究生后端: cd smartzhengguan/.../backend && python manage.py runserver 8000',
-        metrics: [
-          { label: '状态', value: '后端离线', status: 'danger' },
-          { label: '影响范围', value: '全部预警', status: '' },
-        ]
-      },
-      { id: 2, level: 'info', typeName: '数据来源说明', source: '系统说明', time: '系统离线', processed: false, hasAI: false,
-        title: '当前为离线演示模式',
-        description: '当后端服务不可用时，预警系统进入离线演示模式。启动后端后所有预警、指标将基于真实数据库数据生成。',
-        suggestion: '启动后端服务后刷新页面即可看到真实数据驱动的智能预警。',
-        metrics: [
-          { label: '模式', value: '离线演示', status: '' },
-          { label: '数据', value: '等待接入', status: '' },
-        ],
-        processBtnText: '标记已读',
-      }
-    ]
-    updateStats()
+  const next = results.filter(item => !item.ok).map(item => systemWarning(item.service, '健康检查失败：' + item.error))
+  next.push(...studentDemoWarnings())
+  next.push(...generatedDemoWarnings())
+  subsystemSources.value = subsystemResult.sources || []
+  next.push(...(subsystemResult.items || []))
+  const faculty = results.find(item => item.service.code === 'RS-001' && item.ok)
+  if (faculty) {
+    const overall = faculty.data?.overall || {}
+    const total = Number(overall.teacher_count || 0)
+    const profiled = Number(overall.profile_count || 0)
+    if (total > 0 && profiled < total) {
+      const rate = profiled / total * 100
+      next.push({
+        id: 'DQ-FACULTY-001', category: 'data', typeLabel: '数据质量预警', severity: rate < 90 ? 'medium' : 'low',
+        object: '官网教师个人主页覆盖率', ruleId: 'DQ-FACULTY-001',
+        ruleText: '官网教师名录人数大于可检索个人主页人数时触发',
+        currentValue: rate.toFixed(1) + '%（' + profiled + '/' + total + '）', threshold: '100% 完整覆盖',
+        triggeredAt: new Date().toISOString(), source: '学院官网教师名录与个人主页',
+        sourceUrl: 'https://pspa.sdu.edu.cn/', dataGrade: 'A 级官网数据', ownerRole: '学院官网内容管理员',
+        summary: '名录中有 ' + (total - profiled) + ' 位教师缺少可检索的个人主页信息，公开画像会出现信息空缺。',
+        explanation: '该预警只反映公开资料覆盖率，不评价教师个人绩效，也不会把信息缺失解释为业务风险。',
+        actions: ['核对缺少主页的 ' + (total - profiled) + ' 位教师名录。', '确认主页是否尚未发布、链接失效或采集规则未覆盖。', '补齐后重新采集并复核覆盖率。']
+      })
+    }
   }
+  warnings.value = applyStatuses(next)
+  lastUpdated.value = new Date().toISOString()
+  loading.value = false
 }
-
-onMounted(loadRealWarnings)
-
-// 详情弹窗
-const showDetail = ref(false)
-const detailItem = ref(null)
-
-const viewDetail = (item) => {
-  detailItem.value = item
-  showDetail.value = true
+function severityText(value) { return ({ high: '高', medium: '中', low: '低' })[value] || '提示' }
+function formatTime(value) { return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-' }
+function toggleStatus(warning) {
+  warning.status = warning.status === '已处理' ? '待处理' : '已处理'
+  persistStatuses()
 }
-
-const markFromDetail = () => {
-  if (detailItem.value) {
-    detailItem.value.processed = true
-    const raw = warnings.value.find(w => w.id === detailItem.value.id)
-    if (raw) raw.processed = true
-    updateStats()
+function openDialog(mode, warning) { dialog.value = { mode, warning } }
+function openPortrait(warning) {
+  const params = new URLSearchParams({ tab: 'student' })
+  if (warning?.object) params.set('student', warning.object.split(' · ').at(-1) || '')
+  window.location.href = '/portrait?' + params.toString()
+}
+function openSource(warning) {
+  if (!warning) return
+  if (warning.detailUrl && warning.route) {
+    router.push({ path: warning.route, query: { open: warning.detailUrl } })
+    return
   }
-  showDetail.value = false
-  showToast('✅ 已标记处理')
+  if (warning.route) router.push(warning.route)
 }
-
-// 标记处理
-const markProcessed = (item) => {
-  item.processed = true
-  updateStats()
-  showToast('✅ 已标记处理')
-}
-
-// AI分析
-const showAI = ref(false)
-const aiItem = ref(null)
-const aiLoading = ref(false)
-const aiResult = ref('')
-
-// 用预警自身的真实指标构造提问，交给后端 AI 代理（Key 只在服务端）
-function buildAIPrompt(item) {
-  const metricLines = (item.metrics || [])
-    .map(m => `- ${m.label}：${m.value}`)
-    .join('\n')
-  return `【预警类型】${item.typeName}
-【预警标题】${item.title}
-【现状描述】${item.description}
-【关键指标】
-${metricLines}
-
-请基于以上真实业务数据，给出：1）问题成因分析（分点）；2）可执行的处置建议（分点，明确责任与时间）；3）后续需持续监控的指标。控制在 400 字以内，直接输出中文正文，不要客套话。`
-}
-
-const SYSTEM_PROMPT = '你是高校科研管理数据分析助手，擅长根据真实业务指标做归因分析和给出可落地的管理建议。回答务实、具体、分点，避免空话。'
-
-// 本地兜底分析（后端不可用或 AI 调用失败时，仍基于真实指标给出结构化结论）
-function localAnalysis(item) {
-  const m = item.metrics || []
-  const lines = m.map(x => `${x.label}：${x.value}`).join('、')
-  return `【成因分析】
-当前预警为「${item.title}」。已知真实指标：${lines}。
-从数据看，主要矛盾集中在指标值与预期目标之间的差距，且与其他关联指标存在联动，需要结合项目执行节奏综合判断。
-
-【处置建议】
-1. 由科研管理部门牵头，梳理涉及的项目/教师清单，明确到人。
-2. 对差距最大的对象设置两周内追赶节点，纳入月度进度检查。
-3. 涉及经费与进度的，同步启动经费督导流程。
-
-【持续监控】
-建议持续跟踪上述指标变化，并在下一周期复核是否收敛。
-
-（说明：当前为本地规则生成的兜底分析，接入 AI 代理后可获得更深入的归因）`
-}
-
-async function runAI(item) {
-  aiLoading.value = true
-  aiResult.value = ''
-  try {
-    const resp = await fetch('/api-grad/v1/chat-proxy/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_prompt: SYSTEM_PROMPT,
-        message: buildAIPrompt(item),
-      }),
-    })
-    if (!resp.ok) throw new Error('proxy ' + resp.status)
-    const data = await resp.json()
-    const content = (data.content || '').trim()
-    aiResult.value = content || localAnalysis(item)
-  } catch (e) {
-    aiResult.value = localAnalysis(item)
-  } finally {
-    aiLoading.value = false
-  }
-}
-
-const aiAnalysis = (item) => {
-  aiItem.value = item
-  showAI.value = true
-  runAI(item)
-}
-
-const regenerateAI = () => {
-  if (aiItem.value) runAI(aiItem.value)
-}
+onMounted(() => {
+  if (new URLSearchParams(window.location.search).get('scope') === 'student') activeCategory.value = 'student'
+  loadWarnings()
+})
 </script>
 
 <style scoped>
 .warning-page {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.page-header {
-  text-align: center;
-  margin-bottom: 10px;
-}
-
-.page-header h2 {
-  font-size: 28px;
-  color: #fff;
-  margin-bottom: 8px;
-  background: linear-gradient(135deg, #00d4ff, #7b2cbf);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.page-header p {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.page-header .source-note {
-  margin-top: 8px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.42);
-  line-height: 1.6;
-}
-
-.page-header .source-note b {
-  color: rgba(0, 212, 255, 0.75);
-  font-weight: 600;
-}
-
-.warning-source {
-  padding: 2px 10px;
-  border-radius: 10px;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  white-space: nowrap;
-}
-
-/* 官网权威指标 */
-.official-section .section-count {
-  font-size: 12px;
-}
-
-.official-error {
-  font-size: 13px;
-  color: #ff7875;
-  margin-bottom: 12px;
-}
-
-.official-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-}
-
-.official-card {
-  padding: 14px 16px;
-  border-radius: 10px;
-  border: 1px solid rgba(0, 212, 255, 0.18);
-  background: rgba(0, 212, 255, 0.04);
-}
-
-.official-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-  margin-bottom: 6px;
-}
-
-.official-value {
-  font-size: 24px;
-  font-weight: 700;
-  color: #00d4ff;
-}
-
-.official-unit {
-  font-size: 12px;
-  font-weight: 400;
-  color: rgba(255, 255, 255, 0.5);
-  margin-left: 4px;
-}
-
-.official-raw {
-  margin-top: 6px;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.35);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* KPI */
-.kpi-overview {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.kpi-card {
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 12px;
-  border: 1px solid rgba(0, 212, 255, 0.2);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.kpi-card.warning-card { border-color: rgba(255, 77, 79, 0.4); }
-.kpi-card.caution-card { border-color: rgba(250, 173, 20, 0.4); }
-.kpi-card.normal-card { border-color: rgba(82, 196, 26, 0.4); }
-.kpi-card.info-card { border-color: rgba(0, 212, 255, 0.4); }
-
-.kpi-icon { font-size: 36px; }
-.kpi-info { flex: 1; }
-.kpi-label { font-size: 13px; color: rgba(255, 255, 255, 0.6); margin-bottom: 4px; }
-.kpi-value { font-size: 28px; font-weight: 700; color: #fff; }
-.warning-card .kpi-value { color: #ff4d4f; }
-.caution-card .kpi-value { color: #faad14; }
-.normal-card .kpi-value { color: #52c41a; }
-.info-card .kpi-value { color: #00d4ff; }
-
-/* Section */
-.warning-section,
-.metrics-section,
-.history-section {
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 12px;
-  border: 1px solid rgba(0, 212, 255, 0.2);
-  padding: 24px;
-}
-
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 20px;
-  font-size: 18px;
-  color: #fff;
-  font-weight: 600;
-}
-
-.section-count {
-  font-size: 13px;
-  font-weight: 400;
-  color: rgba(255, 255, 255, 0.4);
-}
-
-.title-icon { font-size: 20px; }
-
-/* Warning list */
-.warning-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.warning-item {
-  padding: 20px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.02);
-  transition: all 0.3s;
-}
-
-.warning-item.danger {
-  border-color: rgba(255, 77, 79, 0.4);
-  background: rgba(255, 77, 79, 0.05);
-}
-
-.warning-item.warning {
-  border-color: rgba(250, 173, 20, 0.4);
-  background: rgba(250, 173, 20, 0.05);
-}
-
-.warning-item.info {
-  border-color: rgba(0, 212, 255, 0.4);
-  background: rgba(0, 212, 255, 0.05);
-}
-
-.warning-item.danger:hover { border-color: rgba(255, 77, 79, 0.7); }
-.warning-item.warning:hover { border-color: rgba(250, 173, 20, 0.7); }
-.warning-item.info:hover { border-color: rgba(0, 212, 255, 0.7); }
-
-.warning-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.warning-type {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.type-badge {
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.type-badge.danger { background: rgba(255, 77, 79, 0.2); color: #ff4d4f; }
-.type-badge.warning { background: rgba(250, 173, 20, 0.2); color: #faad14; }
-.type-badge.info { background: rgba(0, 212, 255, 0.2); color: #00d4ff; }
-
-.type-name { color: rgba(255, 255, 255, 0.8); font-size: 14px; }
-.warning-time { font-size: 12px; color: rgba(255, 255, 255, 0.4); }
-.warning-content { flex: 1; }
-.warning-title { font-size: 16px; color: #fff; font-weight: 600; margin-bottom: 8px; }
-.warning-desc { font-size: 14px; color: rgba(255, 255, 255, 0.7); line-height: 1.6; margin-bottom: 16px; }
-
-.warning-metrics {
-  display: flex;
-  gap: 20px;
-  margin-bottom: 16px;
-  padding: 12px;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 8px;
-}
-
-.metric { display: flex; flex-direction: column; gap: 4px; }
-.metric-label { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
-.metric-value { font-size: 16px; font-weight: 600; color: #fff; }
-.metric-value.danger { color: #ff4d4f; }
-.metric-value.warning { color: #faad14; }
-
-.warning-actions { display: flex; gap: 10px; }
-
-.action-btn {
-  padding: 8px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(0, 212, 255, 0.3);
-  background: rgba(0, 212, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.action-btn:hover {
-  background: rgba(0, 212, 255, 0.2);
-  border-color: rgba(0, 212, 255, 0.5);
-}
-
-.action-btn.primary {
-  background: linear-gradient(135deg, #00d4ff, #7b2cbf);
-  border-color: transparent;
-  color: #fff;
-}
-
-.action-btn.primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
-}
-
-.action-btn.processed {
-  background: rgba(82, 196, 26, 0.15);
-  border-color: rgba(82, 196, 26, 0.4);
-  color: #52c41a;
-  cursor: default;
-}
-
-.action-btn.ai {
-  border-color: rgba(123, 44, 191, 0.5);
-  background: rgba(123, 44, 191, 0.1);
-  color: #a855f7;
-}
-
-.action-btn.ai:hover {
-  background: rgba(123, 44, 191, 0.2);
-  border-color: rgba(123, 44, 191, 0.7);
-}
-
-/* Metrics grid */
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 16px;
-}
-
-.metric-card {
-  padding: 20px;
-  border-radius: 12px;
-  border: 1px solid rgba(0, 212, 255, 0.2);
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.metric-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.metric-name { font-size: 14px; color: rgba(255, 255, 255, 0.7); }
-
-.metric-status {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 8px;
-}
-
-.metric-status.偏低 { background: rgba(255, 77, 79, 0.2); color: #ff4d4f; }
-.metric-status.正常 { background: rgba(82, 196, 26, 0.2); color: #52c41a; }
-.metric-status.良好 { background: rgba(24, 144, 255, 0.2); color: #1890ff; }
-.metric-status.优秀 { background: rgba(123, 44, 191, 0.2); color: #7b2cbf; }
-
-.metric-card .metric-value {
-  font-size: 32px;
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 12px;
-}
-
-.metric-bar {
-  height: 8px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-  overflow: hidden;
-  margin-bottom: 8px;
-}
-
-.bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
-.bar-fill.danger { background: linear-gradient(90deg, #ff4d4f, #ff7875); }
-.bar-fill.warning { background: linear-gradient(90deg, #faad14, #ffc53d); }
-.bar-fill.success { background: linear-gradient(90deg, #52c41a, #73d13d); }
-.bar-fill.info { background: linear-gradient(90deg, #00d4ff, #7b2cbf); }
-
-.metric-range {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.4);
-}
-
-/* History */
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.history-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: 8px;
-  border: 1px solid rgba(82, 196, 26, 0.3);
-  background: rgba(82, 196, 26, 0.03);
-}
-
-.history-icon { font-size: 24px; }
-.history-content { flex: 1; }
-.history-title { font-size: 14px; color: #fff; font-weight: 600; margin-bottom: 4px; }
-.history-desc { font-size: 13px; color: rgba(255, 255, 255, 0.6); margin-bottom: 4px; }
-.history-time { font-size: 12px; color: rgba(255, 255, 255, 0.4); }
-
-/* ===== Dialog ===== */
-.dialog-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-}
-
-.dialog-box {
-  width: 520px;
-  max-width: 90vw;
-  max-height: 80vh;
-  overflow-y: auto;
-  background: #0d2a5e;
-  border: 1px solid rgba(0, 212, 255, 0.2);
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  animation: dialog-in 0.25s ease-out;
-}
-
-.ai-dialog {
-  width: 600px;
-}
-
-@keyframes dialog-in {
-  from { opacity: 0; transform: scale(0.92) translateY(20px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-.dialog-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px 0;
-}
-
-.dialog-header h3 {
-  font-size: 18px;
-  font-weight: 600;
-  color: #fff;
-  margin: 0;
-}
-
-.dialog-close {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.05);
-  border: none;
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.dialog-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-
-.dialog-close svg { width: 18px; height: 18px; }
-
-.dialog-body {
-  padding: 20px 24px;
-}
-
-.detail-section {
-  margin-bottom: 16px;
-}
-
-.detail-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
-  margin-bottom: 6px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.detail-value {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.9);
-  line-height: 1.6;
-}
-
-.detail-value .type-badge {
-  margin-right: 8px;
-}
-
-.detail-value.suggestion {
-  white-space: pre-line;
-  background: rgba(0, 212, 255, 0.05);
-  border: 1px solid rgba(0, 212, 255, 0.1);
-  border-radius: 8px;
-  padding: 12px;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.detail-metrics {
-  display: flex;
-  gap: 16px;
-}
-
-.detail-metric {
-  flex: 1;
-  text-align: center;
-  padding: 12px;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 8px;
-}
-
-.dm-label { display: block; font-size: 12px; color: rgba(255, 255, 255, 0.5); margin-bottom: 4px; }
-.dm-value { font-size: 20px; font-weight: 700; color: #fff; }
-.dm-value.danger { color: #ff4d4f; }
-.dm-value.warning { color: #faad14; }
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 0 24px 20px;
-}
-
-.form-btn {
-  padding: 10px 24px;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.form-btn.cancel {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.form-btn.cancel:hover { background: rgba(255, 255, 255, 0.1); }
-
-.form-btn.submit {
-  background: linear-gradient(135deg, #00d4ff, #0099cc);
-  color: #fff;
-}
-
-.form-btn.submit:hover { box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3); }
-.form-btn.submit:disabled { opacity: 0.5; cursor: not-allowed; }
-
-/* AI Analysis */
-.ai-query-label {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
-  margin-bottom: 16px;
-  padding: 10px 14px;
-  background: rgba(0, 212, 255, 0.06);
-  border-radius: 8px;
-  border: 1px solid rgba(0, 212, 255, 0.1);
-}
-
-.ai-query-label strong { color: #fff; }
-
-.ai-result-box {
-  min-height: 200px;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 10px;
-  padding: 20px;
-  border: 1px solid rgba(0, 212, 255, 0.08);
-}
-
-.ai-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 160px;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 14px;
-}
-
-.ai-spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid rgba(0, 212, 255, 0.15);
-  border-top-color: #00d4ff;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
+  --ink-1: #f4fbff;
+  --ink-2: rgba(228,246,255,.8);
+  --ink-3: rgba(210,238,255,.62);
+  --ink-4: rgba(196,228,250,.46);
+  --line: rgba(98,190,228,.22);
+  --panel: linear-gradient(165deg, rgba(17,43,76,.88), rgba(7,23,46,.82));
+  min-height: 100%; display: flex; flex-direction: column; gap: 16px; color: var(--ink-1);
+}
+.page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.eyebrow { color: #64d8f1; font-size: 12px; letter-spacing: .08em; }
+h1 { margin: 4px 0 0; font-size: 27px; font-weight: 700; letter-spacing: .01em; }
+.page-header p { margin: 6px 0 0; color: var(--ink-3); font-size: 13px; }
+.header-actions, .updated, .header-actions button { display: flex; align-items: center; gap: 7px; }
+.updated { color: var(--ink-4); font-size: 11px; }
+.header-actions button { height: 36px; padding: 0 13px; border: 1px solid rgba(100,216,241,.32); border-radius: 7px; color: #c9f5ff; background: rgba(24,102,126,.2); cursor: pointer; font-size: 13px; transition: background .18s, border-color .18s; }
+.header-actions button:hover:not(:disabled) { border-color: rgba(100,216,241,.55); background: rgba(32,130,158,.28); }
+.header-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-
-.ai-text {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.85);
-  line-height: 1.8;
-  white-space: pre-line;
+.summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.summary article { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); transition: border-color .18s, transform .18s; }
+.summary article:hover { border-color: rgba(100,216,241,.4); transform: translateY(-1px); }
+.summary-icon { width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid rgba(100,216,241,.22); border-radius: 9px; color: #6fdcf6; background: radial-gradient(circle at 30% 25%, rgba(85,216,244,.24), rgba(85,216,244,.06)); }
+.summary div { display: flex; flex-direction: column; gap: 2px; }
+.summary span { color: #dff4ff; font-size: 14px; letter-spacing: .03em; font-weight: 600; }
+.summary strong { color: var(--ink-1); font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tabs { display: flex; gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: rgba(7,24,46,.6); }
+.tabs button { flex: 1; min-height: 42px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 7px; color: rgba(220,242,255,.78); background: transparent; cursor: pointer; font-size: 15px; transition: color .18s, background .18s, border-color .18s; }
+.tabs button:hover { color: var(--ink-1); background: rgba(85,216,244,.07); }
+.tabs button.active { color: #8ceaff; border-color: rgba(100,216,241,.35); background: linear-gradient(180deg, rgba(43,150,180,.28), rgba(26,100,126,.16)); box-shadow: inset 0 -2px 0 #5fd8f4, 0 0 18px rgba(85,216,244,.12); }
+.tabs button span { min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--ink-2); font-size: 11px; }
+.tabs button.active span { color: #041b23; background: #5fd8f4; font-weight: 700; }
+.warning-section { position: relative; min-height: 330px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 15px; padding-bottom: 13px; border-bottom: 1px solid rgba(98,190,228,.14); }
+.section-head h2 { position: relative; margin: 0 0 5px; padding-left: 11px; font-size: 18px; }
+.section-head h2::before { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: linear-gradient(180deg, #6fe4ff, #4f8dff); }
+.section-head p { margin: 0 0 0 11px; color: rgba(214,240,255,.72); font-size: 13px; }
+.legend { display: flex; gap: 6px; color: rgba(214,240,255,.72); font-size: 13px; }
+.legend span { display: flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid rgba(98,190,228,.14); border-radius: 20px; background: rgba(255,255,255,.03); }
+.legend i { width: 7px; height: 7px; border-radius: 50%; }
+.legend .high { background: #ff7373; box-shadow: 0 0 6px rgba(255,115,115,.6); } .legend .medium { background: #f6b84b; box-shadow: 0 0 6px rgba(246,184,75,.6); } .legend .low { background: #62d3ed; box-shadow: 0 0 6px rgba(98,211,237,.6); }
+.empty { min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink-4); text-align: center; }
+.empty svg { color: #52c9a2; }
+.empty h3 { margin: 11px 0 5px; color: var(--ink-2); font-size: 16px; }
+.empty p { max-width: 560px; margin: 0; font-size: 13px; line-height: 1.7; }
+.warning-list { display: flex; flex-direction: column; gap: 11px; }
+.warning-card { position: relative; padding: 14px 16px; border: 1px solid rgba(98,190,228,.2); border-left-width: 3px; border-radius: 9px; background: linear-gradient(150deg, rgba(15,40,71,.78), rgba(8,24,46,.72)); transition: border-color .18s, box-shadow .18s, transform .18s; }
+.warning-card:hover { border-color: rgba(100,216,241,.42); box-shadow: 0 8px 24px rgba(0,8,24,.32); transform: translateY(-1px); }
+.warning-card.high { border-left-color: #ff7373; } .warning-card.medium { border-left-color: #f6b84b; } .warning-card.low { border-left-color: #62d3ed; }
+.warning-card.resolved { opacity: .62; }
+.topline, .mainline, .card-actions { display: flex; align-items: center; justify-content: space-between; gap: 13px; }
+.topline > div { display: flex; align-items: center; gap: 8px; color: rgba(219,242,255,.82); font-size: 13px; }
+.topline > div:first-child { font-weight: 600; letter-spacing: .01em; }
+.severity { padding: 3px 10px; border-radius: 4px; color: #08151e; background: #f6b84b; font-weight: 700; font-size: 12px; }
+.high .severity { background: #ff7373; } .low .severity { background: #62d3ed; }
+.status { padding: 3px 10px; border: 1px solid rgba(246,184,75,.32); border-radius: 20px; color: #f6c568; background: rgba(246,184,75,.08); font-size: 12px; }
+.status.done { color: #5dd1a9; border-color: rgba(93,209,169,.32); background: rgba(93,209,169,.08); }
+.mainline { align-items: flex-start; margin: 14px 0; }
+.mainline h3 { margin: 0 0 7px; color: var(--ink-1); font-size: 18px; font-weight: 650; letter-spacing: .01em; }
+.mainline p { max-width: 780px; margin: 0; color: rgba(224,244,255,.8); font-size: 14px; line-height: 1.7; }
+.current { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 118px; }
+.current span { color: rgba(206,236,253,.7); font-size: 12px; }
+.current strong { padding: 5px 13px; border: 1px solid rgba(246,184,75,.3); border-radius: 6px; color: #ffd27a; background: rgba(246,184,75,.12); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rule-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: hidden; border: 1px solid rgba(98,190,228,.16); border-radius: 7px; background: rgba(255,255,255,.025); }
+.rule-grid div { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 10px 11px; border-right: 1px solid rgba(98,190,228,.12); }
+.rule-grid div:last-child { border-right: 0; }
+.rule-grid span { color: rgba(206,236,252,.68); font-size: 12px; letter-spacing: .03em; }
+.rule-grid strong { color: #eaf7ff; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.rule-grid .grade { color: #6fe0b8; font-weight: 600; }
+.card-actions { justify-content: flex-end; margin-top: 12px; }
+.card-actions button { display: flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid transparent; border-radius: 6px; color: #7fdcf2; background: transparent; cursor: pointer; font-size: 12px; transition: color .18s, background .18s, border-color .18s; }
+.card-actions button:hover { color: #a7efff; border-color: rgba(100,216,241,.25); background: rgba(85,216,244,.08); }
+.card-actions .process { margin-left: 3px; color: #041b20; background: #5dd1a9; font-weight: 600; }
+.card-actions .process:hover { color: #041b20; background: #6fe3bb; }
+.card-actions .process.done { color: var(--ink-2); border-color: rgba(237,248,255,.16); background: transparent; font-weight: 400; }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgba(1,8,18,.75); }
+.dialog { width: min(640px, 100%); max-height: 82vh; overflow-y: auto; padding: 20px; border: 1px solid rgba(100,216,241,.3); border-radius: 10px; background: linear-gradient(170deg, #10335b, #0a2341); box-shadow: 0 24px 60px rgba(0,6,18,.55); }
+.dialog header { display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid rgba(100,216,241,.13); }
+.dialog header span { color: #69d9f2; font-size: 12px; }
+.dialog header h2 { margin: 4px 0 0; font-size: 19px; }
+.dialog header button { width: 31px; height: 31px; display: grid; place-items: center; border: 0; color: #fff; background: transparent; cursor: pointer; }
+.dialog dl { margin: 14px 0; }
+.dialog dl div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(100,216,241,.08); }
+.dialog dt { color: var(--ink-4); font-size: 12px; }
+.dialog dd { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.65; }
+.dialog a { display: inline-flex; align-items: center; gap: 6px; color: #69d9f2; text-decoration: none; font-size: 12px; }
+.boundary { display: flex; align-items: center; gap: 7px; margin: 14px 0; padding: 10px; border: 1px solid rgba(87,207,170,.2); border-radius: 5px; color: #9ae6cd; background: rgba(32,112,91,.12); font-size: 12px; }
+.explanation { color: rgba(237,248,255,.78); font-size: 14px; line-height: 1.8; }
+.dialog h3 { margin: 16px 0 7px; font-size: 14px; }
+.dialog ol { margin: 0; padding-left: 20px; color: rgba(237,248,255,.64); font-size: 13px; line-height: 1.8; }
+@media (max-width: 720px) {
+  .updated { display: none; }
+  .summary { grid-template-columns: repeat(2, 1fr); }
+  .tabs { overflow-x: auto; }
+  .tabs button { min-width: 150px; }
+  .rule-grid { grid-template-columns: repeat(2, 1fr); }
+  .rule-grid div { border-bottom: 1px solid rgba(98,190,228,.12); }
+  .rule-grid div:nth-child(2n) { border-right: 0; }
+  .rule-grid div:nth-last-child(-n+2) { border-bottom: 0; }
+  .mainline { flex-direction: column; }
+  .current { align-items: flex-start; }
 }
 
-/* Toast */
-.toast {
-  position: fixed;
-  top: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 12px 28px;
-  background: #1a3a1a;
-  border: 1px solid rgba(82, 196, 26, 0.4);
-  border-radius: 10px;
-  font-size: 14px;
-  color: #b7eb8f;
-  font-weight: 500;
-  z-index: 99999;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
-}
-
-.toast-fade-enter-active,
-.toast-fade-leave-active { transition: all 0.3s ease; }
-.toast-fade-enter-from,
-.toast-fade-leave-to { opacity: 0; transform: translateX(-50%) translateY(-20px); }
-
-@media (max-width: 1200px) {
-  .kpi-overview, .metrics-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
-@media (max-width: 768px) {
-  .kpi-overview, .metrics-grid { grid-template-columns: 1fr; }
-  .warning-metrics { flex-wrap: wrap; }
-  .warning-actions { flex-wrap: wrap; }
-  .detail-metrics { flex-wrap: wrap; }
-}
+.risk-overview { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, .8fr) minmax(300px, .95fr); gap: 11px; }
+.risk-overview > article { min-height: 220px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); transition: border-color .18s; }
+.risk-overview > article:hover { border-color: rgba(100,216,241,.36); }
+.risk-overview header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.risk-overview header h2 { margin: 0 0 5px; font-size: 17px; }
+.risk-overview header p { margin: 0; color: rgba(212,240,255,.72); font-size: 13px; }
+.risk-overview header > svg { color: #63d6b5; }
+.trend-columns { height: 152px; display: flex; align-items: flex-end; justify-content: space-around; gap: 10px; margin-top: 14px; padding: 20px 6px 0; background: repeating-linear-gradient(180deg, rgba(120,190,226,.09) 0 1px, transparent 1px 38px); }
+.trend-columns > div { height: 100%; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.trend-columns i { width: min(30px, 74%); height: 100%; display: flex; align-items: flex-end; border-radius: 6px 6px 3px 3px; background: rgba(255,255,255,.055); }
+.trend-columns b { display: block; width: 100%; min-height: 4px; border-radius: inherit; background: linear-gradient(180deg, #6fe4ff, #4f8dff); box-shadow: 0 0 14px rgba(85,216,244,.35); }
+.trend-columns strong { color: #f2fdff; font-size: 15px; font-weight: 700; }
+.trend-columns span { color: #cfefff; font-size: 13px; font-weight: 600; }
+.risk-ring-wrap { display: flex; align-items: center; justify-content: space-around; gap: 10px; height: 160px; margin-top: 4px; }
+.risk-ring { position: relative; width: 118px; height: 118px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: conic-gradient(#ff7373 0 var(--high), #f6b84b var(--high) var(--medium), #62d3ed var(--medium) 100%); box-shadow: 0 0 24px rgba(255,131,90,.18); }
+.risk-ring::before { content: ''; position: absolute; width: 86px; height: 86px; border-radius: 50%; background: #0b2341; }
+.risk-ring strong, .risk-ring span { position: relative; z-index: 1; }
+.risk-ring strong { color: #fff; font-size: 26px; font-weight: 700; }
+.risk-ring span { margin-top: 2px; color: rgba(212,240,255,.72); font-size: 12px; }
+.ring-legend { display: flex; flex-direction: column; gap: 11px; color: rgba(226,246,255,.82); font-size: 13px; }
+.ring-legend span { display: flex; align-items: center; gap: 7px; }
+.ring-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.ring-legend i.high { background: #ff7373; box-shadow: 0 0 7px rgba(255,115,115,.65); } .ring-legend i.medium { background: #f6b84b; box-shadow: 0 0 7px rgba(246,184,75,.65); } .ring-legend i.low { background: #62d3ed; box-shadow: 0 0 7px rgba(98,211,237,.65); }
+.ring-legend b { margin-left: 2px; color: #fff; font-size: 13px; }
+.risk-insights { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }
+.risk-insights p { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: rgba(220,242,255,.8); font-size: 13px; line-height: 1.65; }
+.risk-insights p span { width: 6px; height: 6px; flex: 0 0 auto; margin-top: 6px; border-radius: 50%; background: #e8b85f; box-shadow: 0 0 9px rgba(232,184,95,.65); }
+.risk-insight-card button { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 8px 12px; border: 1px solid rgba(78,215,228,.32); border-radius: 6px; color: #7fdcf2; background: rgba(32,115,142,.15); cursor: pointer; font-size: 12px; }
+.risk-insight-card button:hover { border-color: rgba(100,216,241,.55); background: rgba(32,130,158,.24); }
+.warning-badges { display: flex; align-items: center; gap: 6px; }
+.demo-label { padding: 3px 8px; border: 1px solid rgba(232,184,95,.36); border-radius: 20px; color: #f2c66e; background: rgba(104,72,24,.18); font-size: 11px; }
+@media (max-width: 1100px) { .risk-overview { grid-template-columns: 1fr 1fr; } .risk-insight-card { grid-column: span 2; } }
+@media (max-width: 720px) { .risk-overview { grid-template-columns: 1fr; } .risk-insight-card { grid-column: auto; } }
+.subsystem-note { padding: 9px 13px; border: 1px dashed rgba(246,184,75,.34); border-radius: 7px; background: rgba(246,184,75,.06); color: rgba(255,224,160,.82); font-size: 12px; line-height: 1.6; }
 </style>

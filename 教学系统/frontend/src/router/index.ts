@@ -16,7 +16,6 @@ import TeacherManage from '../views/teacher/TeacherManage.vue'
 import StudentManage from '../views/student/StudentManage.vue'
 import ExamManage from '../views/exam/ExamManage.vue'
 import TeachingAnalysis from '../views/analysis/TeachingAnalysis.vue'
-import WarningCenter from '../views/dashboard/WarningCenter.vue'
 import TeacherWorkbench from '../views/teacher/TeacherWorkbench.vue'
 import TeacherCourses from '../views/teacher/TeacherCourses.vue'
 import TeacherClasses from '../views/teacher/TeacherClasses.vue'
@@ -125,7 +124,8 @@ const routes = [
       {
         path: 'dashboard/warning',
         name: 'warning',
-        component: WarningCenter,
+        // TEACHING_WARNING_UNIFY_V1: preserve legacy URL, not legacy data
+        redirect: { name: 'ai-warning', hash: '#ai-risk-zone' },
         meta: { roles: MANAGEMENT_ROLES },
       },
     ],

@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
-// 演示账号：角色是学院真实存在的岗位，账号与密码是本平台演示用的，
-// 不使用任何真实教师的账号信息；岗位职责展示见登录页“官网岗位对照”。
+// 主门户演示账号数据库。正式 SSO 接入后由后端账号服务替换；当前仅在浏览器本地持久化。
 const MOCK_USERS = [
   {
     id: 1,
@@ -11,7 +10,8 @@ const MOCK_USERS = [
     role: 'dean',
     roleName: '院长',
     avatar: '👔',
-    name: '院长（演示）',
+    name: '马奔',
+    realName: '马奔',
     college: '政治学与公共管理学院',
     email: 'dean@demo.local',
     office: '学院办公楼',
@@ -25,7 +25,9 @@ const MOCK_USERS = [
     role: 'admin',
     roleName: '系统管理员',
     avatar: '👨‍💼',
-    name: '系统管理员（演示）',
+    name: '宋江曼',
+    realName: '宋江曼',
+    studentId: '202300272172',
     college: '信息化中心',
     email: 'admin@demo.local',
     office: '信息中心',
@@ -39,7 +41,8 @@ const MOCK_USERS = [
     role: 'jw',
     roleName: '教务教师',
     avatar: '👨‍🏫',
-    name: '教务教师（演示）',
+    name: '教务教师',
+    realName: '教务教师',
     college: '教务处',
     email: 'jw@demo.local',
     office: '教务处',
@@ -53,7 +56,8 @@ const MOCK_USERS = [
     role: 'ky',
     roleName: '科研教师',
     avatar: '🔬',
-    name: '科研教师（演示）',
+    name: '科研教师',
+    realName: '科研教师',
     college: '科研管理办公室',
     email: 'ky@demo.local',
     office: '科研楼',
@@ -67,7 +71,8 @@ const MOCK_USERS = [
     role: 'rs',
     roleName: '人事教师',
     avatar: '👩‍💼',
-    name: '人事教师（演示）',
+    name: '人事教师',
+    realName: '人事教师',
     college: '人事处',
     email: 'rs@demo.local',
     office: '人事处',
@@ -81,7 +86,8 @@ const MOCK_USERS = [
     role: 'yjs',
     roleName: '研究生教师',
     avatar: '🎓',
-    name: '研究生教师（演示）',
+    name: '研究生教师',
+    realName: '研究生教师',
     college: '研究生管理办公室',
     email: 'yjs@demo.local',
     office: '研究生院',
@@ -95,7 +101,8 @@ const MOCK_USERS = [
     role: 'student',
     roleName: '学生',
     avatar: '🎒',
-    name: '学生（演示）',
+    name: '学生',
+    realName: '学生',
     college: '政治学与公共管理学院',
     email: 'student@demo.local',
     office: '学生公寓',
@@ -111,14 +118,38 @@ const MOCK_USERS = [
   }
 ]
 
+const ACCOUNT_STORAGE_KEY = 'zhengguan_portal_accounts_v1'
+
+const readAccounts = () => {
+  let saved = {}
+  try {
+    saved = JSON.parse(localStorage.getItem(ACCOUNT_STORAGE_KEY) || '{}') || {}
+  } catch {
+    saved = {}
+  }
+  return MOCK_USERS.map(user => ({ ...user, ...(saved[user.username] || {}) }))
+}
+
+const writeAccount = (username, changes) => {
+  let saved = {}
+  try {
+    saved = JSON.parse(localStorage.getItem(ACCOUNT_STORAGE_KEY) || '{}') || {}
+  } catch {
+    saved = {}
+  }
+  saved[username] = { ...(saved[username] || {}), ...changes }
+  localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(saved))
+}
+
 const MENU_CONFIG = [
   { path: '/dashboard', title: '综合概览', icon: '🏠', roles: ['dean', 'admin', 'jw', 'ky', 'rs', 'yjs', 'student'] },
   { path: '/teaching', title: '教学管理', icon: '📚', roles: ['dean', 'admin', 'jw'] },
   { path: '/research', title: '科研管理', icon: '🔬', roles: ['dean', 'admin', 'ky'] },
   { path: '/hr', title: '人事系统', icon: '🏢', roles: ['dean', 'admin', 'rs'] },
   { path: '/graduate', title: '研究生管理', icon: '🎓', roles: ['dean', 'admin', 'yjs'] },
+  { path: '/knowledge', title: '知识库问答', icon: '🧠', roles: ['dean', 'admin', 'jw', 'ky', 'rs', 'yjs', 'student'] },
   { path: '/warning', title: '智能预警', icon: '⚠️', roles: ['dean', 'admin'] },
-  { path: '/portrait', title: '师生画像', icon: '👤', roles: ['dean', 'admin', 'rs'] },
+  { path: '/portrait', title: '师生画像', icon: '👤', roles: ['dean', 'admin', 'jw', 'ky', 'rs', 'yjs', 'student'] },
   { path: '/wordcloud', title: '词云分析', icon: '☁️', roles: ['dean', 'admin', 'ky'] },
   { path: '/treehole', title: '校园树洞', icon: '💭', roles: ['dean', 'admin', 'jw', 'ky', 'rs', 'yjs', 'student'] }
 ]
@@ -171,7 +202,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const login = async (credentials) => {
-    const user = MOCK_USERS.find(
+    const user = readAccounts().find(
       u => u.username === credentials.username && u.password === credentials.password
     )
 
@@ -190,13 +221,16 @@ export const useAuthStore = defineStore('auth', () => {
       roleName: user.roleName,
       avatar: user.avatar,
       name: user.name,
+      realName: user.realName || user.name,
+      studentId: user.studentId,
       college: user.college,
       email: user.email,
+      phone: user.phone,
       office: user.office,
+      dormitory: user.dormitory,
       joinDate: user.joinDate,
       dutyKey: user.dutyKey,
       isDemoAccount: true,
-      studentId: user.studentId,
       major: user.major,
       grade: user.grade,
       enrollmentDate: user.enrollmentDate,
@@ -228,7 +262,19 @@ export const useAuthStore = defineStore('auth', () => {
 
     if (savedToken && savedUserInfo && savedExpire && Date.now() <= savedExpire) {
       token.value = savedToken
-      userInfo.value = JSON.parse(savedUserInfo)
+      const saved = JSON.parse(savedUserInfo)
+      const account = readAccounts().find(item => item.username === saved.username)
+      userInfo.value = account ? {
+        ...saved,
+        name: account.name,
+        realName: account.realName || account.name,
+        studentId: account.studentId || saved.studentId,
+        email: account.email || saved.email,
+        phone: account.phone || saved.phone,
+        office: account.office || saved.office,
+        dormitory: account.dormitory || saved.dormitory
+      } : saved
+      localStorage.setItem('userInfo', JSON.stringify(userInfo.value))
       expireAt.value = savedExpire
     } else if (savedToken || savedUserInfo) {
       // 过期或数据不完整：直接清掉，避免半登录态
@@ -238,7 +284,21 @@ export const useAuthStore = defineStore('auth', () => {
 
   const updateUserInfo = (updated) => {
     userInfo.value = updated
+    if (updated?.username) writeAccount(updated.username, {
+      name: updated.name,
+      realName: updated.realName || updated.name,
+      email: updated.email,
+      phone: updated.phone,
+      office: updated.office,
+      dormitory: updated.dormitory
+    })
     localStorage.setItem('userInfo', JSON.stringify(updated))
+  }
+
+  const changePassword = ({ current, next }) => {
+    const account = readAccounts().find(item => item.username === userInfo.value?.username)
+    if (!account || account.password !== current) throw new Error('当前密码不正确')
+    writeAccount(account.username, { password: next })
   }
 
   return {
@@ -255,6 +315,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     checkAuth,
-    updateUserInfo
+    updateUserInfo,
+    changePassword
   }
 })

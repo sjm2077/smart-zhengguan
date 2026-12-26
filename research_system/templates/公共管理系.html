@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -699,7 +699,7 @@ body {
     <link rel="stylesheet" href="/static/css/research-dept-drilldown-v1.css?v=20261123-dd1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
     <link rel="stylesheet" href="/static/css/research-dept-viz-v2.css?v=20261123-v2">
-    <script src="/static/js/research-dept-demo-data-v1.js?v=20261124-demo1"></script>
+<link rel="stylesheet" href="/static/css/research-shell-v1.css?v=2">
 </head>
 <body class="dept-viz-v2">
     <div class="top-nav">
@@ -721,46 +721,7 @@ body {
     
 
     <div class="container">
-        <div class="sidebar">
-    <div class="menu-item" onclick="location.href='/'">
-        <i class="fa fa-dashboard"></i> 科研总览
-    </div>
-            <div class="menu-item" onclick="location.href='/research-query/'">
-                <i class="fa fa-search"></i> 综合查询
-            </div>
-
-    <div class="menu-item" onclick="location.href='/project/'">
-        <i class="fa fa-folder-open"></i> 科研项目
-    </div>
-    <div class="menu-item" onclick="location.href='/fund/'">
-        <i class="fa fa-money"></i> 科研经费
-    </div>
-    <div class="menu-item" onclick="location.href='/achievement/'">
-        <i class="fa fa-trophy"></i> 科研成果
-    </div>
-    <div class="menu-item" onclick="goToSmartAnalysis()">
-        <i class="fa fa-lightbulb-o"></i> 智能分析
-    </div>
-
-    <div class="menu-item active" onclick="toggleSubmenu(this)">
-        <i class="fa fa-book"></i> 学科分析
-        <i class="fa fa-angle-down rotate"></i>
-    </div>
-    <div class="submenu open">
-        <div class="menu-item" onclick="location.href='/dept/science/'">
-            <i class="fa fa-angle-right"></i> 科学社会主义系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/political/'">
-            <i class="fa fa-angle-right"></i> 政治学系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/international/'">
-            <i class="fa fa-angle-right"></i> 国际政治系
-        </div>
-        <div class="menu-item active" onclick="location.href='/dept/public/'">
-            <i class="fa fa-angle-right"></i> 公共管理系
-        </div>
-    </div>
-</div>
+        {% include "includes/research_sidebar.html" %}
 
         <div class="content">
             <div class="page-title">
@@ -770,9 +731,9 @@ body {
             <div class="grid-three">
     <div class="stat-card"><div class="icon"><i class="fa fa-building-o"></i></div><div class="num" id="govProjects">--</div><div class="label">在研横向项目</div></div>
     <div class="stat-card"><div class="icon"><i class="fa fa-line-chart"></i></div><div class="num" id="totalFund">--</div><div class="label">科研总经费(万元)</div></div>
-    <div class="stat-card"><div class="icon"><i class="fa fa-file-text-o"></i></div><div class="num" id="coreAchievements">--</div><div class="label">核心期刊成果总量</div></div>
+    <div class="stat-card"><div class="icon"><i class="fa fa-file-text-o"></i></div><div class="num" id="coreAchievements">--</div><div class="label">期刊论文收录量</div></div>
     <div class="stat-card"><div class="icon"><i class="fa fa-laptop"></i></div><div class="num" id="digitalGovProjects">--</div><div class="label">数字政务相关课题</div></div>
-    <div class="stat-card"><div class="icon"><i class="fa fa-users"></i></div><div class="num" id="communityGrowth">--</div><div class="label">年度社区治理项目增速</div></div>
+    <div class="stat-card"><div class="icon"><i class="fa fa-users"></i></div><div class="num" id="communityGrowth">--</div><div class="label">社区治理项目立项同比</div></div>
     <div class="stat-card"><div class="icon"><i class="fa fa-shield"></i></div><div class="num" id="emergencyProjects">--</div><div class="label">应急管理研究项目</div></div>
 </div>
 
@@ -805,23 +766,23 @@ body {
 
             <div class="combined-card">
                 <div class="radar-section">
-                    <div class="card-title"><i class="fa fa-radar"></i> 公共管理六大研究方向相对活跃度评级</div>
-                    <div id="radarChart" style="width:100%;height:320px;"></div>
+                    <div class="card-title"><i class="fa fa-radar"></i> 公共管理六大研究方向覆盖率</div>
+                    <div id="radarChart" style="width:100%;height:450px;"></div>
                 </div>
                 <div class="analysis-section">
                     <div class="card-title"><i class="fa fa-lightbulb-o"></i> 智能分析解读</div>
                     <div class="ai-panel">
                         <h4><i class="fa fa-star"></i> 年度分析</h4>
                         <div class="ai-item">
-                            <span class="ai-label">综合评级</span>
+                            <span class="ai-label">主要方向</span>
                             <span class="ai-content" id="ai-summary">数字治理、社区治理两大方向表现突出，实力领先。</span>
                         </div>
                         <div class="ai-item">
-                            <span class="ai-label">发展短板</span>
+                            <span class="ai-label">方向差异</span>
                             <span class="ai-content" id="ai-weak">政府改革方向得分相对较低，需重点补强。</span>
                         </div>
                         <div class="ai-item">
-                            <span class="ai-label">优势建议</span>
+                            <span class="ai-label">数据解读</span>
                             <span class="ai-content" id="ai-suggest">可围绕数字治理与社区治理打造特色交叉研究方向。</span>
                         </div>
                     </div>
@@ -885,7 +846,7 @@ body {
             </div>
 
             <div class="card" style="margin-bottom:0;">
-                <div class="card-title"><i class="fa fa-tasks"></i> 政府合作与在研项目进度</div>
+                <div class="card-title"><i class="fa fa-tasks"></i> 科研项目档案与进度</div>
                 <div class="table-wrap">
                     <table class="result-table">
                         <thead><tr><th>项目名称</th><th>负责人</th><th>项目类型</th><th>进度</th><th>状态</th></tr></thead>
@@ -897,7 +858,7 @@ body {
         </div>
     
 
-    <script src="/static/js/research-dept-viz-v2.js?v=20261123-v2"></script>
+    <script src="/static/js/research-dept-viz-v2.js?v=20261221-project-archive"></script>
 <script>
         let currentRole = localStorage.getItem('userRole') || 'admin';
         let lineTrendChart, barDirChart, pieSourceChart, radarChart, wordCloudChart, resultCompareChart;
@@ -944,21 +905,34 @@ body {
             icon.classList.toggle('rotate');
         }
 
-        async function loadAllData() {
+        let deptRequestSeq = 0;
+    const safeCell = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    async function loadAllData() {
+        const requestSeq = ++deptRequestSeq;
         const year = document.getElementById('year').value;
         const url = `/api/dept/public?year=${year}`;
         try {
             const res = await fetch(url);
             if (!res.ok) throw new Error(`请求失败：${res.status}`);
             const data = await res.json();
+                if (requestSeq !== deptRequestSeq) return;
+            const yearControl = document.getElementById('year');
+            if (yearControl && !yearControl.dataset.ready) {
+                const selected=yearControl.value;
+                yearControl.replaceChildren(new Option('全部年份','all'));
+                (data.available_years||[]).forEach(y=>yearControl.add(new Option(y,y)));
+                yearControl.value=[...yearControl.options].some(o=>o.value===selected)?selected:'all';
+                yearControl.dataset.ready='1';
+            }
+
 
             // 顶部卡片
-            document.getElementById('govProjects').innerText = data.stat_cards.gov_projects;
-            document.getElementById('totalFund').innerText = data.stat_cards.total_fund;
-            document.getElementById('coreAchievements').innerText = data.stat_cards.core_achievements;
-            document.getElementById('digitalGovProjects').innerText = data.stat_cards.digital_gov_projects;
-            document.getElementById('communityGrowth').innerText = data.stat_cards.community_growth == null ? '--' : ((data.stat_cards.community_growth >= 0 ? '+' : '') + data.stat_cards.community_growth + '%');
-            document.getElementById('emergencyProjects').innerText = data.stat_cards.emergency_projects;
+            ResearchDeptViz.statCard('govProjects',data,'gov_projects');
+            ResearchDeptViz.statCard('totalFund',data,'total_fund');
+            ResearchDeptViz.statCard('coreAchievements',data,'core_achievements');
+            ResearchDeptViz.statCard('digitalGovProjects',data,'digital_gov_projects');
+            ResearchDeptViz.statCard('communityGrowth',data,'community_growth');
+            ResearchDeptViz.statCard('emergencyProjects',data,'emergency_projects');
 
             // 经费走势折线图
             lineTrendChart.setOption({
@@ -979,7 +953,7 @@ body {
             ResearchDeptViz.pie(pieSourceChart, data.pie_data, '当前筛选范围暂无项目来源数据');
 
             // 雷达图
-            ResearchDeptViz.radarWithFrame(radarChart, data.directions, data.radar_values, '当前筛选范围暂无研究方向数据');
+            ResearchDeptViz.radarWithFrame(radarChart, data.directions, data.radar_values, '当前筛选范围暂无研究方向数据',data.direction_record_count);
 
             // 词云图
             ResearchDeptViz.wordCloud(wordCloudChart, data.wordcloud_data, '当前筛选范围暂无可提取研究主题');
@@ -1013,7 +987,7 @@ body {
             if (projBody) projBody.innerHTML = '';
             if (projBody && Array.isArray(data.projects_table) && data.projects_table.length) {
                 data.projects_table.forEach(proj => {
-                    projBody.insertAdjacentHTML('beforeend', `<tr><td>${proj.项目名称 ?? ''}</td><td>${proj.负责人 ?? ''}</td><td>${proj.项目类型 ?? ''}</td><td>${proj.进度 ?? ''}</td><td>${proj.状态 ?? ''}</td></tr>`);
+                    const tr=document.createElement('tr'); ['项目名称','负责人','项目类型','进度','状态'].forEach(key=>{const td=document.createElement('td');td.textContent=proj[key]??'';tr.appendChild(td);});projBody.appendChild(tr);
                 });
             } else if (projBody) {
                 projBody.innerHTML = '<tr><td colspan="5">暂无数据</td></tr>';
@@ -1052,6 +1026,7 @@ body {
 <script src="/static/js/search.js"></script>
     <script src="/static/js/research-dept-drilldown-v1.js?v=20261123-dd1"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
+<script src="/static/js/research-shell-v1.js?v=3"></script>
 </body>
 </html>
 

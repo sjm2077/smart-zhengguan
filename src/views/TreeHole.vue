@@ -2,7 +2,7 @@
   <div class="tree-hole">
     <div class="page-header">
       <h2>校园树洞</h2>
-      <p>匿名分享，自由发声，温暖互助</p>
+      <p>前台匿名展示，后台按账号归属；当前阶段内容仅保存在本设备</p>
     </div>
 
     <div class="tab-nav">
@@ -29,7 +29,12 @@
             v-model="newPost.content" 
             placeholder="今天心情如何？分享你的故事..."
             class="post-input"
+            maxlength="500"
           ></textarea>
+          <div class="input-status" :class="{ error: postNotice.type === 'error' }">
+            <span>{{ postNotice.text || '发布后仅显示匿名身份，账号 UID 不会公开。' }}</span>
+            <span>{{ newPost.content.length }}/500</span>
+          </div>
           <div class="mood-tags">
             <button 
               v-for="mood in moodTags" 
@@ -45,20 +50,33 @@
           </button>
         </div>
 
-        <div class="posts-list">
-          <div v-for="post in moodPosts" :key="post.id" class="post-card">
+        <section v-for="group in moodGroups" :key="group.key" class="content-group">
+          <div class="group-heading">
+            <div>
+              <h3>{{ group.title }}</h3>
+              <p>{{ group.description }}</p>
+            </div>
+            <span class="data-badge" :class="group.level">{{ group.levelLabel }}</span>
+          </div>
+          <div v-if="!group.items.length" class="group-empty">当前没有内容</div>
+          <div v-for="post in group.items" :key="post.id" class="post-card" :class="{ 'demo-card': post.demo }">
             <div class="post-header">
               <span class="avatar-mask">{{ post.avatar }}</span>
               <span class="post-time">{{ post.time }}</span>
               <span class="mood-badge" :class="post.moodType">{{ post.mood }}</span>
+              <span v-if="post.demo" class="demo-label">功能示例</span>
+              <div v-else-if="isOwner(post)" class="owner-actions">
+                <button @click="editPost(post)">编辑</button>
+                <button @click="deletePost(post)">删除</button>
+              </div>
             </div>
             <div class="post-content">{{ post.content }}</div>
             <div class="post-actions">
-              <button class="action-btn" @click="likePost(post)">
-                <span>❤️</span> {{ post.likes }}
+              <button class="action-btn" :class="{ selected: hasReaction(post, 'liked_by') }" @click="likePost(post)">
+                <span>❤️</span> {{ reactionCount(post, 'likes', 'liked_by') }}
               </button>
-              <button class="action-btn" @click="comfortPost(post)">
-                <span>🤗</span> {{ post.comforts }}
+              <button class="action-btn" :class="{ selected: hasReaction(post, 'comforted_by') }" @click="comfortPost(post)">
+                <span>🤗</span> {{ reactionCount(post, 'comforts', 'comforted_by') }}
               </button>
               <button class="action-btn" @click="showComments(post)">
                 <span>💬</span> {{ post.comments }}
@@ -68,6 +86,7 @@
               <div v-for="comment in post.commentList" :key="comment.id" class="comment-item">
                 <span class="comment-avatar">{{ comment.avatar }}</span>
                 <span class="comment-text">{{ comment.text }}</span>
+                <button v-if="comment.owner_uid === currentUid" class="comment-delete" @click="deleteComment(post, comment)">删除</button>
               </div>
               <input 
                 v-model="post.newComment" 
@@ -77,7 +96,7 @@
               />
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
       <!-- 吐槽好差评 -->
@@ -103,14 +122,14 @@
               <option value="library">图书馆</option>
               <option value="facility">设施</option>
             </select>
-            <input v-model="newReview.target" placeholder="评价对象（如：一食堂二楼）" class="publish-input" />
+            <input v-model="newReview.target" maxlength="80" placeholder="评价对象（如：一食堂二楼）" class="publish-input" />
           </div>
           <div class="publish-row">
             <div class="rating-picker">
               <span v-for="n in 5" :key="n" :class="['star-picker', { active: n <= newReview.rating }]" @click="newReview.rating = n">⭐</span>
             </div>
           </div>
-          <textarea v-model="newReview.content" placeholder="说说你的体验..." class="publish-textarea"></textarea>
+          <textarea v-model="newReview.content" maxlength="500" placeholder="说说你的体验..." class="publish-textarea"></textarea>
           <div class="publish-footer">
             <div class="tag-picker">
               <span v-for="tag in reviewTagOptions" :key="tag" :class="['pick-tag', { selected: newReview.tags.includes(tag) }]" @click="toggleReviewTag(tag)">{{ tag }}</span>
@@ -119,11 +138,21 @@
           </div>
         </div>
 
-        <div class="review-list">
-          <div v-for="review in filteredReviews" :key="review.id" class="review-card">
+        <section v-for="group in reviewGroups" :key="group.key" class="content-group">
+          <div class="group-heading">
+            <div><h3>{{ group.title }}</h3><p>{{ group.description }}</p></div>
+            <span class="data-badge" :class="group.level">{{ group.levelLabel }}</span>
+          </div>
+          <div v-if="!group.items.length" class="group-empty">当前没有内容</div>
+          <div v-for="review in group.items" :key="review.id" class="review-card" :class="{ 'demo-card': review.demo }">
             <div class="review-header">
               <span class="review-avatar">🎭</span>
               <span class="review-target">{{ review.target }}</span>
+              <span v-if="review.demo" class="demo-label">功能示例</span>
+              <div v-else-if="isOwner(review)" class="owner-actions">
+                <button @click="editReview(review)">编辑</button>
+                <button @click="deleteReview(review)">删除</button>
+              </div>
               <div class="rating-stars">
                 <span v-for="n in 5" :key="n" :class="['star', { filled: n <= review.rating }]">⭐</span>
               </div>
@@ -137,29 +166,41 @@
               <span class="review-likes">👍 {{ review.likes }}</span>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
       <!-- 暖心鼓励 -->
       <div v-if="activeTab === 'warm'" class="warm-section">
-        <div class="warm-wall">
-          <div v-for="item in warmItems" :key="item.id" class="warm-card" :class="item.type">
+        <section v-for="group in warmGroups" :key="group.key" class="content-group">
+          <div class="group-heading">
+            <div><h3>{{ group.title }}</h3><p>{{ group.description }}</p></div>
+            <span class="data-badge" :class="group.level">{{ group.levelLabel }}</span>
+          </div>
+          <div class="warm-wall">
+          <div v-for="item in group.items" :key="item.id" class="warm-card" :class="[item.type, { 'demo-card': item.demo }]">
             <div class="warm-content">
               <span class="warm-quote">"{{ item.quote }}"</span>
               <span class="warm-author">—— {{ item.author }}</span>
+            </div>
+            <span v-if="item.demo" class="demo-label">功能示例</span>
+            <div v-else-if="isOwner(item)" class="owner-actions warm-owner">
+              <button @click="editWarm(item)">编辑</button>
+              <button @click="deleteWarm(item)">删除</button>
             </div>
             <div class="warm-stats">
               <span>🔥 {{ item.fires }}</span>
               <span>🌈 {{ item.rainbows }}</span>
             </div>
           </div>
-        </div>
+          </div>
+        </section>
 
         <div class="add-warm">
           <textarea 
             v-model="newWarm.content" 
             placeholder="写下你想送给大家的温暖话语..."
             class="warm-input"
+            maxlength="300"
           ></textarea>
           <button class="warm-btn" @click="addWarm">
             <span>🌟</span> 发送温暖
@@ -183,15 +224,15 @@
         <div class="publish-card">
           <div class="publish-title">📝 发布课程评价</div>
           <div class="publish-row">
-            <input v-model="newCourseEval.courseName" placeholder="课程名称" class="publish-input" style="flex:1" />
-            <input v-model="newCourseEval.teacher" placeholder="授课教师" class="publish-input" style="flex:1" />
+            <input v-model="newCourseEval.courseName" maxlength="80" placeholder="课程名称" class="publish-input" style="flex:1" />
+            <input v-model="newCourseEval.teacher" maxlength="40" placeholder="授课教师" class="publish-input" style="flex:1" />
           </div>
           <div class="publish-row">
             <div class="rating-picker">
               <span v-for="n in 5" :key="n" :class="['star-picker', { active: n <= newCourseEval.rating }]" @click="newCourseEval.rating = n">⭐</span>
             </div>
           </div>
-          <textarea v-model="newCourseEval.content" placeholder="分享你的学习体验..." class="publish-textarea"></textarea>
+          <textarea v-model="newCourseEval.content" maxlength="500" placeholder="分享你的学习体验..." class="publish-textarea"></textarea>
           <div class="publish-footer">
             <div class="tag-picker">
               <span v-for="tag in courseTagOptions" :key="tag" :class="['pick-tag', { selected: newCourseEval.tags.includes(tag) }]" @click="toggleCourseTag(tag)">{{ tag }}</span>
@@ -206,6 +247,7 @@
               <div class="course-info">
                 <h4 class="course-name">{{ course.name }}</h4>
                 <span class="course-teacher">{{ course.teacher || '待接入教学系统课程库' }}</span>
+                <span v-if="course.demo" class="demo-label course-demo">D 级功能示例</span>
               </div>
               <div class="course-rating">
                 <span class="avg-rating">{{ course.avgRating }}</span>
@@ -217,9 +259,14 @@
             <div class="course-tags">
               <span v-for="tag in course.tags" :key="tag" class="course-tag">{{ tag }}</span>
             </div>
+            <p v-if="course.content" class="course-eval-content">{{ course.content }}</p>
             <div class="course-stats">
               <span>📚 {{ course.evals }}条评价</span>
               <span>👥 {{ course.students }}人</span>
+              <span v-if="isOwner(course)" class="owner-actions inline-actions">
+                <button @click="editCourse(course)">编辑</button>
+                <button @click="deleteCourse(course)">删除</button>
+              </span>
             </div>
           </div>
         </div>
@@ -227,6 +274,7 @@
 
       <!-- 课程互助 -->
       <div v-if="activeTab === 'help'" class="help-section">
+        <p class="demo-section-note"><span class="data-badge demo">D 级演示</span>课程互助尚未接入共享后端，以下内容仅用于功能展示。</p>
         <div class="help-types">
           <button 
             v-for="type in helpTypes" 
@@ -244,6 +292,7 @@
               <span class="help-avatar">{{ item.avatar }}</span>
               <span class="help-type-tag" :class="item.type">{{ item.typeLabel }}</span>
               <span class="help-course">{{ item.course }}</span>
+              <span class="demo-label">功能示例</span>
             </div>
             <div class="help-content">{{ item.content }}</div>
             <div class="help-footer">
@@ -258,6 +307,7 @@
 
       <!-- 比赛组队 -->
       <div v-if="activeTab === 'team'" class="team-section">
+        <p class="demo-section-note"><span class="data-badge demo">D 级演示</span>组队信息尚未接入共享后端，以下内容仅用于功能展示。</p>
         <div class="team-filters">
           <select v-model="teamFilter.type" class="filter-select">
             <option value="">全部类型</option>
@@ -280,6 +330,7 @@
               <span class="team-avatar">{{ team.avatar }}</span>
               <span class="team-title">{{ team.title }}</span>
               <span class="team-status" :class="team.status">{{ team.statusLabel }}</span>
+              <span class="demo-label">功能示例</span>
             </div>
             <div class="team-info">
               <span class="team-type">{{ team.typeLabel }}</span>
@@ -305,7 +356,8 @@
           <input v-model="newsKeyword" placeholder="搜索官网通知标题（如：奖学金、推免、答辩）" class="search-input" />
           <button class="news-refresh" @click="loadNews">刷新官网通知</button>
         </div>
-        <p class="news-note">
+        <p class="news-note official-news-note">
+          <span class="data-badge official">A 级官网数据</span>
           数据来源：学院官网通知公告 {{ newsTotal }} 条，点击卡片跳转官网原文
           <span v-if="newsLoading">（加载中…）</span>
           <span v-if="newsError" class="news-error">{{ newsError }}</span>
@@ -334,6 +386,10 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useAuthStore } from '../stores/auth'
+
+const authStore = useAuthStore()
+const currentUid = computed(() => authStore.userInfo?.username || String(authStore.userInfo?.id || 'guest'))
 
 const activeTab = ref('mood')
 const tabs = [
@@ -387,17 +443,18 @@ const loadNews = async () => {
 }
 
 // 树洞内容持久化：用户自己发布的帖子存本地，刷新后不丢（真实用户数据，不是写死演示）
-const STORE_PREFIX = 'treehole:'
+const STORE_PREFIX = 'treehole:v2:'
+const scopedKey = (key) => `${STORE_PREFIX}${currentUid.value}:${key}`
 const loadLocal = (key, fallback) => {
   try {
-    const raw = localStorage.getItem(STORE_PREFIX + key)
+    const raw = localStorage.getItem(scopedKey(key))
     if (raw) return JSON.parse(raw)
   } catch (e) { /* 忽略损坏数据 */ }
   return fallback
 }
 const saveLocal = (key, value) => {
   try {
-    localStorage.setItem(STORE_PREFIX + key, JSON.stringify(value))
+    localStorage.setItem(scopedKey(key), JSON.stringify(value))
   } catch (e) { /* 容量满时静默失败 */ }
 }
 
@@ -405,40 +462,81 @@ const saveLocal = (key, value) => {
 const moodTags = ['开心', '平静', '焦虑', '沮丧', '兴奋', '感动']
 const newPost = ref({ content: '', mood: '' })
 const MOOD_SEED = [
-  { id: 1, demo: true, avatar: '👻', time: '示例', mood: '焦虑', moodType: 'negative', content: '最近论文进度很慢，导师催了好几次，压力有点大...（示例内容，可删除）', likes: 23, comforts: 15, comments: 8, showComments: false, newComment: '', commentList: [{ id: 1, avatar: '🤗', text: '加油！一步一步来，相信你能完成的！' }] },
-  { id: 2, demo: true, avatar: '🎉', time: '示例', mood: '开心', moodType: 'positive', content: '终于完成了开题报告，感谢同门帮忙改了三遍。（示例内容，可删除）', likes: 56, comforts: 39, comments: 12, showComments: false, newComment: '', commentList: [] },
-  { id: 3, demo: true, avatar: '🌙', time: '示例', mood: '平静', moodType: 'neutral', content: '今晚在图书馆看书，窗外月光很美。虽然学习很累，但偶尔的小确幸让人心安。（示例内容，可删除）', likes: 67, comforts: 32, comments: 18, showComments: false, newComment: '', commentList: [] }
+  { id: 1, demo: true, avatar: '👻', time: '示例', mood: '焦虑', moodType: 'negative', content: '最近论文进度很慢，导师催了好几次，压力有点大...', likes: 23, comforts: 15, comments: 8, showComments: false, newComment: '', commentList: [{ id: 1, avatar: '🤗', text: '加油！一步一步来，相信你能完成的！' }] },
+  { id: 2, demo: true, avatar: '🎉', time: '示例', mood: '开心', moodType: 'positive', content: '终于完成了开题报告，感谢同门帮忙改了三遍。', likes: 56, comforts: 39, comments: 12, showComments: false, newComment: '', commentList: [] },
+  { id: 3, demo: true, avatar: '🌙', time: '示例', mood: '平静', moodType: 'neutral', content: '今晚在图书馆看书，窗外月光很美。虽然学习很累，但偶尔的小确幸让人心安。', likes: 67, comforts: 32, comments: 18, showComments: false, newComment: '', commentList: [] }
 ]
-const moodPosts = ref(loadLocal('mood', MOOD_SEED))
+const moodPosts = ref(loadLocal('mood', []))
 watch(moodPosts, v => saveLocal('mood', v), { deep: true })
+const postNotice = ref({ type: '', text: '' })
+const moodGroups = computed(() => [
+  { key: 'mine', title: '我的匿名发布', description: '仅当前账号可编辑或删除', level: 'user', levelLabel: '用户内容', items: moodPosts.value },
+  { key: 'demo', title: '功能示例', description: '仅用于展示交互，不代表真实用户发言', level: 'demo', levelLabel: 'D 级演示', items: MOOD_SEED }
+])
+
+const isOwner = (item) => !item.demo && item.owner_uid === currentUid.value
+const nowText = () => new Date().toLocaleString('zh-CN', { hour12: false })
 
 const publishPost = () => {
-  if (!newPost.value.content.trim()) return
+  const content = newPost.value.content.trim()
+  if (!content) {
+    postNotice.value = { type: 'error', text: '内容不能为空' }
+    return
+  }
   moodPosts.value.unshift({
     id: Date.now(),
+    owner_uid: currentUid.value,
+    created_at: new Date().toISOString(),
     avatar: '👻',
-    time: '刚刚',
+    time: nowText(),
     mood: newPost.value.mood || '平静',
     moodType: ['开心', '兴奋', '感动'].includes(newPost.value.mood) ? 'positive' : ['焦虑', '沮丧'].includes(newPost.value.mood) ? 'negative' : 'neutral',
-    content: newPost.value.content,
+    content,
     likes: 0,
     comforts: 0,
     comments: 0,
     showComments: false,
     newComment: '',
-    commentList: []
+    commentList: [],
+    liked_by: [],
+    comforted_by: []
   })
   newPost.value = { content: '', mood: '' }
+  postNotice.value = { type: 'success', text: '发布成功，页面仅显示匿名身份' }
 }
 
-const likePost = (post) => post.likes++
-const comfortPost = (post) => post.comforts++
+const toggleReaction = (post, key) => {
+  if (!Array.isArray(post[key])) post[key] = []
+  const index = post[key].indexOf(currentUid.value)
+  if (index >= 0) post[key].splice(index, 1)
+  else post[key].push(currentUid.value)
+}
+const hasReaction = (post, key) => Array.isArray(post[key]) && post[key].includes(currentUid.value)
+const reactionCount = (post, baseKey, uidKey) => Number(post[baseKey] || 0) + (post[uidKey]?.length || 0)
+const likePost = (post) => toggleReaction(post, 'liked_by')
+const comfortPost = (post) => toggleReaction(post, 'comforted_by')
 const showComments = (post) => post.showComments = !post.showComments
 const addComment = (post) => {
   if (!post.newComment.trim()) return
-  post.commentList.push({ id: Date.now(), avatar: '🤗', text: post.newComment })
+  post.commentList.push({ id: Date.now(), owner_uid: currentUid.value, avatar: '🤗', text: post.newComment.trim() })
   post.comments++
   post.newComment = ''
+}
+const deleteComment = (post, comment) => {
+  if (comment.owner_uid !== currentUid.value) return
+  post.commentList = post.commentList.filter(item => item.id !== comment.id)
+  post.comments = Math.max(0, Number(post.comments || 0) - 1)
+}
+const editPost = (post) => {
+  if (!isOwner(post)) return
+  const value = window.prompt('编辑匿名内容（最多 500 字）', post.content)
+  if (value === null) return
+  const content = value.trim().slice(0, 500)
+  if (content) post.content = content
+}
+const deletePost = (post) => {
+  if (!isOwner(post) || !window.confirm('删除这条匿名内容？')) return
+  moodPosts.value = moodPosts.value.filter(item => item.id !== post.id)
 }
 
 // 吐槽好评
@@ -452,18 +550,21 @@ const reviewCategories = [
 ]
 
 const REVIEW_SEED = [
-  { id: 1, demo: true, category: 'food', target: '一食堂二楼川菜窗口', rating: 4, content: '辣子鸡做得不错，分量也够，阿姨态度好。就是有时候排队太久。（示例内容）', tags: ['分量足', '味道好', '排队久'], time: '示例', likes: 45 },
-  { id: 2, demo: true, category: 'library', target: '图书馆三楼自习区', rating: 5, content: '环境很好，安静舒适，空调给力。座位预约系统也很方便。（示例内容）', tags: ['环境好', '安静', '座位系统'], time: '示例', likes: 78 },
-  { id: 3, demo: true, category: 'dorm', target: 'A栋宿舍楼', rating: 3, content: '网络经常断，洗澡水有时候不热。但位置好，离教学楼近。（示例内容）', tags: ['位置好', '网络差', '洗澡问题'], time: '示例', likes: 23 },
-  { id: 4, demo: true, category: 'facility', target: '体育馆羽毛球馆', rating: 4, content: '场地宽敞，设施齐全，预约方便。周末人比较多需要提前预约。（示例内容）', tags: ['设施齐全', '场地好', '需预约'], time: '示例', likes: 56 }
+  { id: 1, demo: true, category: 'food', target: '一食堂二楼川菜窗口', rating: 4, content: '辣子鸡做得不错，分量也够，阿姨态度好。就是有时候排队太久。', tags: ['分量足', '味道好', '排队久'], time: '示例', likes: 45 },
+  { id: 2, demo: true, category: 'library', target: '图书馆三楼自习区', rating: 5, content: '环境很好，安静舒适，空调给力。座位预约系统也很方便。', tags: ['环境好', '安静', '座位系统'], time: '示例', likes: 78 },
+  { id: 3, demo: true, category: 'dorm', target: 'A栋宿舍楼', rating: 3, content: '网络经常断，洗澡水有时候不热。但位置好，离教学楼近。', tags: ['位置好', '网络差', '洗澡问题'], time: '示例', likes: 23 },
+  { id: 4, demo: true, category: 'facility', target: '体育馆羽毛球馆', rating: 4, content: '场地宽敞，设施齐全，预约方便。周末人比较多需要提前预约。', tags: ['设施齐全', '场地好', '需预约'], time: '示例', likes: 56 }
 ]
-const reviews = ref(loadLocal('reviews', REVIEW_SEED))
+const reviews = ref(loadLocal('reviews', []))
 watch(reviews, v => saveLocal('reviews', v), { deep: true })
 
-const filteredReviews = computed(() => {
-  if (reviewCategory.value === 'all') return reviews.value
-  return reviews.value.filter(r => r.category === reviewCategory.value)
-})
+const filterReviews = (items) => reviewCategory.value === 'all'
+  ? items
+  : items.filter(r => r.category === reviewCategory.value)
+const reviewGroups = computed(() => [
+  { key: 'mine', title: '我的匿名评价', description: '当前账号发布，可编辑或删除', level: 'user', levelLabel: '用户内容', items: filterReviews(reviews.value) },
+  { key: 'demo', title: '功能示例', description: '示例内容不参与真实统计', level: 'demo', levelLabel: 'D 级演示', items: filterReviews(REVIEW_SEED) }
+])
 
 // 发布吐槽
 const newReview = ref({ category: 'food', target: '', rating: 5, content: '', tags: [] })
@@ -477,31 +578,50 @@ const publishReview = () => {
   if (!newReview.value.target.trim() || !newReview.value.content.trim()) return
   reviews.value.unshift({
     id: Date.now(),
+    owner_uid: currentUid.value,
+    created_at: new Date().toISOString(),
     category: newReview.value.category,
     target: newReview.value.target,
     rating: newReview.value.rating,
     content: newReview.value.content,
     tags: [...newReview.value.tags],
-    time: '刚刚',
+    time: nowText(),
     likes: 0
   })
   newReview.value = { category: 'food', target: '', rating: 5, content: '', tags: [] }
 }
+const editReview = (review) => {
+  if (!isOwner(review)) return
+  const value = window.prompt('编辑评价内容', review.content)
+  if (value === null) return
+  const content = value.trim().slice(0, 500)
+  if (content) review.content = content
+}
+const deleteReview = (review) => {
+  if (!isOwner(review) || !window.confirm('删除这条匿名评价？')) return
+  reviews.value = reviews.value.filter(item => item.id !== review.id)
+}
 
 // 暖心鼓励
 const WARM_SEED = [
-  { id: 1, demo: true, type: 'quote', quote: '你今天的努力，是幸运的伏笔。当下的付出，是明日的花开。', author: '匿名温暖者（示例）', fires: 156, rainbows: 89 },
-  { id: 2, demo: true, type: 'encourage', quote: '不要因为走得太远，而忘记为什么出发。', author: '一位学长（示例）', fires: 234, rainbows: 178 },
-  { id: 3, demo: true, type: 'story', quote: '去年考研失败的我，今年终于上岸了。所以，永远不要放弃希望！', author: '上岸的鱼（示例）', fires: 567, rainbows: 423 }
+  { id: 1, demo: true, type: 'quote', quote: '你今天的努力，是幸运的伏笔。当下的付出，是明日的花开。', author: '匿名温暖者', fires: 156, rainbows: 89 },
+  { id: 2, demo: true, type: 'encourage', quote: '不要因为走得太远，而忘记为什么出发。', author: '一位学长', fires: 234, rainbows: 178 },
+  { id: 3, demo: true, type: 'story', quote: '去年考研失败的我，今年终于上岸了。所以，永远不要放弃希望！', author: '上岸的鱼', fires: 567, rainbows: 423 }
 ]
-const warmItems = ref(loadLocal('warm', WARM_SEED))
+const warmItems = ref(loadLocal('warm', []))
 watch(warmItems, v => saveLocal('warm', v), { deep: true })
+const warmGroups = computed(() => [
+  { key: 'mine', title: '我的温暖留言', description: '当前账号发布，可编辑或删除', level: 'user', levelLabel: '用户内容', items: warmItems.value },
+  { key: 'demo', title: '功能示例', description: '仅展示暖心墙样式', level: 'demo', levelLabel: 'D 级演示', items: WARM_SEED }
+])
 
 const newWarm = ref({ content: '' })
 const addWarm = () => {
   if (!newWarm.value.content.trim()) return
   warmItems.value.unshift({
     id: Date.now(),
+    owner_uid: currentUid.value,
+    created_at: new Date().toISOString(),
     type: 'quote',
     quote: newWarm.value.content,
     author: '匿名温暖者',
@@ -509,6 +629,17 @@ const addWarm = () => {
     rainbows: 0
   })
   newWarm.value.content = ''
+}
+const editWarm = (item) => {
+  if (!isOwner(item)) return
+  const value = window.prompt('编辑温暖留言', item.quote)
+  if (value === null) return
+  const content = value.trim().slice(0, 300)
+  if (content) item.quote = content
+}
+const deleteWarm = (item) => {
+  if (!isOwner(item) || !window.confirm('删除这条温暖留言？')) return
+  warmItems.value = warmItems.value.filter(entry => entry.id !== item.id)
 }
 
 // 课程评价
@@ -519,12 +650,13 @@ const COURSE_SEED = [
   { id: 3, demo: true, name: '公共政策分析', teacher: '', avgRating: 4.2, tags: ['案例分析多', '小组作业', '需要预习'], evals: 38, students: 90 },
   { id: 4, demo: true, name: '统计学方法', teacher: '', avgRating: 4.6, tags: ['实用性强', '难度适中', '考试开卷'], evals: 45, students: 75 }
 ]
-const courses = ref(loadLocal('courses', COURSE_SEED))
+const courses = ref(loadLocal('courses', []))
 watch(courses, v => saveLocal('courses', v), { deep: true })
 
 const filteredCourses = computed(() => {
-  if (!courseSearch.value.trim()) return courses.value
-  return courses.value.filter(c => 
+  const allCourses = [...courses.value, ...COURSE_SEED]
+  if (!courseSearch.value.trim()) return allCourses
+  return allCourses.filter(c =>
     c.name.includes(courseSearch.value) || c.teacher.includes(courseSearch.value)
   )
 })
@@ -541,14 +673,28 @@ const publishCourseEval = () => {
   if (!newCourseEval.value.courseName.trim() || !newCourseEval.value.content.trim()) return
   courses.value.unshift({
     id: Date.now(),
+    owner_uid: currentUid.value,
+    created_at: new Date().toISOString(),
     name: newCourseEval.value.courseName,
     teacher: newCourseEval.value.teacher || '待确认',
     avgRating: newCourseEval.value.rating,
+    content: newCourseEval.value.content.trim(),
     tags: [...newCourseEval.value.tags],
     evals: 1,
     students: 0
   })
   newCourseEval.value = { courseName: '', teacher: '', rating: 5, content: '', tags: [] }
+}
+const editCourse = (course) => {
+  if (!isOwner(course)) return
+  const value = window.prompt('编辑课程评价', course.content || '')
+  if (value === null) return
+  const content = value.trim().slice(0, 500)
+  if (content) course.content = content
+}
+const deleteCourse = (course) => {
+  if (!isOwner(course) || !window.confirm('删除这条课程评价？')) return
+  courses.value = courses.value.filter(item => item.id !== course.id)
 }
 
 // 课程互助
@@ -604,28 +750,29 @@ onMounted(() => {
 
 <style scoped>
 .tree-hole {
-  padding: 20px;
-  background: linear-gradient(135deg, #0a1628 0%, #0d2040 50%, #050d1f 100%);
-  min-height: 100vh;
+  padding: 0;
+  background: transparent;
+  min-height: 100%;
 }
 
 .page-header {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: var(--zg-gap);
 }
 
 .page-header h2 {
-  font-size: 36px;
+  font-size: var(--zg-page-title);
   color: #fff;
   background: linear-gradient(135deg, #00d4ff 0%, #7b2cbf 50%, #faad14 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   margin: 0 0 8px;
+  font-weight: 600;
 }
 
 .page-header p {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: var(--zg-body);
+  color: var(--zg-text-muted);
 }
 
 .tab-nav {
@@ -633,9 +780,9 @@ onMounted(() => {
   gap: 12px;
   padding: 16px;
   background: rgba(10, 25, 50, 0.6);
-  border-radius: 16px;
+  border-radius: var(--zg-card-radius);
   border: 1px solid rgba(0, 212, 255, 0.2);
-  margin-bottom: 24px;
+  margin-bottom: var(--zg-gap);
   overflow-x: auto;
 }
 
@@ -677,13 +824,116 @@ onMounted(() => {
   min-height: 500px;
 }
 
+.content-group {
+  margin-bottom: 22px;
+}
+
+.group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 2px 10px;
+}
+
+.group-heading h3 {
+  margin: 0 0 3px;
+  color: #fff;
+  font-size: 15px;
+}
+
+.group-heading p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+}
+
+.data-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+.data-badge.user { color: #56d8f5; background: rgba(0, 212, 255, 0.08); }
+.data-badge.demo { color: #faad14; background: rgba(250, 173, 20, 0.08); }
+.data-badge.official { color: #63d6a7; background: rgba(82, 196, 150, 0.08); }
+
+.group-empty {
+  padding: 24px;
+  margin-bottom: 12px;
+  border: 1px dashed rgba(0, 212, 255, 0.16);
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.35);
+  text-align: center;
+  font-size: 12px;
+}
+
+.demo-card {
+  border-style: dashed !important;
+  border-color: rgba(250, 173, 20, 0.28) !important;
+}
+
+.demo-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #faad14;
+  background: rgba(250, 173, 20, 0.1);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.owner-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.owner-actions button,
+.comment-delete {
+  padding: 3px 7px;
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.65);
+  background: rgba(0, 212, 255, 0.06);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.owner-actions button:hover,
+.comment-delete:hover { color: #fff; border-color: rgba(0, 212, 255, 0.5); }
+
+.input-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 5px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 10px;
+}
+
+.input-status.error { color: #ff7875; }
+.action-btn.selected { color: #ff8fa3; background: rgba(255, 90, 120, 0.12); }
+.comment-delete { margin-left: auto; }
+.warm-owner { margin: 0 0 8px; }
+.course-demo { margin-top: 5px; }
+.course-eval-content { margin: 0 0 12px; color: rgba(255, 255, 255, 0.78); font-size: 13px; line-height: 1.6; }
+.inline-actions { margin-left: auto; }
+.demo-section-note { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid rgba(250, 173, 20, 0.2); border-radius: 6px; color: rgba(255, 255, 255, 0.58); background: rgba(250, 173, 20, 0.05); font-size: 12px; }
+.official-news-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 /* 心情分享样式 */
 .post-card {
   background: rgba(10, 25, 50, 0.8);
   border: 1px solid rgba(0, 212, 255, 0.2);
-  border-radius: 16px;
+  border-radius: var(--zg-card-radius);
   padding: 20px;
-  margin-bottom: 16px;
+  margin-bottom: var(--zg-gap);
 }
 
 .create-post {
@@ -894,9 +1144,9 @@ onMounted(() => {
 .review-card {
   background: rgba(10, 25, 50, 0.8);
   border: 1px solid rgba(0, 212, 255, 0.2);
-  border-radius: 16px;
+  border-radius: var(--zg-card-radius);
   padding: 20px;
-  margin-bottom: 16px;
+  margin-bottom: var(--zg-gap);
 }
 
 .review-header {
@@ -969,7 +1219,7 @@ onMounted(() => {
 .warm-card {
   background: rgba(10, 25, 50, 0.8);
   border: 1px solid rgba(0, 212, 255, 0.2);
-  border-radius: 16px;
+  border-radius: var(--zg-card-radius);
   padding: 20px;
 }
 
@@ -1015,7 +1265,7 @@ onMounted(() => {
 .add-warm {
   background: rgba(10, 25, 50, 0.8);
   border: 1px solid rgba(0, 212, 255, 0.2);
-  border-radius: 16px;
+  border-radius: var(--zg-card-radius);
   padding: 20px;
 }
 

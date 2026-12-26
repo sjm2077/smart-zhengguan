@@ -11,7 +11,28 @@
   --active-bg: rgba(0, 212, 255, 0.1);
   --success-color: #52c41a;
   --warning-color: #faad14;
-  --danger-color: #eb2f96;
+  --danger-color: #ff4d4f;
+
+  /* ===== 深色大屏统一规范（保留深蓝骨架，仅统一排版与间距） ===== */
+  --zg-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  /* 字号层级 */
+  --zg-page-title: 28px;   /* 页面标题：大屏等比放大，对应规范 20px */
+  --zg-card-title: 16px;   /* 卡片 / 图表标题 */
+  --zg-body: 14px;         /* 正文、表格内容、统计名称 */
+  --zg-sub: 13px;          /* 筛选摘要、副标题 */
+  --zg-mini: 12px;         /* 时间、辅助说明、图表轴标签 */
+  --zg-stat: 24px;         /* 统计数字 */
+  /* 间距与圆角 */
+  --zg-gap: 16px;          /* 页面模块、卡片之间 */
+  --zg-gap-inner: 12px;    /* 卡片内部、控件之间 */
+  --zg-card-radius: 12px;  /* 主内容卡片（深色大屏对规范 8px 的等比取值） */
+  --zg-control-radius: 8px; /* 按钮、输入框、小卡片 */
+  /* 分隔线与文字层级 */
+  --zg-divider: rgba(255, 255, 255, 0.08);
+  --zg-text-title: #ffffff;
+  --zg-text-body: rgba(255, 255, 255, 0.82);
+  --zg-text-muted: rgba(255, 255, 255, 0.6);
+  --zg-text-weak: rgba(255, 255, 255, 0.45);
 }
 
 * {
@@ -21,7 +42,7 @@
 }
 
 body {
-  font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--zg-font);
   background: var(--bg-dark);
   color: var(--text-primary);
   min-height: 100vh;

@@ -81,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
                     'vocab': len(kb.index.postings),
                     'built_at': kb.index.built_at,
                     'llm': bool(config.LLM_API_KEY or config.LLM_PROXY),
-                    'llm_mode': 'proxy' if config.LLM_PROXY else ('direct' if config.LLM_API_KEY else 'retrieval-only'),
+                    'llm_mode': 'direct' if config.LLM_API_KEY else ('proxy' if config.LLM_PROXY else 'retrieval-only'),
                 })
                 return
 
@@ -101,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
                     'achievement': meta.get('achievement', {}),
                     'faculty_count': len(meta.get('faculty') or []),
                     'notice_count': len(meta.get('notices') or []),
+                    'llm': bool(config.LLM_API_KEY or config.LLM_PROXY),
+                    'llm_mode': 'direct' if config.LLM_API_KEY else ('proxy' if config.LLM_PROXY else 'retrieval-only'),
                 })
                 return
 
@@ -152,7 +154,11 @@ class Handler(BaseHTTPRequestHandler):
                     self._send({'error': 'question is required'}, 400)
                     return
                 kb = get_kb()
-                self._send(kb.answer(question))
+                attachments = body.get('attachments') or []
+                if not isinstance(attachments, list):
+                    self._send({'error': 'attachments must be an array'}, 400)
+                    return
+                self._send(kb.answer(question, attachments=attachments))
                 return
 
             if path == '/rebuild':

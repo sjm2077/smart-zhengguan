@@ -14,16 +14,16 @@
           </svg>
           成绩分析与教学质量中心
         </h2>
-        <p class="hub-subtitle">政治学与公共管理学院 · 教学质量监测中心 · 学情分析平台</p>
+        <p class="hub-subtitle">本页图表和预警均为固定示例。查看本学期数据，请选择“已发布成绩分析”。</p>
       </div>
       <div class="hub-actions">
-        <button class="btn-primary">
+        <button type="button" class="btn-primary" @click="$router.push('/student')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          录入成绩
+          前往学生管理导入
         </button>
-        <button class="btn-outline">
+        <button type="button" class="btn-outline" @click="$router.push('/ai-warning#ai-grade-zone')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          导出报表
+          已发布成绩分析
         </button>
       </div>
     </div>
@@ -797,7 +797,8 @@ function handleResize() {
 }
 .hub-subtitle {
   font-size: 13px;
-  color: var(--text-muted);
+  color: #92400e;
+  font-weight: 600;
   margin-top: 4px;
 }
 .hub-actions {

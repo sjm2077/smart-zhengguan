@@ -436,3 +436,5 @@ class TeachingActivityLog(models.Model):
 
 # 智能预警处理记录：与 teaching 原有模型共用 Django 应用。
 from .ai_models import AIWarningCase
+# TEACHING_EVALUATION_V1
+from .evaluation_models import TeachingEvaluationSummary

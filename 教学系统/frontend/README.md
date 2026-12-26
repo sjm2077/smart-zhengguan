@@ -8,16 +8,22 @@
 - `backend/`：Django REST Framework 后端、数据模型、认证与 REST API。
 - `vite.config.ts`：前端开发服务器配置，默认将 `/api` 代理到 `http://localhost:8000`。
 
-## 前端启动
+## Windows 启动入口
 
-在仓库根目录执行：
+- 独立演示使用 `frontend/StartTeaching.cmd`，数据保存在独立 SQLite 库。启动环境和首次构建步骤见 [SHOW.md](SHOW.md)。
+- 常规启动使用教学系统根目录的 `start.bat`，它会调用 `frontend/start.bat`。请先配置 MySQL 和 `frontend/backend/.env`，该脚本会执行 Django 数据库迁移。
+- 两种方式都使用前端端口 5174 和后端端口 8000，请一次只运行一种。
+
+## 手动启动前端
+
+在 `教学系统/frontend` 目录执行：
 
 ```powershell
 npm install
 npm run dev
 ```
 
-默认访问 `http://localhost:5173`。
+默认访问 `http://127.0.0.1:5174`。
 
 ## 后端启动
 

@@ -1,534 +1,160 @@
 <template>
-  <div class="analysis-hub">
-    <!-- 顶部标题栏 -->
-    <div class="hub-topbar">
-      <div class="hub-title-area">
-        <h2 class="hub-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="hub-title-icon">
-            <path d="M18 20V10 M12 20V4 M6 20v-6"/>
-          </svg>
-          教学决策与数据洞察平台
-        </h2>
-        <p class="hub-subtitle">政治学与公共管理学院 · 教学综合评估与决策支持中心 · 数据驱动治理</p>
-      </div>
+  <div class="analysis-hub" id="module-quality-center">
+    <header class="hub-topbar">
+      <div class="hub-title-area"><h2 class="hub-title">本科教学质量与教研改进中心</h2><p class="hub-subtitle">政治学与公共管理学院 · 评教汇总与持续改进</p></div>
       <div class="hub-actions">
-        <div class="period-tabs">
-          <button v-for="p in periods" :key="p.val" :class="['period-tab', { active: activePeriod === p.val }]" @click="activePeriod = p.val">{{ p.label }}</button>
-        </div>
-        <select v-model="collegeFilter" class="filter-select">
-          <option value="">全部专业</option>
-          <option v-for="major in majorOptions" :key="major" :value="major">{{major}}</option>
-        </select>
+        <select class="filter-select" aria-label="评价学期" v-model="term" :disabled="loading || formOpen" @change="reload"><option value="">当前学期</option><option v-for="s in data?.semesters || []" :key="s.id" :value="String(s.id)">{{ s.name }}</option></select>
+        <select class="filter-select" aria-label="本科专业" v-model="major" :disabled="loading || formOpen" @change="reload"><option value="">全部本科专业</option><option v-for="m in majors" :key="m" :value="m">{{ m }}</option></select>
+        <select class="filter-select" aria-label="资料来源" v-model="mode" :disabled="loading || formOpen" @change="reload"><option value="recorded">登记资料</option><option value="demo">合成演示</option></select>
+        <button class="qa-btn" :disabled="loading || formOpen" @click="reload">刷新</button>
+        <button class="qa-btn qa-primary" :disabled="!data?.semester || loading || formOpen" @click="startForm()">评价数据管理</button>
       </div>
-    </div>
-
-    <!-- 第1行：6 教学KPI指标卡片 -->
+    </header>
+    <div class="qa-notice" :class="{'qa-demo':mode==='demo'}">{{ mode==='demo' ? '合成演示：仅限原有演示教师的教学班，不代表真实教师或学生评价。' : '登记资料：由教务人员核实本科范围与汇总来源后录入，不自动生成评教结果。' }}<br/>{{ data?.scope || '限定政管学院本科教学。' }} 目前采用试行四级量表，非学院正式评价标准。</div>
+    <div v-if="error" class="qa-error" role="alert">{{error}}</div>
+    <div v-if="loading" class="qa-notice" role="status">正在读取评教汇总…</div>
     <div class="hub-stats-row-6">
       <div class="hub-stat-card" v-for="stat in kpis" :key="stat.label">
-        <div class="hub-stat-icon" :style="{ background: stat.bg, color: stat.color }">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path :d="stat.icon"/></svg>
-        </div>
-        <div class="hub-stat-body">
-          <div class="hub-stat-label">{{ stat.label }}</div>
-          <div class="hub-stat-value">
-            <span class="hub-stat-num">{{ stat.value }}</span>
-            <span class="hub-stat-unit">{{ stat.unit }}</span>
-          </div>
-          <div class="hub-stat-sub">
-            <span class="hub-stat-trend" :class="stat.trendUp ? 'trend-up' : 'trend-down'">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="trend-arrow"><polyline :points="stat.trendUp ? '18 15 12 9 6 15' : '6 9 12 15 18 9'"/></svg>
-              {{ stat.trend }}
-            </span>
-            {{ stat.sub }}
-          </div>
-        </div>
+        <div class="hub-stat-icon" :style="{background:stat.bg,color:stat.color}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path :d="stat.icon"/></svg></div>
+        <div class="hub-stat-body"><div class="hub-stat-label">{{stat.label}}</div><div class="hub-stat-value"><span class="hub-stat-num">{{stat.value}}</span><span class="hub-stat-unit">{{stat.unit}}</span></div><div class="hub-stat-sub">{{stat.sub}}</div></div>
       </div>
     </div>
-
-    <!-- 第2行：数据驾驶舱 + 教学质量改进事项台账 -->
     <div class="hub-row-dashboard">
-      <div class="hub-panel cockpit-panel">
-        <div class="hub-panel-header">
-          <span class="hub-panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            数据驾驶舱
-          </span>
-          <div class="cockpit-time-group">
-            <button v-for="t in cockpitTimes" :key="t" class="cockpit-time-chip" :class="{ active: cockpitTime === t }" @click="cockpitTime = t">{{ t }}</button>
-          </div>
-        </div>
-        <div class="cockpit-grid">
-          <div class="cockpit-gauge-area" ref="gaugeChartRef"></div>
-          <div class="cockpit-metrics">
-            <div class="cm-row" v-for="m in cockpitMetrics" :key="m.label">
-              <div class="cm-icon" :style="{ background: m.bg, color: m.color }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path :d="m.icon"/></svg>
-              </div>
-              <div class="cm-body">
-                <span class="cm-label">{{ m.label }}</span>
-                <span class="cm-val" :style="{ color: m.color }">{{ m.value }}</span>
-              </div>
-              <div class="cm-spark">
-                <svg viewBox="0 0 60 20" class="cm-spark-svg">
-                  <polyline :points="m.spark" fill="none" :stroke="m.trend >= 0 ? '#059669' : '#DC2626'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span class="cm-spark-val" :class="m.trend >= 0 ? 'up' : 'down'">{{ m.trend >= 0 ? '+' : '' }}{{ m.trend }}%</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="hub-panel task-panel">
-        <div class="hub-panel-header"><span class="hub-panel-title">教学质量改进事项台账</span><span class="hub-panel-badge">{{ visibleTasks.length }} 项</span></div>
-        <p class="task-note">供管理员记录教学改进工作，不生成AI结论。暂存于当前浏览器，并非正式院务审批记录。</p>
-        <form class="task-form" @submit.prevent="addTask">
-          <input v-model.trim="taskForm.title" maxlength="80" required placeholder="待办事项 / 整改问题（必填）" />
-          <div class="task-fields">
-            <select v-model="taskForm.major" required><option value="" disabled>所属专业</option><option value="全院">全院共性事项</option><option v-for="m in majorOptions" :key="m" :value="m">{{m}}</option></select>
-            <input v-model.trim="taskForm.owner" maxlength="30" placeholder="责任人或部门" />
-          </div>
-          <div class="task-fields">
-            <input type="date" aria-label="计划完成日期" v-model="taskForm.due"/>
-            <button class="task-submit" type="submit">＋ 登记事项</button>
-          </div>
+      <section class="hub-panel" id="module-evaluation-progress">
+        <div class="hub-panel-header"><span class="hub-panel-title">教学评价回收进度</span><span class="hub-panel-badge">已登记评价计划</span></div>
+        <div class="qa-progress"><div class="qa-gauge" ref="gaugeEl" v-show="hasPlan"></div><div v-if="!hasPlan" class="qa-empty qa-progress-empty">尚无评价计划<br/><button class="qa-btn" :disabled="!data?.semester || formOpen || loading" @click="startForm()">登记评价计划</button></div>
+          <div class="qa-metrics"><div v-for="m in progressMetrics" :key="m.label"><small>{{m.label}}</small><strong>{{m.value}}</strong></div></div></div>
+        <p class="qa-foot">回收率 = 有效评价份数 ÷ 登记应评人数；覆盖指至少取得一份有效评价，不表示评价工作已结束。未建立完整应评名册，不推算全院覆盖率。</p>
+      </section>
+      <section class="hub-panel task-panel" id="module-quality-memo">
+        <div class="hub-panel-header"><span class="hub-panel-title">教研改进备忘</span><span class="hub-panel-badge">{{visibleTasks.length}} 项</span></div>
+        <p class="task-note">记录主动开展的课程、教材及教学方法改进。仅保存在当前浏览器，不是正式审批或风险处置台账；请勿录入敏感信息。</p>
+        <form class="task-form" @submit.prevent="saveTask">
+          <input v-model.trim="taskForm.title" maxlength="80" required placeholder="改进事项（必填）" />
+          <div class="task-fields"><select v-model="taskForm.major" required><option value="" disabled>所属专业</option><option value="全院">全院共性事项</option><option v-for="m in majors" :key="m" :value="m">{{m}}</option></select><input v-model.trim="taskForm.owner" maxlength="30" placeholder="责任人或部门" /></div>
+          <div class="task-fields"><input type="date" aria-label="计划完成日期" v-model="taskForm.due"/><button class="task-submit" type="submit">{{taskEdit?'保存修改':'＋ 登记事项'}}</button></div>
+          <button v-if="taskEdit" class="qa-btn" type="button" @click="resetTask">取消编辑</button>
         </form>
+        <div v-if="taskError" class="qa-error">{{taskError}}</div>
         <div class="task-items">
-          <div v-if="!visibleTasks.length" class="task-empty">暂无已登记事项，可使用上方表单新增。</div>
-          <div v-for="t in visibleTasks" :key="t.id" class="task-item">
-            <input type="checkbox" :checked="t.done" @change="toggleTask(t.id)" :aria-label="'完成状态 '+t.title"/>
-            <div class="task-content"><b :class="{completed:t.done}">{{t.title}}</b><small>{{t.major}}<template v-if="t.owner"> · {{t.owner}}</template><template v-if="t.due"> · 截止 {{t.due}}</template></small></div>
-            <span class="task-state">{{t.done?'已完成':'待处理'}}</span>
-            <button class="task-remove" @click="removeTask(t.id)" aria-label="删除">×</button>
-          </div>
+          <div v-if="!visibleTasks.length" class="task-empty">暂无已登记事项。</div>
+          <div v-for="t in visibleTasks" :key="t.id" class="task-item"><input type="checkbox" :checked="t.done" @change="toggleTask(t.id)" :aria-label="'完成状态 '+t.title"/><div class="task-content"><b :class="{completed:t.done}">{{t.title}}</b><small>{{t.major}}<template v-if="t.owner"> · {{t.owner}}</template><template v-if="t.due"> · 截止 {{t.due}}</template></small></div><button class="qa-text" @click="editTask(t)">编辑</button><button class="task-remove" @click="removeTask(t.id)" aria-label="删除">×</button></div>
         </div>
-        <div class="task-footer">当前筛选：{{visibleTasks.filter(t=>t.done).length}} 项已完成 · {{visibleTasks.filter(t=>!t.done).length}} 项待处理 <span>本机记录</span></div>
-      </div>
+        <div class="task-footer">{{visibleTasks.filter(t=>t.done).length}} 项已完成 · {{pendingTasks}} 项待处理 <span>跨学期本机记录</span></div>
+      </section>
     </div>
-
-    <!-- 第3行：学院对比雷达图 + 热点词云 -->
     <div class="hub-row-2col">
-      <div class="hub-panel">
-        <div class="hub-panel-header">
-          <span class="hub-panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><circle cx="12" cy="12" r="10"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-            教研室对比雷达图
-          </span>
-          <div class="radar-legend">
-            <span class="rl-item" v-for="c in radarColleges" :key="c.name">
-              <span class="rl-dot" :style="{ background: c.color }"></span>{{ c.name }}
-            </span>
-          </div>
-        </div>
-        <div class="hub-chart-wrap" ref="radarChartRef"></div>
-      </div>
-
-      <div class="hub-panel">
-        <div class="hub-panel-header">
-          <span class="hub-panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-            教学热点词云
-          </span>
-          <span class="hub-panel-badge">实时热度</span>
-        </div>
-        <div class="wordcloud-wrap">
-          <span
-            v-for="word in wordCloud"
-            :key="word.text"
-            class="wc-word"
-            :style="{
-              fontSize: word.size + 'px',
-              color: word.color,
-              fontWeight: word.weight,
-              opacity: word.opacity,
-              transform: `rotate(${word.rotate}deg)`,
-              top: word.top + '%',
-              left: word.left + '%',
-            }"
-          >{{ word.text }}</span>
-        </div>
-      </div>
+      <section class="hub-panel" id="module-major-evaluation"><div class="hub-panel-header"><span class="hub-panel-title">本科专业教学评价对比</span><span class="hub-panel-badge">六维度 · 有效样本</span></div><div ref="radarEl" class="hub-chart-wrap qa-chart" v-show="hasRatings"></div><div v-if="!hasRatings" class="qa-empty">暂无有效评教样本</div><div class="qa-mini-list" v-if="hasRatings"><span v-for="m in data?.major_rows || []" :key="m.major">{{m.major}}：{{m.responses}} 份</span></div><p class="qa-foot">试行维度得分采用100/75/50/25折算；按全部有效评价加权，不作专业排名。</p></section>
+      <section class="hub-panel" id="module-satisfaction-analysis"><div class="hub-panel-header"><span class="hub-panel-title">教学满意度分析</span><span class="hub-panel-badge">{{summary?.responses ?? '—'}} 份有效评价</span></div><div ref="satisfactionEl" class="hub-chart-wrap qa-chart" v-show="hasRatings"></div><div v-if="!hasRatings" class="qa-empty">暂无有效满意度资料</div><p class="qa-foot">各维度四级评价分布；总体满意度为总体评价中“非常满意＋满意”的占比，不等于综合得分。</p></section>
     </div>
-
-    <!-- 第4行：教学质量分析与趋势预测 + 风险预警 -->
     <div class="hub-row-2col">
-      <div class="hub-panel">
-        <div class="hub-panel-header">
-          <span class="hub-panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-            教学质量分析与趋势预测
-          </span>
-          <span class="hub-panel-badge">{{ activePeriodLabel }}</span>
-        </div>
-        <div class="hub-chart-wrap" ref="qualityChartRef"></div>
-      </div>
-
-      <div class="hub-panel">
-        <div class="hub-panel-header">
-          <span class="hub-panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            风险预警
-          </span>
-          <span class="hub-panel-badge" :style="{ background: riskStats.high > 0 ? '#FEF2F2' : '#ECFDF5', color: riskStats.high > 0 ? '#DC2626' : '#059669' }">{{ riskStats.high }} 项高风险</span>
-        </div>
-        <div class="risk-grid">
-          <div class="risk-card" v-for="risk in risks" :key="risk.id" :class="'risk-level-' + risk.level">
-            <div class="risk-header">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="risk-icon" :class="'risk-icon-' + risk.level"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <span class="risk-tag" :class="'risk-tag-' + risk.level">{{ risk.level === 'high' ? '高风险' : risk.level === 'medium' ? '中风险' : '低风险' }}</span>
-              <span class="risk-time">{{ risk.time }}</span>
-            </div>
-            <div class="risk-body">
-              <span class="risk-title">{{ risk.title }}</span>
-              <span class="risk-desc">{{ risk.desc }}</span>
-            </div>
-            <div class="risk-footer">
-              <span class="risk-indicator">影响范围：{{ risk.scope }}</span>
-              <span class="risk-action">{{ risk.action }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <section class="hub-panel" id="module-quality-trend"><div class="hub-panel-header"><span class="hub-panel-title">各学期教学评价趋势</span><span class="hub-panel-badge">同一来源 · 同一量表</span></div><div ref="trendEl" class="hub-chart-wrap qa-chart" v-show="historyReady"></div><div v-if="!historyReady" class="qa-empty">至少需要两个学期的有效评价记录</div><p class="qa-foot">仅展示已登记学期，不补齐缺失值或外推预测；跨学期样本构成可能不同。</p></section>
+      <section class="hub-panel" id="module-course-evaluation"><div class="hub-panel-header"><span class="hub-panel-title">课程教学评价对照</span><button class="qa-btn" :disabled="!filteredRows.length" @click="exportRows">导出CSV</button></div>
+        <div class="qa-table-tools"><input v-model.trim="keyword" placeholder="搜索课程、教学班、专业或教师" aria-label="搜索评价记录"/><button class="qa-btn" :disabled="!data?.semester || loading || formOpen" @click="startForm()">＋ 登记</button></div>
+        <div class="qa-table-wrap"><table class="qa-table"><thead><tr><th>课程 / 教学班 / 专业</th><th>任课教师</th><th>有效 / 应评</th><th>综合得分</th><th>满意度</th><th>操作</th></tr></thead><tbody><tr v-for="r in pagedRows" :key="r.id"><td><strong>{{r.course}}</strong><small>{{r.class_name}} · {{r.major}}</small></td><td>{{r.teacher}}</td><td>{{responseCount(r.ratings)}} / {{r.planned}}</td><td>{{fmt(rowScore(r.ratings))}}</td><td>{{fmtPercent(rowSatisfaction(r.ratings))}}</td><td><button class="qa-text" :disabled="formOpen || loading" @click="startForm(r)">编辑</button><button class="qa-text qa-danger" :disabled="formOpen || loading" @click="deleteRow(r)">删除</button></td></tr><tr v-if="!filteredRows.length"><td colspan="6" class="qa-empty">暂无符合条件的评价记录</td></tr></tbody></table></div>
+        <div class="qa-pagination"><span>{{filteredRows.length}} 条教学班—专业汇总</span><button class="qa-btn" :disabled="page<=1" @click="page--">上一页</button><span>{{page}} / {{pages}}</span><button class="qa-btn" :disabled="page>=pages" @click="page++">下一页</button></div>
+      </section>
     </div>
-
-    <!-- 第5行：教学满意度分析 + 多维度数据联动 -->
-    <div class="hub-row-2col">
-      <div class="hub-panel">
-        <div class="hub-panel-header">
-          <span class="hub-panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            教学满意度分析
-          </span>
-          <span class="hub-panel-badge">全院调研</span>
-        </div>
-        <div class="hub-chart-wrap" ref="satisfactionChartRef"></div>
-      </div>
-
-      <div class="hub-panel">
-        <div class="hub-panel-header">
-          <span class="hub-panel-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="panel-title-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            教师教学质量分布
-          </span>
-          <div class="scatter-legend">
-            <span class="sl-item"><span class="sl-dot" style="background: #1E3A8A;"></span>政治学教研室</span>
-            <span class="sl-item"><span class="sl-dot" style="background: #3B82F6;"></span>公共管理教研室</span>
-            <span class="sl-item"><span class="sl-dot" style="background: #60A5FA;"></span>国际政治教研室</span>
-            <span class="sl-item"><span class="sl-dot" style="background: #93C5FD;"></span>科社教研室</span>
-          </div>
-        </div>
-        <div class="hub-chart-wrap" ref="scatterChartRef"></div>
-      </div>
+    <div class="qa-bottom">成绩登记与分析请进入 <router-link to="/grade">成绩管理</router-link>；异常识别、风险处置及智能预测请进入 <router-link to="/ai-warning#ai-risk-zone">智能分析与预警中心</router-link>。</div>
+    <div v-if="formOpen" class="qa-modal-backdrop" @click.self="closeForm">
+      <section class="qa-modal" role="dialog" aria-modal="true" aria-labelledby="qa-modal-title"><div class="hub-panel-header"><span class="hub-panel-title" id="qa-modal-title">{{editing?'编辑评教汇总':'登记评价计划或汇总'}}</span><button class="qa-btn" :disabled="saving" @click="closeForm">关闭</button></div>
+        <p class="task-note">{{mode==='demo'?'合成演示（仅演示教师教学班）':'录入经核实的本科评教汇总资料'}} · {{data?.semester?.name}}。每个教学班—专业一个汇总；未回收时各项填0。七行有效人数必须一致。</p>
+        <form class="qa-form" @submit.prevent="saveEvaluation">
+          <label>教学班<select v-model.number="form.class_id" required :disabled="!!editing || saving"><option :value="0" disabled>请选择教学班</option><option v-for="c in data?.catalog || []" :key="c.id" :value="c.id">{{c.course}} · {{c.class_name}} · {{c.teacher}}（登记人数 {{c.enrolled}}）</option></select></label>
+          <div v-if="!data?.catalog.length && !editing" class="qa-notice">当前来源下无可选教学班。若当前系统仅有演示教学班，请切换“合成演示”；不要将演示资料登记为真实评价。</div>
+          <div class="qa-form-grid"><label>所属本科专业<select v-model="form.major" required :disabled="!!editing || saving"><option value="" disabled>请选择专业</option><option v-for="m in majors" :key="m" :value="m">{{m}}</option></select></label><label>应评人数<input type="number" min="1" max="65535" step="1" v-model.number="form.planned" required :disabled="saving"/></label></div>
+          <label>汇总来源<input v-model.trim="form.source_note" maxlength="200" :disabled="mode==='demo' || saving" required placeholder="如：教务部门汇总表及日期（不含个人信息）"/></label>
+          <div class="qa-form-check"><label><input type="checkbox" v-model="form.undergraduate_confirmed" required :disabled="saving"/> 已核实此评价组为政管学院本科教学，不包含研究生及重复样本。</label></div>
+          <div v-if="mode==='demo'" class="qa-form-check"><button type="button" class="qa-btn" :disabled="saving" @click="fillDemo">填入合成样例</button><small>仅演示统计功能，保存仍需确认本科范围。</small></div>
+          <div class="qa-table-wrap"><table class="qa-table qa-input-table"><thead><tr><th>评价项目</th><th v-for="l in levels" :key="l">{{l}}</th><th>合计</th></tr></thead><tbody><tr v-for="k in ratingKeys" :key="k"><td>{{ratingLabels[k]}}</td><td v-for="i in 4" :key="i"><input type="number" min="0" max="65535" step="1" required v-model.number="form.ratings[k][i-1]" :disabled="saving" :aria-label="ratingLabels[k]+' '+levels[i-1]"/></td><td>{{sumCounts(form.ratings[k])}}</td></tr></tbody></table></div>
+          <p class="qa-foot">综合得分：六个维度的四级人数分别乘以100、75、50、25，再除以六倍有效评价数；总体满意度单独计算。仅接收使用同一口径的汇总。</p>
+          <div v-if="formError" class="qa-error" role="alert">{{formError}}</div><div class="qa-form-actions"><button type="button" class="qa-btn" :disabled="saving" @click="closeForm">取消</button><button class="qa-btn qa-primary" type="submit" :disabled="saving || !form.class_id">{{saving?'保存中…':'保存汇总'}}</button></div>
+        </form>
+      </section>
     </div>
   </div>
 </template>
-
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import * as echarts from 'echarts'
-
-const activePeriod = ref('semester')
-const collegeFilter = ref('')
-const majorOptions = ["行政管理","政治学与行政学","国际政治","科学社会主义","行政管理+电子科学与技术双学位","国际政治＋英语双学位"]
-const cockpitTime = ref('本月')
-
-const gaugeChartRef = ref<HTMLElement | null>(null)
-const radarChartRef = ref<HTMLElement | null>(null)
-const qualityChartRef = ref<HTMLElement | null>(null)
-const satisfactionChartRef = ref<HTMLElement | null>(null)
-const scatterChartRef = ref<HTMLElement | null>(null)
-
-let gaugeChart: echarts.ECharts | null = null
-let radarChart: echarts.ECharts | null = null
-let qualityChart: echarts.ECharts | null = null
-let satisfactionChart: echarts.ECharts | null = null
-let scatterChart: echarts.ECharts | null = null
-
-const periods = [
-  { val: 'semester', label: '本学期' },
-  { val: 'year', label: '本学年' },
-  { val: 'all', label: '全部' },
-]
-const activePeriodLabel = computed(() => periods.find(p => p.val === activePeriod.value)?.label || '本学期')
-const cockpitTimes = ['本月', '本季', '本年度']
-
-// ---- 1. 教学KPI指标 (山大政管学院) ----
-const kpis = [
-  {
-    label: '教学质量指数', value: '84.8', unit: '分',
-    sub: '较上月 +1.6', trend: '+1.6%', trendUp: true,
-    icon: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
-    bg: '#EFF6FF', color: '#1E3A8A',
-  },
-  {
-    label: '学生满意度', value: '94.6', unit: '%',
-    sub: '较上学期 +1.2', trend: '+1.2%', trendUp: true,
-    icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-    bg: '#F5F3FF', color: '#7C3AED',
-  },
-  {
-    label: '课程达标率', value: '96.8', unit: '%',
-    sub: '较上月 -0.3', trend: '-0.3%', trendUp: false,
-    icon: 'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4L12 14.01l-3-3',
-    bg: '#ECFDF5', color: '#059669',
-  },
-  {
-    label: '研讨参与指数', value: '82.4', unit: '分',
-    sub: '较上月 +3.6', trend: '+3.6%', trendUp: true,
-    icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
-    bg: '#FEF3C7', color: '#D97706',
-  },
-  {
-    label: '教学资源利用率', value: '88.1', unit: '%',
-    sub: '较上学期 +4.0', trend: '+4.0%', trendUp: true,
-    icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20 M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
-    bg: '#DBEAFE', color: '#3B82F6',
-  },
-  {
-    label: '学业预警率', value: '4.2', unit: '%',
-    sub: '较上月 -0.8', trend: '-0.8%', trendUp: false,
-    icon: 'M12 9v2m0 4h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
-    bg: '#FEF2F2', color: '#DC2626',
-  },
-]
-
-// ---- 10. 数据驾驶舱指标 ----
-const cockpitMetrics = [
-  { label: '开设课程数', value: '63 门', icon: 'M12 6.25a.75.75 0 0 1 .75.75v10a.75.75 0 0 1-1.5 0V7a.75.75 0 0 1 .75-.75z M15.95 8.25a.75.75 0 0 1 .75.75v7a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75z M8.05 10.25a.75.75 0 0 1 .75.75v3a.75.75 0 0 1-1.5 0v-3a.75.75 0 0 1 .75-.75z', trend: 5.2, bg: '#EFF6FF', color: '#1E3A8A', spark: '0,14 10,13 20,15 30,12 40,16 50,14 60,17' },
-  { label: '在授教师', value: '48 人', icon: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z', trend: 2.1, bg: '#F5F3FF', color: '#7C3AED', spark: '0,16 10,14 20,17 30,15 40,18 50,16 60,19' },
-  { label: '人均课时', value: '8.2 时/周', icon: 'M12 2v4 M12 22v-4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M22 12h-4 M4.93 19.07l2.83-2.83 M16.24 7.76l2.83-2.83', trend: -0.6, bg: '#ECFDF5', color: '#059669', spark: '0,13 10,15 20,12 30,14 40,11 50,13 60,10' },
-  { label: '督导评分', value: '86.2 分', icon: 'M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', trend: 1.8, bg: '#FFF7ED', color: '#EA580C', spark: '0,15 10,14 20,16 30,15 40,17 50,16 60,18' },
-]
-
-// ---- 仪表盘图表 ----
-function initGaugeChart() {
-  if (!gaugeChartRef.value) return
-  gaugeChart = echarts.init(gaugeChartRef.value)
-  gaugeChart.setOption({
-    series: [{
-      type: 'gauge', startAngle: 210, endAngle: -30, center: ['50%', '55%'], radius: '85%',
-      min: 0, max: 100, splitNumber: 10,
-      axisLine: { show: true, lineStyle: { width: 20, color: [[0.3, '#93C5FD'], [0.6, '#3B82F6'], [0.8, '#2563EB'], [1, '#1E3A8A']] } },
-      pointer: { icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z', length: '70%', width: 8, offsetCenter: [0, '-10%'], itemStyle: { color: '#1E3A8A' } },
-      axisTick: { length: 12, lineStyle: { color: 'auto', width: 2 } },
-      splitLine: { length: 22, lineStyle: { color: 'auto', width: 4 } },
-      axisLabel: { color: '#6B7280', fontSize: 10, distance: -38 },
-      title: { offsetCenter: [0, '82%'], fontSize: 13, color: '#374151', fontWeight: 600 },
-      detail: { valueAnimation: true, fontSize: 36, fontWeight: 700, color: '#1E3A8A', offsetCenter: [0, '55%'] },
-      data: [{ value: 84.8, name: '教学质量指数' }],
-    }],
-  })
-}
-
-// ---- 2. 教研室对比雷达图 ----
-const radarColleges = [
-  { name: '政治学教研室', color: '#1E3A8A' },
-  { name: '公共管理教研室', color: '#3B82F6' },
-  { name: '国际政治教研室', color: '#60A5FA' },
-  { name: '科社教研室', color: '#93C5FD' },
-]
-
-function initRadarChart() {
-  if (!radarChartRef.value) return
-  radarChart = echarts.init(radarChartRef.value)
-  radarChart.setOption({
-    tooltip: { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', textStyle: { color: '#374151', fontSize: 12 } },
-    legend: { bottom: 0, textStyle: { color: '#6B7280', fontSize: 10 }, itemWidth: 12, itemHeight: 8, itemGap: 16 },
-    radar: {
-      center: ['50%', '46%'], radius: '68%',
-      indicator: [
-        { name: '教学质量', max: 100 }, { name: '学生满意度', max: 100 },
-        { name: '科研产出', max: 100 }, { name: '课程创新', max: 100 },
-        { name: '师生互动', max: 100 }, { name: '社会服务', max: 100 },
-      ],
-      axisName: { color: '#6B7280', fontSize: 10 },
-      splitArea: { areaStyle: { color: ['#FAFAFA', '#F9FAFB'] } },
-    },
-    series: [
-      { type: 'radar', name: '政治学教研室', data: [{ value: [88, 92, 85, 86, 82, 78] }], symbol: 'circle', symbolSize: 4, lineStyle: { color: '#1E3A8A', width: 2 }, areaStyle: { color: 'rgba(30,58,138,0.08)' }, itemStyle: { color: '#1E3A8A' } },
-      { type: 'radar', name: '公共管理教研室', data: [{ value: [85, 88, 82, 90, 86, 92] }], symbol: 'circle', symbolSize: 4, lineStyle: { color: '#3B82F6', width: 2 }, areaStyle: { color: 'rgba(59,130,246,0.08)' }, itemStyle: { color: '#3B82F6' } },
-      { type: 'radar', name: '国际政治教研室', data: [{ value: [82, 86, 88, 84, 80, 74] }], symbol: 'circle', symbolSize: 4, lineStyle: { color: '#60A5FA', width: 2 }, areaStyle: { color: 'rgba(96,165,250,0.08)' }, itemStyle: { color: '#60A5FA' } },
-      { type: 'radar', name: '科社教研室', data: [{ value: [74, 76, 72, 68, 74, 70] }], symbol: 'circle', symbolSize: 4, lineStyle: { color: '#93C5FD', width: 2 }, areaStyle: { color: 'rgba(147,197,253,0.08)' }, itemStyle: { color: '#93C5FD' } },
-    ],
-  })
-}
-
-// ---- 3. 教学热点词云 ----
-const wordCloud = [
-  { text: '治理现代化', size: 28, color: '#1E3A8A', weight: 700, opacity: 1, rotate: 0, top: 12, left: 8 },
-  { text: '公共政策', size: 24, color: '#2563EB', weight: 700, opacity: 0.95, rotate: -8, top: 8, left: 52 },
-  { text: '国际关系', size: 22, color: '#3B82F6', weight: 600, opacity: 0.9, rotate: 5, top: 30, left: 20 },
-  { text: '数字政府', size: 20, color: '#60A5FA', weight: 600, opacity: 0.88, rotate: -3, top: 50, left: 6 },
-  { text: '比较政治', size: 18, color: '#1E40AF', weight: 600, opacity: 0.85, rotate: 10, top: 18, left: 40 },
-  { text: '行政管理', size: 16, color: '#3B82F6', weight: 500, opacity: 0.82, rotate: -12, top: 60, left: 42 },
-  { text: '田野调查', size: 14, color: '#60A5FA', weight: 500, opacity: 0.8, rotate: 6, top: 55, left: 65 },
-  { text: '全球治理', size: 12, color: '#93C5FD', weight: 500, opacity: 0.78, rotate: 0, top: 75, left: 18 },
-  { text: '公共管理', size: 11, color: '#1E3A8A', weight: 400, opacity: 0.75, rotate: -7, top: 70, left: 55 },
-  { text: '外交学', size: 10, color: '#3B82F6', weight: 400, opacity: 0.72, rotate: 8, top: 40, left: 72 },
-  { text: '社会调查', size: 9, color: '#60A5FA', weight: 400, opacity: 0.7, rotate: -4, top: 80, left: 40 },
-  { text: '双学位', size: 8, color: '#93C5FD', weight: 400, opacity: 0.68, rotate: 3, top: 24, left: 75 },
-  { text: '课程思政', size: 7, color: '#BFDBFE', weight: 400, opacity: 0.65, rotate: -9, top: 85, left: 72 },
-  { text: '研讨式教学', size: 6, color: '#BFDBFE', weight: 300, opacity: 0.6, rotate: 5, top: 14, left: 3 },
-]
-
-// ---- 4. 教学质量分析与趋势预测 ----
-function initQualityChart() {
-  if (!qualityChartRef.value) return
-  qualityChart = echarts.init(qualityChartRef.value)
-  qualityChart.setOption({
-    tooltip: { trigger: 'axis', backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', textStyle: { color: '#374151', fontSize: 12 } },
-    legend: { bottom: 0, textStyle: { color: '#6B7280', fontSize: 10 }, itemWidth: 12, itemHeight: 8, itemGap: 16 },
-    grid: { top: 20, right: 50, bottom: 40, left: 50 },
-    xAxis: {
-      type: 'category',
-      data: ['21秋', '22春', '22秋', '23春', '23秋', '24春', '24秋', '25春', '25秋(预)', '26春(预)'],
-      axisLabel: { color: '#6B7280', fontSize: 10 },
-      axisLine: { lineStyle: { color: '#E5E7EB' } },
-      axisTick: { show: false },
-    },
-    yAxis: {
-      type: 'value', name: '质量分数', nameTextStyle: { color: '#9CA3AF', fontSize: 10 },
-      axisLabel: { color: '#6B7280', fontSize: 10 },
-      splitLine: { lineStyle: { color: '#F3F4F6', type: 'dashed' } },
-      min: 3.0, max: 5.0,
-    },
-    series: [
-      {
-        name: '实际质量分', type: 'line',
-        data: [3.7, 3.8, 3.9, 4.0, 4.1, 4.2, 4.2, 4.3, null, null],
-        smooth: true, lineStyle: { color: '#1E3A8A', width: 3 },
-        itemStyle: { color: '#1E3A8A' },
-        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(30,58,138,0.15)' }, { offset: 1, color: 'rgba(30,58,138,0.01)' }]) },
-        symbol: 'circle', symbolSize: 8,
-      },
-      {
-        name: '预测趋势', type: 'line',
-        data: [null, null, null, null, null, null, null, null, 4.4, 4.6],
-        smooth: true, lineStyle: { color: '#93C5FD', width: 2.5, type: 'dashed' },
-        itemStyle: { color: '#3B82F6' },
-        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(59,130,246,0.1)' }, { offset: 1, color: 'rgba(59,130,246,0.01)' }]) },
-        symbol: 'diamond', symbolSize: 10,
-      },
-      {
-        name: '目标线', type: 'line',
-        data: [4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5],
-        lineStyle: { color: '#D1D5DB', width: 1, type: 'dotted' },
-        itemStyle: { color: '#D1D5DB' }, symbol: 'none', silent: true,
-      },
-    ],
-  })
-}
-
-// ---- 6. 风险预警 ----
-const risks = [
-  { id: 1, level: 'high', time: '1小时前', title: '社会调查方法 - 挂科率持续攀升', desc: '近2学期不及格率从5.8%上升至8.5%，需立即干预。建议加强SPSS/Stata实操辅导，增设研究方法工作坊，提高过程性考核占比。', scope: '2个班级 · 68名学生', action: '立即处理' },
-  { id: 2, level: 'high', time: '3小时前', title: '科社教研室 - 教学质量波动', desc: '科学社会主义专业评教连续2学期下滑，教研室已启动教学质量专项督导，排查核心问题并制定改进方案。', scope: '1个专业 · 32名学生', action: '教研室介入' },
-  { id: 3, level: 'medium', time: '6小时前', title: '国际政治教研室 - 英文文献缺藏率偏高', desc: '外交学、区域国别研究相关最新英文专著缺藏率达35%，影响双学位培养质量。建议纳入文献资源建设计划。', scope: '2个专业 · 86名学生', action: '资源采购' },
-  { id: 4, level: 'medium', time: '1天前', title: '青年教师 - 科研产出不均衡', desc: '仅25%教师承担了65%科研产出，建议加强课题申报辅导和学术论文写作训练，培育团队协作机制。', scope: '8名教师 · 覆盖12门课', action: '安排指导' },
-  { id: 5, level: 'low', time: '2天前', title: '公共管理案例库 - 资源更新需求', desc: '当前案例库中近2年新案例占比仅15%，建议组织教师更新公共治理数字化转型相关教学案例。', scope: '1个案例库 · 全院共享', action: '教研组更新' },
-]
-
-const riskStats = computed(() => ({
-  high: risks.filter(r => r.level === 'high').length,
-  medium: risks.filter(r => r.level === 'medium').length,
-  low: risks.filter(r => r.level === 'low').length,
-}))
-
-// ---- 7. 教学满意度分析 ----
-function initSatisfactionChart() {
-  if (!satisfactionChartRef.value) return
-  satisfactionChart = echarts.init(satisfactionChartRef.value)
-  satisfactionChart.setOption({
-    tooltip: { trigger: 'axis', backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', textStyle: { color: '#374151', fontSize: 12 } },
-    legend: { bottom: 0, textStyle: { color: '#6B7280', fontSize: 10 }, itemWidth: 12, itemHeight: 8, itemGap: 16 },
-    grid: { top: 20, right: 30, bottom: 40, left: 46 },
-    xAxis: {
-      type: 'category',
-      data: ['教学内容', '教学方法', '课堂氛围', '课后辅导', '考核方式', '教材选用'],
-      axisLabel: { color: '#6B7280', fontSize: 10 }, axisTick: { show: false },
-    },
-    yAxis: {
-      type: 'value', name: '满意度 %', nameTextStyle: { color: '#9CA3AF', fontSize: 10 },
-      axisLabel: { color: '#6B7280', fontSize: 10 },
-      splitLine: { lineStyle: { color: '#F3F4F6', type: 'dashed' } }, max: 100,
-    },
-    series: [
-      { name: '非常满意', type: 'bar', stack: 'total', data: [58, 52, 46, 42, 38, 35], itemStyle: { color: '#1E3A8A', borderRadius: [0, 0, 0, 0] }, barWidth: 28, emphasis: { focus: 'series' } },
-      { name: '满意', type: 'bar', stack: 'total', data: [32, 34, 36, 37, 36, 38], itemStyle: { color: '#3B82F6' }, emphasis: { focus: 'series' } },
-      { name: '一般', type: 'bar', stack: 'total', data: [7, 10, 13, 15, 19, 20], itemStyle: { color: '#93C5FD' }, emphasis: { focus: 'series' } },
-      { name: '不满意', type: 'bar', stack: 'total', data: [3, 4, 5, 6, 7, 7], itemStyle: { color: '#E5E7EB', borderRadius: [6, 6, 0, 0] }, emphasis: { focus: 'series' } },
-    ],
-  })
-}
-
-// ---- 8. 教师教学质量分布 (散点气泡图) ----
-function initScatterChart() {
-  if (!scatterChartRef.value) return
-  scatterChart = echarts.init(scatterChartRef.value)
-  scatterChart.setOption({
-    tooltip: {
-      trigger: 'item', backgroundColor: '#FFFFFF', borderColor: '#E5E7EB',
-      textStyle: { color: '#374151', fontSize: 12 },
-      formatter: (p: any) => `<b>${p.name}</b><br/>教学质量：${p.value[0]}<br/>满意度：${p.value[1]}<br/>课程完成率：${p.value[2]}%`,
-    },
-    grid: { top: 20, right: 30, bottom: 30, left: 52 },
-    xAxis: { name: '教学质量指数', nameTextStyle: { color: '#9CA3AF', fontSize: 10 }, axisLabel: { color: '#6B7280', fontSize: 10 }, splitLine: { lineStyle: { color: '#F3F4F6', type: 'dashed' } }, min: 60, max: 100 },
-    yAxis: { name: '学生满意度', nameTextStyle: { color: '#9CA3AF', fontSize: 10 }, axisLabel: { color: '#6B7280', fontSize: 10 }, splitLine: { lineStyle: { color: '#F3F4F6', type: 'dashed' } }, min: 60, max: 100 },
-    series: [{
-      type: 'scatter', symbolSize: (v: any) => (v?.[2] ?? 60) * 0.5,
-      data: [
-        { value: [88, 92, 96], name: '政治学教研室' },
-        { value: [85, 88, 92], name: '公共管理教研室' },
-        { value: [82, 86, 88], name: '国际政治教研室' },
-        { value: [74, 76, 80], name: '科社教研室' },
-        { value: [86, 84, 89], name: '公共政策研究中心' },
-        { value: [78, 80, 76], name: '城市治理研究中心' },
-        { value: [90, 90, 94], name: '双学位培养组' },
-      ],
-      itemStyle: { color: (p: any) => ['#1E3A8A', '#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE', '#DBEAFE'][p.dataIndex % 7], opacity: 0.75, shadowBlur: 8, shadowColor: 'rgba(30,58,138,0.2)' },
-      emphasis: { scale: 1.5, itemStyle: { opacity: 1 } },
-      label: { show: true, position: 'right', formatter: '{b}', color: '#6B7280', fontSize: 9 },
-    }],
-  })
-}
-
-
-type TeachingTask={id:string;title:string;major:string;owner:string;due:string;done:boolean}
-const keyTasks='sdu-teaching-quality-local-tasks-v1'
-const tasks=ref<TeachingTask[]>([])
-const taskForm=ref({title:'',major:'',owner:'',due:''})
-const visibleTasks=computed(()=>tasks.value.filter(t=>!collegeFilter.value||t.major===collegeFilter.value||t.major==='全院'))
-function saveTasks(){try{localStorage.setItem(keyTasks,JSON.stringify(tasks.value))}catch{}}
-function addTask(){if(!taskForm.value.title||!taskForm.value.major)return
-  tasks.value.unshift({...taskForm.value,id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),done:false})
-  taskForm.value={title:'',major:collegeFilter.value||'',owner:'',due:''};saveTasks()}
-function toggleTask(id:string){const t=tasks.value.find(x=>x.id===id);if(t){t.done=!t.done;saveTasks()}}
-function removeTask(id:string){tasks.value=tasks.value.filter(x=>x.id!==id);saveTasks()}
-// ========== Lifecycle ==========
-onMounted(async () => {
-  try{const stored=JSON.parse(localStorage.getItem(keyTasks)||'[]');if(Array.isArray(stored))tasks.value=stored.filter((x):x is TeachingTask=>x&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.major==='string')}catch{}
-  await nextTick()
-  initGaugeChart()
-  initRadarChart()
-  initQualityChart()
-  initSatisfactionChart()
-  initScatterChart()
-  window.addEventListener('resize', handleResize)
-})
-
-onUnmounted(() => {
-  gaugeChart?.dispose(); radarChart?.dispose(); qualityChart?.dispose()
-  satisfactionChart?.dispose(); scatterChart?.dispose()
-  window.removeEventListener('resize', handleResize)
-})
-
-function handleResize() {
-  gaugeChart?.resize(); radarChart?.resize(); qualityChart?.resize()
-  satisfactionChart?.resize(); scatterChart?.resize()
-}
+import api from '@/api/index'
+// TEACHING_EVALUATION_V1
+const majors = ['行政管理','政治学与行政学','国际政治','科学社会主义','行政管理+电子科学与技术双学位','国际政治＋英语双学位']
+const ratingKeys = ['overall','content','method','organization','assessment','guidance','resources'] as const
+type RatingKey = typeof ratingKeys[number]
+type Ratings = Record<RatingKey, number[]>
+const ratingLabels: Record<RatingKey,string> = {overall:'总体满意度',content:'教学内容',method:'教学方法',organization:'课堂组织',assessment:'考核合理性',guidance:'课后指导',resources:'教学资源'}
+const levels = ['非常满意','满意','一般','不满意']
+const weights = [100,75,50,25]
+type Mode = 'recorded' | 'demo'
+type Summary = {planned:number;responses:number;groups:number;classes:number;courses:number;covered_classes:number;covered_courses:number;class_coverage:number|null;course_coverage:number|null;response_rate:number|null;score:number|null;satisfaction:number|null;dimensions:{key:string;label:string;counts:number[];score:number|null;rates:(number|null)[]}[]}
+type Row = {id:number;class_id:number;course_id:number;course:string;class_name:string;teacher:string;semester_id:number;major:string;planned:number;ratings:Ratings;source_kind:Mode;source_note:string;updated_at:string}
+type Catalog = {id:number;course:string;class_name:string;teacher:string;enrolled:number}
+type Data = {semester:{id:number;name:string}|null;semesters:{id:number;name:string}[];scope:string;source_kind:Mode;catalog:Catalog[];summary:Summary;major_rows:(Summary & {major:string})[];history:(Summary & {semester:string})[];records:Row[]}
+const route = useRoute()
+const term=ref(''), major=ref(''), mode=ref<Mode>('recorded'), data=ref<Data|null>(null), loading=ref(false), error=ref('')
+const keyword=ref(''), page=ref(1)
+const summary=computed(()=>data.value?.summary)
+const hasPlan=computed(()=>!!summary.value?.planned)
+const hasRatings=computed(()=>!!summary.value?.responses)
+const historyReady=computed(()=>(data.value?.history.filter(t=>t.responses>0).length||0)>=2)
+const fmt=(n:number|null|undefined)=>n==null?'—':String(n)
+const fmtPercent=(n:number|null|undefined)=>n==null?'—':`${n}%`
+const icons=['M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11','M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z','M4 19.5A2.5 2.5 0 0 1 6.5 17H20 M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z']
+const kpis=computed(()=>{const s=summary.value;return [
+  ['综合评教得分',fmt(s?.score),'分','六维度试行折算'],['学生满意度',fmt(s?.satisfaction),'%','总体满意及以上'],['课程覆盖率',fmt(s?.course_coverage),'%','有反馈课程 / 登记课程'],['有效评教份数',fmt(s?.responses),'份','评价组内有效汇总'],['教学班覆盖率',fmt(s?.class_coverage),'%','有反馈班 / 登记班'],['待完成改进事项',String(pendingTasks.value),'项','本机跨学期备忘']
+].map((v,i)=>({label:v[0],value:v[1],unit:v[2],sub:v[3],icon:icons[i%3],color:'#24468E',bg:'#EFF6FF'}))})
+const progressMetrics=computed(()=>{const s=summary.value;return [{label:'应评人次',value:fmt(s?.planned)},{label:'有效回收份数',value:fmt(s?.responses)},{label:'已登记教学班',value:fmt(s?.classes)},{label:'暂无反馈的教学班',value:s?String(s.classes-s.covered_classes):'—'}]})
+function errorText(e:unknown){const d=(e as {response?:{data?:unknown}})?.response?.data;if(Array.isArray(d)&&d.every(x=>typeof x==='string'))return d.join('；');if(d&&typeof d==='object'&&'detail' in d&&typeof d.detail==='string')return d.detail;return '操作失败，请检查后端接口及输入。'}
+let requestId=0
+async function reload(){const id=++requestId;loading.value=true;error.value='';data.value=null;page.value=1;try{const result=await api.get('/analysis/evaluation/',{params:{semester_id:term.value||undefined,major:major.value||undefined,source_kind:mode.value}}) as unknown as Data;if(id!==requestId)return;data.value=result}catch(e){if(id===requestId)error.value=errorText(e)}finally{if(id===requestId)loading.value=false}}
+const filteredRows=computed(()=> (data.value?.records||[]).filter(r=>[r.course,r.class_name,r.major,r.teacher].some(x=>x.toLowerCase().includes(keyword.value.toLowerCase()))))
+const pages=computed(()=>Math.max(1,Math.ceil(filteredRows.value.length/6)))
+const pagedRows=computed(()=>filteredRows.value.slice((page.value-1)*6,page.value*6))
+watch(keyword,()=>{page.value=1})
+watch(pages,n=>{page.value=Math.min(page.value,n)})
+function sumCounts(a:number[]){return a.reduce((s,n)=>s+Number(n||0),0)}
+function responseCount(r:Ratings){return sumCounts(r.overall)}
+function rowScore(r:Ratings){const n=responseCount(r);if(!n)return null;return Math.round(ratingKeys.slice(1).reduce((s,k)=>s+r[k].reduce((a,b,i)=>a+b*(weights[i]??0),0),0)/(n*6)*100)/100}
+function rowSatisfaction(r:Ratings){const n=responseCount(r);return n?Math.round(((r.overall[0]??0)+(r.overall[1]??0))*10000/n)/100:null}
+function emptyRatings():Ratings{return Object.fromEntries(ratingKeys.map(k=>[k,[0,0,0,0]])) as Ratings}
+const formOpen=ref(false), editing=ref<number|null>(null), saving=ref(false), formError=ref('')
+const form=ref({class_id:0,major:'',planned:1,ratings:emptyRatings(),source_note:'',undergraduate_confirmed:false})
+function startForm(r?:Row){if(!data.value?.semester)return;editing.value=r?.id??null;form.value=r?{class_id:r.class_id,major:r.major,planned:r.planned,ratings:JSON.parse(JSON.stringify(r.ratings)) as Ratings,source_note:r.source_note,undergraduate_confirmed:false}:{class_id:0,major:major.value,planned:1,ratings:emptyRatings(),source_note:mode.value==='demo'?'合成演示数据（非真实评教）':'',undergraduate_confirmed:false};formError.value='';formOpen.value=true}
+function closeForm(){if(!saving.value)formOpen.value=false}
+function fillDemo(){if(mode.value!=='demo')return;const c=data.value?.catalog.find(x=>x.id===form.value.class_id);if(!c){formError.value='请先选择演示教学班。';return}const available=c.enrolled?c.enrolled-(data.value?.records||[]).filter(r=>r.class_id===c.id&&r.id!==editing.value).reduce((s,r)=>s+r.planned,0):20;if(available<=0){formError.value='登记人数已用完，请调整原有计划。';return}const planned=Math.min(20,available);const n=Math.max(1,Math.floor(planned*.8));form.value.planned=planned;for(const [i,k] of ratingKeys.entries()){const a=Math.floor(n*(.42+(i%3)*.06)),b=Math.floor(n*.30),d=Math.floor(n*.05);form.value.ratings[k]=[a,b,n-a-b-d,d]}formError.value=''}
+async function saveEvaluation(){if(saving.value)return;formError.value='';const f=form.value;const n=responseCount(f.ratings);if(!Number.isInteger(f.planned)||f.planned<1||n>f.planned||!f.undergraduate_confirmed||ratingKeys.some(k=>f.ratings[k].some(v=>!Number.isInteger(v)||v<0)||sumCounts(f.ratings[k])!==n)){formError.value='请确认本科范围，并核对七项人数均为非负整数、合计一致且不超过应评人数。';return}saving.value=true;try{const payload={...f,source_kind:mode.value};if(editing.value)await api.patch(`/analysis/evaluation/${editing.value}/`,payload);else await api.post('/analysis/evaluation/',payload);formOpen.value=false;await reload()}catch(e){formError.value=errorText(e)}finally{saving.value=false}}
+async function deleteRow(r:Row){if(!window.confirm(`确定删除“${r.course} · ${r.major}”的评教汇总？`))return;try{await api.delete(`/analysis/evaluation/${r.id}/`);await reload()}catch(e){error.value=errorText(e)}}
+function csvCell(v:unknown){let s=String(v??'');if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function exportRows(){const header=['学期','来源','课程','教学班','本科专业','教师','应评人数','有效评价','综合评教得分（试行）','总体满意度%','资料来源',...ratingKeys.flatMap(k=>levels.map(l=>ratingLabels[k]+'_'+l))];const rows=filteredRows.value.map(r=>[data.value?.semester?.name,mode.value==='demo'?'合成演示':'登记资料',r.course,r.class_name,r.major,r.teacher,r.planned,responseCount(r.ratings),rowScore(r.ratings),rowSatisfaction(r.ratings),r.source_note,...ratingKeys.flatMap(k=>r.ratings[k])]);const url=URL.createObjectURL(new Blob(['\ufeff'+[header,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='本科教学评价汇总.csv';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}
+// Keep the previous browser memo format; never write it on initial load.
+type Task={id:string;title:string;major:string;owner:string;due:string;done:boolean}
+const keyTasks='sdu-teaching-quality-local-tasks-v1',tasks=ref<Task[]>([]),taskForm=ref({title:'',major:'',owner:'',due:''}),taskEdit=ref(''),taskError=ref('')
+const visibleTasks=computed(()=>tasks.value.filter(t=>!major.value||t.major===major.value||t.major==='全院'))
+const pendingTasks=computed(()=>visibleTasks.value.filter(t=>!t.done).length)
+function persistTasks(next:Task[]){try{localStorage.setItem(keyTasks,JSON.stringify(next));tasks.value=next;taskError.value='';return true}catch{taskError.value='本机存储失败，未保存此次修改。';return false}}
+function resetTask(){taskEdit.value='';taskForm.value={title:'',major:major.value,owner:'',due:''}}
+function saveTask(){if(!taskForm.value.title||(!majors.includes(taskForm.value.major)&&taskForm.value.major!=='全院'))return;const id=taskEdit.value;const previous=tasks.value.find(t=>t.id===id);const t={...taskForm.value,id:id||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),done:previous?.done??false};if(persistTasks(id?tasks.value.map(x=>x.id===id?t:x):[t,...tasks.value]))resetTask()}
+function editTask(t:Task){taskEdit.value=t.id;taskForm.value={title:t.title,major:t.major,owner:t.owner,due:t.due}}
+function toggleTask(id:string){persistTasks(tasks.value.map(t=>t.id===id?{...t,done:!t.done}:t))}
+function removeTask(id:string){if(window.confirm('删除这条本机教研备忘？')&&persistTasks(tasks.value.filter(t=>t.id!==id))&&taskEdit.value===id)resetTask()}
+const gaugeEl=ref<HTMLElement|null>(null),radarEl=ref<HTMLElement|null>(null),satisfactionEl=ref<HTMLElement|null>(null),trendEl=ref<HTMLElement|null>(null)
+const charts=new Map<HTMLElement,echarts.ECharts>()
+function paint(el:HTMLElement|null,option:echarts.EChartsOption,show:boolean){if(!el)return;if(!show){charts.get(el)?.dispose();charts.delete(el);return}let chart=charts.get(el);if(!chart){chart=echarts.init(el);charts.set(el,chart)}chart.resize();chart.setOption(option,true)}
+async function redraw(){await nextTick();const s=summary.value;const ds=s?.dimensions||[];const colors=['#1E3A8A','#3B82F6','#7EAAF5','#D5E2F6'];paint(gaugeEl.value,{series:[{type:'gauge',min:0,max:100,startAngle:210,endAngle:-30,axisLine:{lineStyle:{width:16,color:[[1,'#E2EAF7']]}},progress:{show:true,width:16,itemStyle:{color:'#315DA5'}},axisLabel:{show:false},axisTick:{show:false},splitLine:{show:false},pointer:{show:false},detail:{formatter:'{value}%',fontSize:25,offsetCenter:[0,'5%']},title:{offsetCenter:[0,'42%'],fontSize:12},data:[{value:s?.response_rate??0,name:'有效回收率'}]}]},hasPlan.value);
+  const mr=(data.value?.major_rows||[]).filter(m=>m.responses>0);paint(radarEl.value,{color:['#183B78','#087F82','#B65B19','#7956A9'],tooltip:{renderMode:'richText'},legend:{bottom:0,textStyle:{fontSize:10}},radar:{indicator:ds.map(d=>({name:d.label,max:100})),radius:'58%',center:['50%','43%']},series:[{type:'radar',data:mr.map(m=>({name:m.major,value:m.dimensions.map(d=>d.score??0)}))}]},hasRatings.value);
+  paint(satisfactionEl.value,{color:colors,tooltip:{trigger:'axis',renderMode:'richText'},legend:{bottom:0,textStyle:{fontSize:10}},grid:{top:15,left:35,right:15,bottom:55,containLabel:true},xAxis:{type:'category',data:ds.map(d=>d.label),axisLabel:{interval:0,rotate:20,fontSize:10}},yAxis:{type:'value',max:100,axisLabel:{formatter:'{value}%'}},series:levels.map((l,i)=>({name:l,type:'bar' as const,stack:'total',data:ds.map(d=>d.rates[i]??null)}))},hasRatings.value);
+  const history=data.value?.history||[];paint(trendEl.value,{color:['#1E3A8A','#60A5FA'],tooltip:{trigger:'axis',renderMode:'richText'},legend:{bottom:0,textStyle:{fontSize:10}},grid:{left:35,right:15,bottom:65,top:15,containLabel:true},xAxis:{type:'category',data:history.map(h=>h.semester),axisLabel:{rotate:20,fontSize:10}},yAxis:{type:'value',min:0,max:100},series:[{name:'综合得分',type:'line',connectNulls:false,data:history.map(h=>h.score)},{name:'总体满意度%',type:'line',lineStyle:{type:'dashed'},symbol:'diamond',symbolSize:8,connectNulls:false,data:history.map(h=>h.satisfaction)}]},historyReady.value)}
+function resize(){charts.forEach(c=>c.resize())}
+function scrollTarget(){if(route.path!=='/analysis')return;const id=route.hash.slice(1);if(['module-quality-center','module-evaluation-progress','module-quality-memo','module-major-evaluation','module-satisfaction-analysis','module-quality-trend','module-course-evaluation'].includes(id))void nextTick(()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'}))}
+watch(data,()=>{void redraw()},{flush:'post'});watch(()=>route.hash,scrollTarget,{flush:'post'})
+onMounted(async()=>{try{const raw=JSON.parse(localStorage.getItem(keyTasks)||'[]');if(Array.isArray(raw))tasks.value=raw.filter((t):t is Task=>!!t&&typeof t.id==='string'&&typeof t.title==='string'&&typeof t.major==='string'&&typeof t.owner==='string'&&typeof t.due==='string'&&typeof t.done==='boolean')}catch{taskError.value='无法读取原有本机备忘。'}window.addEventListener('resize',resize);await reload();scrollTarget()})
+onUnmounted(()=>{requestId++;window.removeEventListener('resize',resize);charts.forEach(c=>c.dispose());charts.clear()})
 </script>
 
 <style scoped>
+
 /* ============================================================
    ANALYSIS HUB — 教学决策与数据洞察平台
    设计方向：数据驾驶舱 / 大屏风格 / 智能决策
@@ -580,27 +206,6 @@ function handleResize() {
 .hub-panel-badge { font-size: 11px; background: #EFF6FF; color: var(--color-primary); padding: 3px 10px; border-radius: 6px; font-weight: 500; white-space: nowrap; }
 .hub-chart-wrap { flex: 1; min-height: 280px; width: 100%; }
 
-/* Cockpit */
-.cockpit-panel { overflow: hidden; }
-.cockpit-time-group { display: flex; gap: 4px; background: #F3F4F6; border-radius: 6px; padding: 2px; }
-.cockpit-time-chip { border: none; background: transparent; padding: 4px 14px; font-size: 11px; font-weight: 500; color: #6B7280; border-radius: 5px; cursor: pointer; transition: all 0.15s; }
-.cockpit-time-chip.active { background: #FFF; color: #1E3A8A; box-shadow: 0 1px 2px rgba(0,0,0,0.06); font-weight: 600; }
-.cockpit-grid { display: flex; gap: 16px; flex: 1; }
-.cockpit-gauge-area { flex: 1.2; min-height: 280px; min-width: 200px; }
-.cockpit-metrics { flex: 0.8; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-.cm-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #F9FAFB; border-radius: 8px; transition: background 0.15s; }
-.cm-row:hover { background: #EFF6FF; }
-.cm-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.cm-icon svg { width: 14px; height: 14px; }
-.cm-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cm-label { font-size: 11px; color: var(--text-muted); }
-.cm-val { font-size: 16px; font-weight: 700; }
-.cm-spark { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.cm-spark-svg { width: 42px; height: 14px; }
-.cm-spark-val { font-size: 10px; font-weight: 600; }
-.cm-spark-val.up { color: #059669; } .cm-spark-val.down { color: #DC2626; }
-
-
 .task-panel{background:#fff}
 .task-note{padding:9px 11px;background:#f5f8ff;border-radius:8px;color:#6b7d99;line-height:1.6;font-size:11px;margin:8px 0 12px}
 .task-form{display:flex;flex-direction:column;gap:8px}
@@ -619,44 +224,6 @@ function handleResize() {
 .task-empty{text-align:center;padding:30px 8px;color:#97a6bc;font-size:12px}
 .task-footer{display:flex;gap:7px;border-top:1px solid #edf1f8;margin-top:10px;padding-top:10px;color:#6b7d9d;font-size:11px}
 .task-footer span{margin-left:auto}
-/* Radar Legend */
-.radar-legend { display: flex; gap: 10px; flex-wrap: wrap; }
-.rl-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-muted); }
-.rl-dot { width: 8px; height: 8px; border-radius: 50%; }
-
-/* Word Cloud */
-.wordcloud-wrap { position: relative; width: 100%; min-height: 280px; overflow: hidden; }
-.wc-word { position: absolute; cursor: default; white-space: nowrap; transition: all 0.3s; user-select: none; }
-.wc-word:hover { transform: scale(1.15); text-shadow: 0 2px 8px rgba(30,58,138,0.2); }
-
-/* Risk Grid */
-.risk-grid { display: flex; flex-direction: column; gap: 8px; flex: 1; overflow-y: auto; }
-.risk-card { padding: 12px 14px; border-radius: 8px; transition: all 0.15s; }
-.risk-level-high { background: #FEF2F2; border-left: 3px solid #DC2626; }
-.risk-level-medium { background: #FFFBEB; border-left: 3px solid #F59E0B; }
-.risk-level-low { background: #F9FAFB; border-left: 3px solid #3B82F6; }
-.risk-card:hover { filter: brightness(0.98); }
-.risk-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.risk-icon { width: 16px; height: 16px; flex-shrink: 0; }
-.risk-icon-high { color: #DC2626; } .risk-icon-medium { color: #F59E0B; } .risk-icon-low { color: #3B82F6; }
-.risk-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
-.risk-tag-high { background: #FEE2E2; color: #DC2626; } .risk-tag-medium { background: #FEF3C7; color: #D97706; } .risk-tag-low { background: #EFF6FF; color: #3B82F6; }
-.risk-time { margin-left: auto; font-size: 10px; color: var(--text-muted); }
-.risk-body { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
-.risk-title { font-size: 12px; font-weight: 600; color: var(--text-title); }
-.risk-desc { font-size: 11px; color: var(--text-secondary); line-height: 1.4; }
-.risk-footer { display: flex; justify-content: space-between; align-items: center; }
-.risk-indicator { font-size: 10px; color: var(--text-muted); }
-.risk-action { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
-.risk-level-high .risk-action { color: #DC2626; background: #FEE2E2; }
-.risk-level-medium .risk-action { color: #D97706; background: #FEF3C7; }
-.risk-level-low .risk-action { color: #3B82F6; background: #EFF6FF; }
-
-/* Scatter Legend */
-.scatter-legend { display: flex; gap: 12px; flex-wrap: wrap; }
-.sl-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-muted); }
-.sl-dot { width: 8px; height: 8px; border-radius: 50%; }
-
 /* Responsive */
 @media (max-width: 1600px) {
   .hub-stats-row-6 { grid-template-columns: repeat(3, 1fr); }
@@ -671,4 +238,8 @@ function handleResize() {
   .hub-stat-card { padding: 14px 16px; }
   .cockpit-grid { flex-direction: column; }
 }
+
+/* Evaluation-only additions; reuse original dashboard cards, panels and task layout. */
+.qa-btn{border:1px solid #dfe7f2;background:white;color:#315a93;border-radius:7px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}.qa-btn:disabled,.qa-text:disabled{opacity:.5;cursor:not-allowed}.qa-primary{background:#24468e;color:white;border-color:#24468e}.qa-btn:not(:disabled):hover{filter:brightness(.96)}.qa-notice{background:#f3f7fe;color:#516989;border:1px solid #e2eaf6;border-radius:8px;padding:12px 15px;font-size:12px;line-height:1.7}.qa-demo{background:#fff8e8;border-color:#f1dfb5;color:#836329}.qa-error{padding:10px;background:#fef2f2;color:#a43535;border-radius:6px;font-size:12px}.qa-progress{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;align-items:center;flex:1}.qa-gauge{height:250px;min-width:0}.qa-metrics{display:flex;flex-direction:column;gap:8px}.qa-metrics>div{background:#f6f8fc;padding:12px;border-radius:7px;display:flex;flex-direction:column;gap:5px}.qa-metrics small,.qa-foot{color:#8796ad;font-size:11px;line-height:1.7}.qa-metrics strong{color:#25468c;font-size:20px}.qa-empty{min-height:190px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;color:#8899ae;font-size:12px}.qa-chart{min-height:290px;height:290px;flex:none}.qa-mini-list{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#657994}.qa-foot{margin:10px 0 0}.qa-table-tools,.qa-pagination,.qa-form-actions,.qa-form-check{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:8px 0}.qa-table-tools input{flex:1;min-width:100px}.qa-table-tools input,.qa-form input:not([type=checkbox]),.qa-form select{border:1px solid #dfe7f2;background:white;padding:8px;border-radius:6px;font:inherit;font-size:12px;color:#344967;box-sizing:border-box}.qa-table-wrap{overflow-x:auto;max-width:100%}.qa-table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;color:#344967}.qa-table th{background:#f4f7fb;font-size:11px;color:#62758f;padding:10px 8px;white-space:nowrap}.qa-table td{border-bottom:1px solid #edf1f6;padding:10px 8px;white-space:nowrap}.qa-table td:first-child{white-space:normal;min-width:120px}.qa-table small{display:block;font-size:10px;color:#8796ad;margin-top:3px}.qa-table td.qa-empty{display:table-cell;height:100px;text-align:center}.qa-text{border:none;background:none;color:#315da5;font-size:11px;cursor:pointer;padding:4px}.qa-danger{color:#a43535}.qa-pagination{font-size:11px;color:#72829b;justify-content:flex-end}.qa-pagination>span:first-child{margin-right:auto}.qa-bottom{font-size:12px;color:#73839b;line-height:1.7}.qa-bottom a{color:#315da5}.qa-modal-backdrop{position:fixed;inset:0;background:#13244480;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}.qa-modal{background:white;border-radius:12px;padding:22px;max-height:90vh;overflow:auto;width:min(820px,100%);box-sizing:border-box}.qa-form{display:flex;flex-direction:column;gap:12px}.qa-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#435a7a}.qa-form-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}.qa-form-check label{display:flex;flex-direction:row;align-items:center}.qa-form-check small{font-size:11px;color:#8796ad}.qa-input-table input{width:70px;max-width:100%}.qa-input-table td:first-child{min-width:80px}.qa-form-actions{justify-content:flex-end}.hub-panel{min-width:0}.hub-panel-header{gap:8px;flex-wrap:wrap}.hub-stat-num{font-variant-numeric:tabular-nums}.hub-stat-sub{line-height:1.35}.hub-stat-card{min-width:0}.analysis-hub section[id]{scroll-margin-top:16px}@media(max-width:768px){.qa-progress,.qa-form-grid{grid-template-columns:1fr}.qa-modal-backdrop{padding:8px}.qa-modal{padding:14px}.qa-input-table input{width:55px}}
+
 </style>

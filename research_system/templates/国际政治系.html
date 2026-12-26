@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -602,7 +602,7 @@ body {
     <link rel="stylesheet" href="/static/css/research-dept-drilldown-v1.css?v=20261123-dd1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
     <link rel="stylesheet" href="/static/css/research-dept-viz-v2.css?v=20261123-v2">
-    <script src="/static/js/research-dept-demo-data-v1.js?v=20261124-demo1"></script>
+<link rel="stylesheet" href="/static/css/research-shell-v1.css?v=2">
 </head>
 <body class="dept-viz-v2">
     <div class="top-nav">
@@ -624,58 +624,19 @@ body {
     
 
     <div class="container">
-        <div class="sidebar">
-    <div class="menu-item" onclick="location.href='/'">
-        <i class="fa fa-dashboard"></i> 科研总览
-    </div>
-            <div class="menu-item" onclick="location.href='/research-query/'">
-                <i class="fa fa-search"></i> 综合查询
-            </div>
-
-    <div class="menu-item" onclick="location.href='/project/'">
-        <i class="fa fa-folder-open"></i> 科研项目
-    </div>
-    <div class="menu-item" onclick="location.href='/fund/'">
-        <i class="fa fa-money"></i> 科研经费
-    </div>
-    <div class="menu-item" onclick="location.href='/achievement/'">
-        <i class="fa fa-trophy"></i> 科研成果
-    </div>
-    <div class="menu-item" onclick="goToSmartAnalysis()">
-        <i class="fa fa-lightbulb-o"></i> 智能分析
-    </div>
-
-    <div class="menu-item active" onclick="toggleSubmenu(this)">
-        <i class="fa fa-book"></i> 学科分析
-        <i class="fa fa-angle-down rotate"></i>
-    </div>
-    <div class="submenu open">
-        <div class="menu-item" onclick="location.href='/dept/science/'">
-            <i class="fa fa-angle-right"></i> 科学社会主义系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/political/'">
-            <i class="fa fa-angle-right"></i> 政治学系
-        </div>
-        <div class="menu-item active" onclick="location.href='/dept/international/'">
-            <i class="fa fa-angle-right"></i> 国际政治系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/public/'">
-            <i class="fa fa-angle-right"></i> 公共管理系
-        </div>
-    </div>
-</div>
+        {% include "includes/research_sidebar.html" %}
 
         <div class="content">
             <div class="page-title"><i class="fa fa-globe"></i> 国际政治系 - 学科分析</div>
 
             <!-- 顶部统计卡片（添加id） -->
             <div class="grid-three">
-                <div class="stat-card"><div class="icon"><i class="fa fa-map-o"></i></div><div class="num" id="countryCoverage">--</div><div class="label">已识别国别/地区数</div><div style="font-size:12px;color:#909399;margin-top:4px;">国别/地区标注待完善</div></div>
+                <div class="stat-card"><div class="icon"><i class="fa fa-map-o"></i></div><div class="num" id="countryCoverage">--</div><div class="label">已识别国别/地区数</div></div>
                 <div class="stat-card"><div class="icon"><i class="fa fa-handshake-o"></i></div><div class="num" id="internationalProjects">--</div><div class="label">在研涉外研究项目</div></div>
                 <div class="stat-card"><div class="icon"><i class="fa fa-rmb"></i></div><div class="num" id="foreignFund">--</div><div class="label">涉外项目经费(万元)</div></div>
-                <div class="stat-card"><div class="icon"><i class="fa fa-file-text-o"></i></div><div class="num" id="internationalPubs">--</div><div class="label">国际/涉外成果总量</div></div>
+                <div class="stat-card"><div class="icon"><i class="fa fa-file-text-o"></i></div><div class="num" id="internationalPubs">--</div><div class="label">国际政治系成果收录量</div></div>
                 <div class="stat-card"><div class="icon"><i class="fa fa-line-chart"></i></div><div class="num" id="nationalRatio">--</div><div class="label">国家级涉外项目占比</div></div>
-                <div class="stat-card"><div class="icon"><i class="fa fa-arrow-up"></i></div><div class="num" id="exchangeGrowth">--</div><div class="label">涉外项目近年增速</div></div>
+                <div class="stat-card"><div class="icon"><i class="fa fa-arrow-up"></i></div><div class="num" id="exchangeGrowth">--</div><div class="label">涉外项目立项同比</div></div>
             </div>
 
             <!-- 国内/涉外经费五年对比趋势 -->
@@ -696,18 +657,18 @@ body {
             <!-- 国际研究方向分布 + 国际学术成果类型占比 -->
             <div class="grid-stack">
                 <div class="card"><div class="card-title"><i class="fa fa-bar-chart"></i> 国际研究方向分布</div><div id="horizontalBarChart" class="chart-half"></div></div>
-                <div class="card"><div class="card-title"><i class="fa fa-circle-o"></i> 国际学术成果类型占比（圆环图）</div><div id="ringDonutChart" class="chart-half"></div></div>
+                <div class="card"><div class="card-title"><i class="fa fa-circle-o"></i> <span id="deptStructureTitle">科研成果类型占比</span></div><div id="ringDonutChart" class="chart-half"></div></div>
             </div>
 
             <!-- 雷达图 -->
-            <div class="card"><div class="card-title"><i class="fa fa-radar"></i> 五大国际研究领域相对活跃度</div><div id="radarChart" class="chart-full"></div></div>
+            <div class="card"><div class="card-title"><i class="fa fa-radar"></i> 五大国际研究领域覆盖率</div><div id="radarChart" class="chart-full" style="height:460px!important"></div></div>
 
             <!-- 词云图 -->
             <div class="card"><div class="card-title"><i class="fa fa-cloud"></i> 国际政治研究热点词云</div><div id="wordCloudChart" class="chart-full"></div></div>
 
-            <!-- 国别代表性研究成果表格 -->
+            <!-- 科研成果表格 -->
             <div class="card">
-                <div class="card-title"><i class="fa fa-book"></i> 国别代表性研究成果</div>
+                <div class="card-title"><i class="fa fa-book"></i> 科研成果</div>
                 <div class="table-normal">
                     <table class="result-table">
                         <thead><tr><th>序号</th><th>成果名称</th><th>负责人</th><th>成果类型</th><th>发布年份</th></tr></thead>
@@ -716,9 +677,9 @@ body {
                 </div>
             </div>
 
-            <!-- 国际合作&涉外在研项目进度表格（普通滚动条） -->
+            <!-- 科研项目档案与进度表格（普通滚动条） -->
             <div class="card" style="margin-bottom:0;">
-                <div class="card-title"><i class="fa fa-tasks"></i> 国际合作&涉外在研项目进度</div>
+                <div class="card-title"><i class="fa fa-tasks"></i> 科研项目档案与进度</div>
                 <div class="table-normal">
                     <table class="result-table">
                         <thead><tr><th>项目名称</th><th>负责人</th><th>项目类型</th><th>进度</th><th>状态</th></tr></thead>
@@ -729,7 +690,7 @@ body {
         </div>
     </div>
 
-    <script src="/static/js/research-dept-viz-v2.js?v=20261123-v2"></script>
+    <script src="/static/js/research-dept-viz-v2.js?v=20261221-project-archive"></script>
 <script>
         let currentRole = localStorage.getItem('userRole') || 'admin';
         let lineDoubleChart, horizontalBarChart, ringDonutChart, radarChart, wordCloudChart;
@@ -753,21 +714,34 @@ body {
             if (arrow) arrow.classList.toggle('rotate');
         }
 
-        async function loadAllData() {
+        let deptRequestSeq = 0;
+    const safeCell = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    async function loadAllData() {
+        const requestSeq = ++deptRequestSeq;
             const year = document.getElementById('year').value;
             const url = `/api/dept/international?year=${year}`;
             try {
                 const res = await fetch(url);
                 if (!res.ok) throw new Error(`请求失败：${res.status}`);
             const data = await res.json();
+                if (requestSeq !== deptRequestSeq) return;
+            const yearControl = document.getElementById('year');
+            if (yearControl && !yearControl.dataset.ready) {
+                const selected=yearControl.value;
+                yearControl.replaceChildren(new Option('全部年份','all'));
+                (data.available_years||[]).forEach(y=>yearControl.add(new Option(y,y)));
+                yearControl.value=[...yearControl.options].some(o=>o.value===selected)?selected:'all';
+                yearControl.dataset.ready='1';
+            }
+
 
                 // 顶部卡片
-                document.getElementById('countryCoverage').innerText = data.stat_cards.country_coverage == null ? '--' : data.stat_cards.country_coverage;
-                document.getElementById('internationalProjects').innerText = data.stat_cards.international_projects;
-                document.getElementById('foreignFund').innerText = data.stat_cards.total_foreign_fund;
-                document.getElementById('internationalPubs').innerText = data.stat_cards.international_publications;
-                document.getElementById('nationalRatio').innerText = data.stat_cards.national_foreign_ratio + '%';
-                document.getElementById('exchangeGrowth').innerText = data.stat_cards.academic_exchange_growth == null ? '--' : ((data.stat_cards.academic_exchange_growth >= 0 ? '+' : '') + data.stat_cards.academic_exchange_growth + '%');
+                ResearchDeptViz.statCard('countryCoverage',data,'country_coverage');
+                ResearchDeptViz.statCard('internationalProjects',data,'international_projects');
+                ResearchDeptViz.statCard('foreignFund',data,'total_foreign_fund');
+                ResearchDeptViz.statCard('internationalPubs',data,'international_publications');
+                ResearchDeptViz.statCard('nationalRatio',data,'national_foreign_ratio','%');
+                ResearchDeptViz.statCard('exchangeGrowth',data,'academic_exchange_growth');
 
                 // 国内/涉外经费趋势图
                 lineDoubleChart.setOption({
@@ -784,21 +758,22 @@ body {
                 // 国际研究方向分布（横向柱状图）
                 ResearchDeptViz.barWithFrame(horizontalBarChart, data.continents, data.continent_data, {horizontal:true, emptyText:'当前筛选范围暂无可识别的国际研究方向数据'});
 
-                // 国际学术成果类型占比（圆环图）
-                ResearchDeptViz.pie(ringDonutChart, data.ring_data, '当前筛选范围暂无国际成果结构数据');
+                // 科研成果类型占比
+                document.getElementById('deptStructureTitle').textContent=data.structure_title||'科研成果类型占比';
+            ResearchDeptViz.pie(ringDonutChart, data.ring_data, '当前筛选范围暂无国际成果结构数据');
 
                 // 雷达图
-                ResearchDeptViz.radarWithFrame(radarChart, data.radar_labels || ['地缘政治与区域格局','大国关系与战略竞争','全球治理与国际组织','区域国别研究','国际安全'], data.radar_data, '当前筛选范围暂无研究方向数据');
+                ResearchDeptViz.radarWithFrame(radarChart, data.radar_labels || ['地缘政治与区域格局','大国关系与战略竞争','全球治理与国际组织','区域国别研究','国际安全'], data.radar_data, '当前筛选范围暂无研究方向数据',data.direction_record_count);
 
                 // 词云图
                 ResearchDeptViz.wordCloud(wordCloudChart, data.wordcloud_data, '当前筛选范围暂无可提取研究主题');
 
-                // 国别代表性研究成果表格
+                // 科研成果表格
                 const achBody = document.getElementById('achievementsTableBody');
                 achBody.innerHTML = '';
                 if (!data.achievements_table.length) achBody.innerHTML = '<tr><td colspan="5">暂无数据</td></tr>';
                 data.achievements_table.forEach(row => {
-                    achBody.innerHTML += `<tr><td>${row.序号}</td><td>${row.成果名称}</td><td>${row.负责人}</td><td>${row.成果类型}</td><td>${row.发布年份}</td></tr>`;
+                    achBody.innerHTML += `<tr><td>${safeCell(row.序号)}</td><td>${safeCell(row.成果名称)}</td><td>${safeCell(row.负责人)}</td><td>${safeCell(row.成果类型)}</td><td>${safeCell(row.发布年份)}</td></tr>`;
                 });
 
                 // 国际合作项目进度表格
@@ -806,7 +781,7 @@ body {
                 projBody.innerHTML = '';
                 if (!data.projects_table.length) projBody.innerHTML = '<tr><td colspan="5">暂无数据</td></tr>';
                 data.projects_table.forEach(proj => {
-                    projBody.innerHTML += `<tr><td>${proj.项目名称}</td><td>${proj.负责人}</td><td>${proj.项目类型}</td><td>${proj.进度}</td><td>${proj.状态}</td></tr>`;
+                    projBody.innerHTML += `<tr><td>${safeCell(proj.项目名称)}</td><td>${safeCell(proj.负责人)}</td><td>${safeCell(proj.项目类型)}</td><td>${safeCell(proj.进度)}</td><td>${safeCell(proj.状态)}</td></tr>`;
                 });
 
             } catch (err) {
@@ -837,6 +812,7 @@ body {
 <script src="/static/js/search.js"></script>
     <script src="/static/js/research-dept-drilldown-v1.js?v=20261123-dd1"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
+<script src="/static/js/research-shell-v1.js?v=3"></script>
 </body>
 </html>
 

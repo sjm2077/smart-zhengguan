@@ -61,7 +61,7 @@
                   <component v-if="block.kind === 'heading' || block.kind === 'paragraph'" :is="block.kind === 'heading' ? 'h3' : 'p'">
                     <template v-for="(part, pi) in block.parts" :key="pi"><strong v-if="part.bold">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template>
                   </component>
-                  <component v-else :is="block.kind === 'ordered' ? 'ol' : 'ul'" :start="block.kind === 'ordered' ? block.start : undefined">
+                  <component v-else-if="'items' in block" :is="block.kind === 'ordered' ? 'ol' : 'ul'" :start="block.kind === 'ordered' ? block.start : undefined">
                     <li v-for="(item, ii) in block.items" :key="ii"><template v-for="(part, pi) in item" :key="pi"><strong v-if="part.bold">{{ part.text }}</strong><span v-else>{{ part.text }}</span></template></li>
                   </component>
                 </template>
@@ -324,7 +324,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import * as echarts from 'echarts'
 import api from '@/api/index'
@@ -365,6 +365,8 @@ type RouteAction = { label: string; path: string }
 type Message = { id: string; role: 'user' | 'assistant'; content: string; actions?: RouteAction[]; mode?: string; sources?: string[] }
 type Reply = { answer: string; mode: string; actions: RouteAction[]; data_sources: string[] }
 const router = useRouter()
+// TEACHING_WARNING_UNIFY_V1
+const warningRoute = useRoute()
 const allowedPaths = new Set(['/course', '/teacher', '/student', '/exam', '/grade', '/analysis', '/ai-warning'])
 const overview = ref<Overview | null>(null)
 type Replay = { model: string; semester: string; train_semester: string; cutoff: string; threshold: number; samples: number; flagged: number; unflagged: number; actual_low: number; suppressed_samples: number; note: string; courses: { course: string; samples: number; flagged: number; mean_probability: number }[]; confusion: { tp: number; fp: number; fn: number; tn: number }; metrics: { roc_auc: number; average_precision: number; f1: number; brier: number; precision: number; recall: number } }
@@ -633,7 +635,19 @@ async function saveCase() {
   } catch (e) { window.alert(extractError(e, '保存核查结果失败，请稍后重试。')) }
   finally { savingCase.value = false }
 }
-onMounted(() => { window.addEventListener('resize', onWindowResize); void refreshAll() })
+const warningSectionIds = new Set(['ai-chat-zone', 'ai-grade-zone', 'ai-operations-zone', 'ai-risk-zone', 'ai-case-section', 'ai-history-zone', 'ai-replay-zone'])
+function scrollWarningRoute() {
+  if (warningRoute.name !== 'ai-warning') return
+  const id = warningRoute.hash.slice(1)
+  if (!id) jumpTo('module-ai-warning-center')
+  else if (warningSectionIds.has(id)) jumpTo(id)
+}
+watch(() => warningRoute.hash, scrollWarningRoute, { flush: 'post' })
+onMounted(async () => {
+  window.addEventListener('resize', onWindowResize)
+  await refreshAll()
+  scrollWarningRoute()
+})
 </script>
 
 <style scoped>
