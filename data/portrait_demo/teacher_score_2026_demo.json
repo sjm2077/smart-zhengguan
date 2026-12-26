@@ -1,0 +1,802 @@
+{
+  "dataset": "teacher_score_2026_demo_v1",
+  "year": 2026,
+  "updated": "2026-11-24",
+  "scope": "教师六维评分：教学/论文/科研/服务/获奖/育人成果",
+  "source": "门户只读接口 pspa-faculty-portrait 的 2024 评分按姓名稳定系数推算，仅用于画像演示",
+  "restriction": "不得作为正式考核依据；教学管理、科研管理、人事系统、研究生管理四个独立子系统不使用该数据集",
+  "scores": [
+    {
+      "name": "MattiasG.Ottervik",
+      "course": 0.0,
+      "paper": 20.25,
+      "research": 59.7,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 23.45
+    },
+    {
+      "name": "YunsooLee",
+      "course": 0.0,
+      "paper": 54.37,
+      "research": 31.98,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 11.73
+    },
+    {
+      "name": "俞少宾",
+      "course": 9.45,
+      "paper": 19.57,
+      "research": 27.81,
+      "partjob": 2.06,
+      "award": 2.06,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "冷安丽",
+      "course": 5.0,
+      "paper": 56.27,
+      "research": 32.3,
+      "partjob": 0.0,
+      "award": 4.17,
+      "eduachievement": 4.17
+    },
+    {
+      "name": "刘华兴",
+      "course": 3.92,
+      "paper": 50.14,
+      "research": 13.08,
+      "partjob": 1.09,
+      "award": 0.0,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "刘昌明",
+      "course": 6.78,
+      "paper": 56.92,
+      "research": 68.51,
+      "partjob": 2.11,
+      "award": 5.27,
+      "eduachievement": 18.97
+    },
+    {
+      "name": "刘浩",
+      "course": 0.0,
+      "paper": 18.73,
+      "research": 60.61,
+      "partjob": 0.0,
+      "award": 5.51,
+      "eduachievement": 11.02
+    },
+    {
+      "name": "刘玉安",
+      "course": 0.0,
+      "paper": 42.72,
+      "research": 45.85,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 18.76
+    },
+    {
+      "name": "刘琳",
+      "course": 0.0,
+      "paper": 40.33,
+      "research": 3.27,
+      "partjob": 5.45,
+      "award": 0.0,
+      "eduachievement": 5.45
+    },
+    {
+      "name": "叶紫蒙",
+      "course": 0.0,
+      "paper": 72.73,
+      "research": 41.88,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "吕连仁",
+      "course": 7.0,
+      "paper": 46.38,
+      "research": 21.08,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 5.27
+    },
+    {
+      "name": "孔令伟",
+      "course": 0.0,
+      "paper": 19.84,
+      "research": 22.04,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 2.2
+    },
+    {
+      "name": "孔令栋",
+      "course": 0.0,
+      "paper": 65.4,
+      "research": 46.87,
+      "partjob": 0.0,
+      "award": 5.45,
+      "eduachievement": 2.18
+    },
+    {
+      "name": "孙宗锋",
+      "course": 10.41,
+      "paper": 68.99,
+      "research": 64.68,
+      "partjob": 2.16,
+      "award": 0.0,
+      "eduachievement": 1.08
+    },
+    {
+      "name": "季丽新",
+      "course": 7.31,
+      "paper": 42.23,
+      "research": 43.26,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 3.09
+    },
+    {
+      "name": "展妍男",
+      "course": 15.38,
+      "paper": 39.24,
+      "research": 76.3,
+      "partjob": 0.0,
+      "award": 2.18,
+      "eduachievement": 5.45
+    },
+    {
+      "name": "庞敏",
+      "course": 0.0,
+      "paper": 39.67,
+      "research": 46.28,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 13.22
+    },
+    {
+      "name": "张乐",
+      "course": 0.0,
+      "paper": 28.65,
+      "research": 42.98,
+      "partjob": 0.0,
+      "award": 6.61,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "张健彬",
+      "course": 0.0,
+      "paper": 23.97,
+      "research": 78.15,
+      "partjob": 0.0,
+      "award": 20.84,
+      "eduachievement": 8.34
+    },
+    {
+      "name": "张天舒",
+      "course": 7.16,
+      "paper": 20.48,
+      "research": 70.07,
+      "partjob": 2.16,
+      "award": 2.16,
+      "eduachievement": 23.72
+    },
+    {
+      "name": "张淑兰",
+      "course": 4.19,
+      "paper": 28.78,
+      "research": 33.05,
+      "partjob": 3.2,
+      "award": 0.0,
+      "eduachievement": 8.53
+    },
+    {
+      "name": "徐会平",
+      "course": 13.44,
+      "paper": 34.16,
+      "research": 38.57,
+      "partjob": 2.2,
+      "award": 0.0,
+      "eduachievement": 3.31
+    },
+    {
+      "name": "方炯升",
+      "course": 0.0,
+      "paper": 18.12,
+      "research": 4.26,
+      "partjob": 0.0,
+      "award": 3.2,
+      "eduachievement": 7.46
+    },
+    {
+      "name": "方雷",
+      "course": 0.0,
+      "paper": 26.05,
+      "research": 41.68,
+      "partjob": 5.21,
+      "award": 0.0,
+      "eduachievement": 1.04
+    },
+    {
+      "name": "曹现强",
+      "course": 0.0,
+      "paper": 61.8,
+      "research": 86.52,
+      "partjob": 2.06,
+      "award": 0.0,
+      "eduachievement": 2.06
+    },
+    {
+      "name": "朱林旭",
+      "course": 4.1,
+      "paper": 26.05,
+      "research": 23.97,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 5.21
+    },
+    {
+      "name": "朱贵昌",
+      "course": 12.46,
+      "paper": 40.51,
+      "research": 15.99,
+      "partjob": 5.33,
+      "award": 8.53,
+      "eduachievement": 17.06
+    },
+    {
+      "name": "李亚洲",
+      "course": 2.89,
+      "paper": 22.39,
+      "research": 21.32,
+      "partjob": 4.26,
+      "award": 3.2,
+      "eduachievement": 1.07
+    },
+    {
+      "name": "李宏",
+      "course": 0.0,
+      "paper": 35.84,
+      "research": 21.08,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "李广",
+      "course": 0.0,
+      "paper": 46.28,
+      "research": 40.77,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 16.53
+    },
+    {
+      "name": "李延伟",
+      "course": 0.0,
+      "paper": 25.3,
+      "research": 52.7,
+      "partjob": 0.0,
+      "award": 1.05,
+      "eduachievement": 30.57
+    },
+    {
+      "name": "李慧明",
+      "course": 7.89,
+      "paper": 81.37,
+      "research": 10.3,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 6.18
+    },
+    {
+      "name": "李振",
+      "course": 0.0,
+      "paper": 74.16,
+      "research": 61.8,
+      "partjob": 5.15,
+      "award": 25.75,
+      "eduachievement": 2.06
+    },
+    {
+      "name": "李昕蕾",
+      "course": 10.58,
+      "paper": 28.34,
+      "research": 30.52,
+      "partjob": 1.09,
+      "award": 2.18,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "李梦丹",
+      "course": 6.7,
+      "paper": 51.06,
+      "research": 72.94,
+      "partjob": 0.0,
+      "award": 4.17,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "李欢欢",
+      "course": 3.44,
+      "paper": 11.33,
+      "research": 5.15,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 3.09
+    },
+    {
+      "name": "李济时",
+      "course": 0.0,
+      "paper": 87.32,
+      "research": 14.01,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "李爽",
+      "course": 6.23,
+      "paper": 14.76,
+      "research": 87.48,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 15.81
+    },
+    {
+      "name": "李辉",
+      "course": 0.0,
+      "paper": 44.69,
+      "research": 63.22,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "李进涛",
+      "course": 17.73,
+      "paper": 55.43,
+      "research": 37.31,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 2.13
+    },
+    {
+      "name": "杨志",
+      "course": 0.0,
+      "paper": 85.96,
+      "research": 29.75,
+      "partjob": 0.0,
+      "award": 1.1,
+      "eduachievement": 2.2
+    },
+    {
+      "name": "杨春林",
+      "course": 9.23,
+      "paper": 11.99,
+      "research": 14.17,
+      "partjob": 0.0,
+      "award": 2.18,
+      "eduachievement": 23.98
+    },
+    {
+      "name": "楚成亚",
+      "course": 4.68,
+      "paper": 6.18,
+      "research": 41.2,
+      "partjob": 2.06,
+      "award": 0.0,
+      "eduachievement": 2.06
+    },
+    {
+      "name": "楼苏萍",
+      "course": 7.36,
+      "paper": 28.13,
+      "research": 12.5,
+      "partjob": 2.08,
+      "award": 0.0,
+      "eduachievement": 2.08
+    },
+    {
+      "name": "法帅",
+      "course": 0.0,
+      "paper": 23.19,
+      "research": 42.16,
+      "partjob": 0.0,
+      "award": 5.27,
+      "eduachievement": 15.81
+    },
+    {
+      "name": "滕玉成",
+      "course": 14.82,
+      "paper": 31.61,
+      "research": 43.6,
+      "partjob": 1.09,
+      "award": 0.0,
+      "eduachievement": 21.8
+    },
+    {
+      "name": "王佃利",
+      "course": 5.04,
+      "paper": 101.97,
+      "research": 70.04,
+      "partjob": 4.12,
+      "award": 10.3,
+      "eduachievement": 2.06
+    },
+    {
+      "name": "王元亮",
+      "course": 5.36,
+      "paper": 14.59,
+      "research": 63.56,
+      "partjob": 0.0,
+      "award": 1.04,
+      "eduachievement": 3.13
+    },
+    {
+      "name": "王军洋",
+      "course": 0.0,
+      "paper": 13.08,
+      "research": 46.87,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "王学玉",
+      "course": 4.0,
+      "paper": 40.96,
+      "research": 64.68,
+      "partjob": 3.23,
+      "award": 0.0,
+      "eduachievement": 10.78
+    },
+    {
+      "name": "王成",
+      "course": 0.0,
+      "paper": 11.59,
+      "research": 31.62,
+      "partjob": 0.0,
+      "award": 5.27,
+      "eduachievement": 13.7
+    },
+    {
+      "name": "王薪喜",
+      "course": 2.79,
+      "paper": 16.48,
+      "research": 16.48,
+      "partjob": 0.0,
+      "award": 4.12,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "王鹏权",
+      "course": 4.17,
+      "paper": 14.59,
+      "research": 3.13,
+      "partjob": 2.08,
+      "award": 0.0,
+      "eduachievement": 7.29
+    },
+    {
+      "name": "白江波",
+      "course": 0.0,
+      "paper": 30.86,
+      "research": 7.71,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 27.55
+    },
+    {
+      "name": "盛力",
+      "course": 0.0,
+      "paper": 27.72,
+      "research": 79.95,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 3.2
+    },
+    {
+      "name": "秦亚青",
+      "course": 0.0,
+      "paper": 15.26,
+      "research": 38.15,
+      "partjob": 0.0,
+      "award": 6.54,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "程龙",
+      "course": 0.0,
+      "paper": 41.68,
+      "research": 20.84,
+      "partjob": 0.0,
+      "award": 1.04,
+      "eduachievement": 1.04
+    },
+    {
+      "name": "米雪",
+      "course": 7.92,
+      "paper": 98.07,
+      "research": 21.32,
+      "partjob": 0.0,
+      "award": 2.13,
+      "eduachievement": 3.2
+    },
+    {
+      "name": "罗聪",
+      "course": 0.0,
+      "paper": 86.52,
+      "research": 15.45,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 25.75
+    },
+    {
+      "name": "胡志伟",
+      "course": 0.0,
+      "paper": 20.48,
+      "research": 61.45,
+      "partjob": 0.0,
+      "award": 5.39,
+      "eduachievement": 5.39
+    },
+    {
+      "name": "臧秀玲",
+      "course": 5.36,
+      "paper": 8.34,
+      "research": 46.89,
+      "partjob": 3.13,
+      "award": 0.0,
+      "eduachievement": 5.21
+    },
+    {
+      "name": "蒋锐",
+      "course": 0.0,
+      "paper": 108.88,
+      "research": 21.56,
+      "partjob": 5.39,
+      "award": 0.0,
+      "eduachievement": 8.62
+    },
+    {
+      "name": "褚雷",
+      "course": 0.0,
+      "paper": 21.08,
+      "research": 62.19,
+      "partjob": 0.0,
+      "award": 3.16,
+      "eduachievement": 1.05
+    },
+    {
+      "name": "谢东虹",
+      "course": 2.83,
+      "paper": 7.71,
+      "research": 30.86,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 1.1
+    },
+    {
+      "name": "费立国",
+      "course": 19.0,
+      "paper": 34.88,
+      "research": 43.6,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 9.81
+    },
+    {
+      "name": "贾小云",
+      "course": 7.39,
+      "paper": 37.47,
+      "research": 49.59,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 1.1
+    },
+    {
+      "name": "赵婷",
+      "course": 0.0,
+      "paper": 23.72,
+      "research": 86.24,
+      "partjob": 2.16,
+      "award": 5.39,
+      "eduachievement": 16.17
+    },
+    {
+      "name": "赵志华",
+      "course": 0.0,
+      "paper": 25.58,
+      "research": 18.12,
+      "partjob": 0.0,
+      "award": 2.13,
+      "eduachievement": 10.66
+    },
+    {
+      "name": "赵玙佳",
+      "course": 7.01,
+      "paper": 39.24,
+      "research": 59.95,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 3.27
+    },
+    {
+      "name": "邢占军",
+      "course": 10.33,
+      "paper": 38.38,
+      "research": 89.54,
+      "partjob": 3.2,
+      "award": 0.0,
+      "eduachievement": 5.33
+    },
+    {
+      "name": "郄子君",
+      "course": 4.14,
+      "paper": 41.11,
+      "research": 60.08,
+      "partjob": 0.0,
+      "award": 5.27,
+      "eduachievement": 18.97
+    },
+    {
+      "name": "郑国栋",
+      "course": 20.51,
+      "paper": 44.29,
+      "research": 10.3,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 15.45
+    },
+    {
+      "name": "郭春生",
+      "course": 2.83,
+      "paper": 38.57,
+      "research": 85.96,
+      "partjob": 4.41,
+      "award": 0.0,
+      "eduachievement": 2.2
+    },
+    {
+      "name": "金淑霞",
+      "course": 11.32,
+      "paper": 47.93,
+      "research": 40.64,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 5.21
+    },
+    {
+      "name": "金澄",
+      "course": 9.28,
+      "paper": 46.87,
+      "research": 18.53,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 1.09
+    },
+    {
+      "name": "钟诚",
+      "course": 0.0,
+      "paper": 40.64,
+      "research": 70.86,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "陈仁兴",
+      "course": 7.57,
+      "paper": 37.31,
+      "research": 47.97,
+      "partjob": 0.0,
+      "award": 3.2,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "陈静",
+      "course": 6.64,
+      "paper": 62.89,
+      "research": 47.97,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 26.65
+    },
+    {
+      "name": "霍文乐",
+      "course": 10.78,
+      "paper": 6.32,
+      "research": 15.81,
+      "partjob": 0.0,
+      "award": 2.11,
+      "eduachievement": 10.54
+    },
+    {
+      "name": "韩丽华",
+      "course": 11.52,
+      "paper": 21.56,
+      "research": 86.24,
+      "partjob": 0.0,
+      "award": 4.31,
+      "eduachievement": 25.87
+    },
+    {
+      "name": "韩自强",
+      "course": 0.0,
+      "paper": 49.59,
+      "research": 37.73,
+      "partjob": 2.16,
+      "award": 2.16,
+      "eduachievement": 1.08
+    },
+    {
+      "name": "马奔",
+      "course": 0.0,
+      "paper": 17.25,
+      "research": 19.4,
+      "partjob": 0.0,
+      "award": 16.17,
+      "eduachievement": 8.62
+    },
+    {
+      "name": "马永驰",
+      "course": 5.72,
+      "paper": 24.24,
+      "research": 5.27,
+      "partjob": 0.0,
+      "award": 6.32,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "马荣久",
+      "course": 12.47,
+      "paper": 39.89,
+      "research": 26.95,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 21.56
+    },
+    {
+      "name": "高原",
+      "course": 0.0,
+      "paper": 9.27,
+      "research": 12.36,
+      "partjob": 0.0,
+      "award": 1.03,
+      "eduachievement": 15.45
+    },
+    {
+      "name": "黄晴",
+      "course": 0.0,
+      "paper": 80.45,
+      "research": 80.45,
+      "partjob": 0.0,
+      "award": 0.0,
+      "eduachievement": 2.2
+    },
+    {
+      "name": "黄栋",
+      "course": 0.0,
+      "paper": 44.2,
+      "research": 57.13,
+      "partjob": 0.0,
+      "award": 10.78,
+      "eduachievement": 0.0
+    },
+    {
+      "name": "黄登学",
+      "course": 12.33,
+      "paper": 57.56,
+      "research": 38.38,
+      "partjob": 5.33,
+      "award": 1.07,
+      "eduachievement": 2.13
+    }
+  ]
+}

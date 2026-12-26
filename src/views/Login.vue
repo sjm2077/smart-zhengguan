@@ -5,6 +5,7 @@
     <div class="login-content">
       <div class="login-left">
         <div class="platform-intro">
+          <img class="login-logo" src="/assets/college-logo.png" alt="山东大学政治学与公共管理学院院徽" />
           <h1 class="platform-title">山东大学</h1>
           <h2 class="platform-subtitle">政治学与公共管理学院</h2>
           <p class="platform-desc">
@@ -28,7 +29,7 @@
             </div>
             <p class="leader-note">
               以上为官网公开的职务与分工，用于对照平台内的角色权限；
-              <b>登录账号为演示账号，不是任何真实教师的个人账号</b>。
+              <b>账号用于门户演示，资料页展示对应岗位信息</b>。
             </p>
           </div>
 
@@ -102,8 +103,8 @@
           </form>
 
           <div class="demo-accounts">
-            <p>演示账号：dean / admin / jw / ky / rs / yjs / student</p>
-            <p>密码：123456（演示口令，非真实口令）</p>
+            <p>门户账号：dean / admin / jw / ky / rs / yjs / student</p>
+            <p>初始密码：123456（首次登录后可在个人中心修改）</p>
           </div>
         </div>
       </div>
@@ -358,6 +359,20 @@ onUnmounted(() => {
   flex-direction: column;
   align-items: center;
   text-align: center;
+}
+
+.login-logo {
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+  margin-bottom: 14px;
+  opacity: 1;
+  filter:
+    hue-rotate(166deg)
+    saturate(1.2)
+    brightness(1.18)
+    contrast(1.08)
+    drop-shadow(0 0 14px rgba(0, 212, 255, .38));
 }
 
 

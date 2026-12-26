@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -650,6 +650,7 @@
     <link rel="stylesheet" href="/static/css/research-navigation-unify-v1.css?v=20261123-nav1">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
     <link rel="stylesheet" href="/static/css/research-admin-layout-fix-v3.css?v=20261123-v3">
+<link rel="stylesheet" href="/static/css/research-shell-v1.css?v=2">
 </head>
 <body class="analysis-admin-compact">
 
@@ -675,50 +676,12 @@
     </div>
 
     <div class="container">
-        <div class="sidebar">
-    <div class="menu-item" onclick="location.href='/'">
-        <i class="fa fa-dashboard"></i> 科研总览
-    </div>
-            <div class="menu-item" onclick="location.href='/research-query/'">
-                <i class="fa fa-search"></i> 综合查询
-            </div>
-
-    <div class="menu-item" onclick="location.href='/project/'">
-        <i class="fa fa-folder-open"></i> 科研项目
-    </div>
-    <div class="menu-item" onclick="location.href='/fund/'">
-        <i class="fa fa-money"></i> 科研经费
-    </div>
-    <div class="menu-item" onclick="location.href='/achievement/'">
-        <i class="fa fa-trophy"></i> 科研成果
-    </div>
-    <div class="menu-item active" onclick="goToSmartAnalysis()">
-        <i class="fa fa-lightbulb-o"></i> 智能分析
-    </div>
-
-    <div class="menu-item" onclick="toggleSubmenu(this)">
-        <i class="fa fa-book"></i> 学科分析
-        <i class="fa fa-angle-down"></i>
-    </div>
-    <div class="submenu">
-        <div class="menu-item" onclick="location.href='/dept/science/'">
-            <i class="fa fa-angle-right"></i> 科学社会主义系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/political/'">
-            <i class="fa fa-angle-right"></i> 政治学系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/international/'">
-            <i class="fa fa-angle-right"></i> 国际政治系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/public/'">
-            <i class="fa fa-angle-right"></i> 公共管理系
-        </div>
-    </div>
-</div>
+        {% include "includes/research_sidebar.html" %}
 
         <!-- 主内容区 -->
         <div class="content">
             <div class="page-title"><i class="fa fa-lightbulb-o"></i> 科研智能分析中心（管理员版）</div>
+
 
             <div class="card">
                 <div class="card-title">
@@ -763,7 +726,7 @@
                     <div class="card">
                         <div class="card-title">
                             <i class="fa fa-thermometer-three-quarters"></i> 教师科研表现热力图
-                            <span style="font-size:12px; font-weight:normal; margin-left:18px; color:#666;">颜色越深=科研得分越高</span>
+                            <span style="font-size:12px; font-weight:normal; margin-left:18px; color:#666;">颜色深浅对应各维度得分</span>
                         </div>
                         <div class="filter-bar">
                             <select class="filter-select" id="heatYear" onchange="refreshHeatChart()">
@@ -817,11 +780,11 @@
 
                 <div class="grid-box-2">
                     <div>
-                        <h4 style="margin-bottom: 15px; color: var(--main-blue); font-size:16px;">学科资源分配占比</h4>
+                        <h4 style="margin-bottom: 15px; color: var(--main-blue); font-size:16px;">学科经费分配占比</h4>
                         <div id="resourcePie" class="chart-half"></div>
                     </div>
                     <div>
-                        <h4 style="margin-bottom: 15px; color: var(--main-blue); font-size:16px;">资源投入产出对比</h4>
+                        <h4 style="margin-bottom: 15px; color: var(--main-blue); font-size:16px;">学科经费与立项规模对比</h4>
                         <div id="resourceBar" class="chart-half"></div>
                     </div>
                 </div>
@@ -950,32 +913,8 @@ function renderGISMap() {
         const year = document.getElementById('scoreYear').value;
         const res = await fetch(`/api/admin/perf-bubble?year=${year}`);
         const data = await res.json();
-         const colorPalette = [
-        '#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#9C27B0',
-        '#17A2B8', '#FF9800', '#795548', '#607D8B', '#3F51B5',
-        '#009688', '#FF5722', '#8BC34A', '#E91E63', '#00BCD4'
-    ];
-    const chartData = data.data.map((d, idx) => ({
-        teacher_id: d.teacher_id || null,
-        name: d.name,
-        value: d.value,
-        itemStyle: { color: colorPalette[idx % colorPalette.length] }
-    }));
-        perfBubble.setOption({
-            tooltip: {
-                trigger: 'item',
-                formatter: params => `${params.name}<br>科研能力：${params.value[0]}<br>教学质量：${params.value[1]}<br>综合得分：${params.value[2]}`
-            },
-            xAxis: { type: 'value', name: '科研能力', min: 50, max: 100 },
-            yAxis: { type: 'value', name: '教学质量', min: 50, max: 100 },
-            series: [{
-                type: 'scatter',
-                symbolSize: val => val[2] / 1.5,
-                data: chartData,
-                label: { show: true, position: 'top', formatter: '{b}' }
-            }],
-            grid: { left: '12%', right: '10%', top: '10%', bottom: '20%' }
-        });
+        window.setResearchScoreMode(data.is_demo);
+        perfBubble.setOption(window.researchBubbleOption(data.data),true);
         perfBubble.off('click');
         perfBubble.on('click', params => {
             const teacherId = params && params.data ? params.data.teacher_id : null;
@@ -1005,18 +944,14 @@ function renderGISMap() {
         const res = await fetch(`/api/admin/heat?year=${year}`);
         const data = await res.json();
         promoteHeat.setOption({
-            tooltip: {
-                trigger: 'item',
-                formatter: params => `${data.yAxis[params.value[1]]}<br>职称：${data.xAxis[params.value[0]]}<br>科研得分：${params.value[2]}`
-            },
-            xAxis: { type: 'category', data: data.xAxis },
-            yAxis: { type: 'category', data: data.yAxis },
-            visualMap: {
-                min: 0, max: 100,
-                inRange: { color: ['#F0F8FF','#B2EBF2','#4DD0E1','#409EFF','#1F4F9A'] }
-            },
-            series: [{ name: '科研得分', type: 'heatmap', data: data.data }]
-        }, true);
+            tooltip:{trigger:'item',formatter:p=>`${data.yAxis[p.value[1]]} · ${data.xAxis[p.value[0]]}：${p.value[2]} 分`},
+            grid:{left:100,right:70,top:35,bottom:65},
+            xAxis:{type:'category',data:data.xAxis,axisLabel:{color:'#52637a'},splitArea:{show:false}},
+            yAxis:{type:'category',data:data.yAxis,inverse:true,axisLabel:{interval:0,color:'#52637a'}},
+            dataZoom:data.yAxis.length>12?[{type:'slider',yAxisIndex:0,startValue:0,endValue:11,right:12,width:14,zoomLock:true},{type:'inside',yAxisIndex:0,zoomLock:true}]:[],
+            visualMap:{min:Math.min(50,...data.data.map(v=>v[2])),max:100,calculable:true,orient:'horizontal',left:'center',bottom:5,inRange:{color:['#eaf2fc','#b0cdf0','#629ae0','#254e9c']}},
+            series:[{type:'heatmap',data:data.data.map(v=>({value:v,label:{color:v[2]>=82?'#fff':'#172a4d'}})),label:{show:true,fontSize:11},itemStyle:{borderWidth:3,borderColor:'#fff'}}]
+        },true);
     }
 
     async function renderTrendCharts() {
@@ -1055,35 +990,25 @@ function renderGISMap() {
     }
 
     async function refreshAllResourceCharts() {
-    const year = document.getElementById('resourceCommonYear').value;
-    const res = await fetch(`/api/admin/resource?year=${year}`);
-    const data = await res.json();
-    resourcePie.setOption({
-        tooltip: { trigger: 'item' },
-        legend: { orient: 'horizontal', bottom: 0, data: data.subjects },
-        series: [{ type: 'pie', radius: ['30%','70%'], data: data.pieData }]
-    });
-    resourceBar.setOption({
-        tooltip: { trigger: 'axis' },
-        legend: { data: ['资源投入', '成果产出'] },
-        xAxis: { data: data.subjects },
-        yAxis: { type: 'value' },
-        series: [
-            { name: '资源投入', type: 'bar', data: data.input, itemStyle: { color: '#409EFF' } },
-            { name: '成果产出', type: 'bar', data: data.output, itemStyle: { color: '#67C23A' } }
-        ]
-    });
-    // 修复语法错误：使用三元运算符代替 if
-    const ratios = data.input.map((inp, idx) => inp ? data.output[idx] / inp : 0);
-    const high = data.subjects.filter((_, i) => ratios[i] > 0.9);
-    const mid = data.subjects.filter((_, i) => ratios[i] >= 0.7 && ratios[i] <= 0.9);
-    const low = data.subjects.filter((_, i) => ratios[i] < 0.7);
-    let adviceHtml = '<div class="grid-box-2">';
-    if (high.length) adviceHtml += `<div class="warn-card bg-green"><i class="fa fa-thumbs-up"></i><div>推荐：加大${high.join('、')}投入</div></div>`;
-    if (mid.length) adviceHtml += `<div class="warn-card bg-yellow"><i class="fa fa-lightbulb-o"></i><div>观察：${mid.join('、')}保持现状</div></div>`;
-    if (low.length) adviceHtml += `<div class="warn-card bg-red"><i class="fa fa-wrench"></i><div>优化：${low.join('、')}利用率偏低</div></div>`;
-    document.getElementById('resourceAdvice').innerHTML = adviceHtml + '</div>';
-}
+        const year=document.getElementById('resourceCommonYear').value;
+        const res=await fetch(`/api/admin/resource?year=${year}`);
+        const data=await res.json();
+        resourcePie.setOption({tooltip:{trigger:'item',formatter:'{b}: {c} 万元 ({d}%)'},
+            legend:{orient:'horizontal',bottom:0,data:data.subjects},
+            series:[{type:'pie',radius:['40%','68%'],center:['50%','44%'],data:data.pieData,
+                showEmptyCircle:false}],
+            title:{show:!data.pieData.length,text:'本年度未登记经费',left:'center',top:'middle',textStyle:{fontSize:13,color:'#8492a6'}}
+        },true);
+        resourceBar.setOption({tooltip:{trigger:'axis'},legend:{data:['经费支出','立项数量']},
+            grid:{left:60,right:55,bottom:55,top:65},
+            xAxis:{type:'category',data:data.subjects,axisLabel:{interval:0,rotate:15}},
+            yAxis:[{type:'value',name:'万元'},{type:'value',name:'项',minInterval:1}],
+            series:[{name:'经费支出',type:'bar',data:data.input,itemStyle:{color:'#409EFF'}},
+                {name:'立项数量',type:'bar',yAxisIndex:1,data:data.output,itemStyle:{color:'#67C23A'}}]
+        },true);
+        const sum=data.input.reduce((a,b)=>a+Number(b||0),0),count=data.output.reduce((a,b)=>a+Number(b||0),0);
+        document.getElementById('resourceAdvice').textContent=`${year} 年合计经费 ${sum.toFixed(2)} 万元，立项 ${count} 项。两个指标单位不同，不作为投入产出效率的直接依据。`;
+    }
 
     async function renderProgressGauge() {
         const res = await fetch('/api/admin/progress-gauge');
@@ -1160,26 +1085,26 @@ function renderGISMap() {
             grid.innerHTML = `
                 <div class="warn-card bg-green">
                     <i class="fa fa-check-circle"></i>
-                    <div><strong>高绩效（${data.high.length}人）</strong><br>${renderNames(data.high)}<br>口径：最新正式综合得分 ≥ 85</div>
+                    <div><strong>高绩效（${data.high.length}人）</strong><br>${renderNames(data.high)}<br>口径：最新综合得分 ≥ 85</div>
                 </div>
                 <div class="warn-card bg-yellow">
                     <i class="fa fa-eye"></i>
-                    <div><strong>中等绩效（${data.middle.length}人）</strong><br>${renderNames(data.middle)}<br>口径：最新正式综合得分 60–84.9</div>
+                    <div><strong>中等绩效（${data.middle.length}人）</strong><br>${renderNames(data.middle)}<br>口径：最新综合得分 60–84.9</div>
                 </div>
                 <div class="warn-card bg-red">
                     <i class="fa fa-exclamation-triangle"></i>
-                    <div><strong>需关注（${data.low.length}人）</strong><br>${renderNames(data.low)}<br>口径：最新正式综合得分 &lt; 60</div>
+                    <div><strong>需关注（${data.low.length}人）</strong><br>${renderNames(data.low)}<br>口径：最新综合得分 &lt; 60</div>
                 </div>`;
         } catch (error) {
             console.error('加载教师绩效分层失败', error);
-            grid.innerHTML = '<div class="warn-card bg-yellow"><div>暂无可用的正式绩效数据</div></div>';
+            grid.innerHTML = '<div class="warn-card bg-yellow"><div>暂无可用绩效数据</div></div>';
         }
     }
 
     async function generateAnalysisReport() {
         const yearSelect = document.getElementById('scoreYear');
         const yearParam = yearSelect.value === 'all' ? 'all' : yearSelect.value;
-        const yearLabel = yearParam === 'all' ? '近5年正式数据' : `${yearParam}年度`;
+        const yearLabel = yearParam === 'all' ? '全部可用年份' : `${yearParam}年度`;
 
         document.getElementById('analysisReport').style.display = 'block';
         document.getElementById('reportYear').innerText = yearLabel;
@@ -1211,7 +1136,7 @@ function renderGISMap() {
             const achievements = Array.isArray(developData.achievements) ? developData.achievements : [];
 
             const calcGrowth = values => {
-                if (values.length < 2 || Number(values[0]) === 0) return null;
+                if (values.length < 2 || values[0] == null || values[values.length-1] == null || Number(values[0]) === 0) return null;
                 return ((Number(values[values.length-1])-Number(values[0]))/Number(values[0])*100).toFixed(1);
             };
 
@@ -1219,10 +1144,10 @@ function renderGISMap() {
             const achGrowth = calcGrowth(achievements);
 
             const lines = [];
-            lines.push(`1. 绩效概况：${avgScore === null ? '当前筛选范围暂无正式绩效评分记录。' : `正式绩效记录的平均综合得分为 ${avgScore} 分${topNames ? `；得分较高的教师包括 ${topNames}` : ''}。`}`);
+            lines.push(`1. 绩效概况：${avgScore === null ? '当前范围暂无绩效评分记录。' : `${perfData.is_demo ? "样例评分" : "绩效评分"}的平均综合得分为 ${avgScore} 分${!perfData.is_demo && topNames ? `；得分较高的教师包括 ${topNames}` : ''}。`}`);
             lines.push(`2. 项目进度：当前在研/立项项目平均进度为 ${Number(gaugeData.value || 0).toFixed(1)}%；当前识别风险项目 ${Number(riskData.total || 0)} 个，其中高风险 ${Number(riskData.high_risk_count || 0)} 个。`);
             lines.push(`3. 发展变化：${years.length ? `统计区间为 ${years[0]}–${years[years.length-1]} 年。` : '暂无可用年度序列。'}${fundGrowth === null ? ' 经费增长率暂无可比基期。' : ` 实际经费变化率 ${fundGrowth}%。`}${achGrowth === null ? ' 成果增长率暂无可比基期。' : ` 成果数量变化率 ${achGrowth}%。`}`);
-            lines.push('4. 数据口径：以上结论仅基于当前系统中的正式科研业务记录。');
+            if(perfData.is_demo) lines.push('数据口径：绩效样例数据。');
 
             document.getElementById('reportContent').innerText = lines.join('\n');
         } catch (error) {
@@ -1234,10 +1159,27 @@ function renderGISMap() {
     // 地图数据（静态）
     // 页面初始化
         // 页面初始化
-window.onload = function() {
+window.onload = async function() {
         document.getElementById('btnAdmin').style.background = currentRole === 'admin' ? '#409EFF' : '#666';
         document.getElementById('btnTeacher').style.background = currentRole === 'teacher' ? '#409EFF' : '#666';
         setActiveMenu();
+        try {
+            const meta = await fetch('/api/admin/trend').then(r=>r.json());
+            window.setResearchScoreMode(meta.is_demo);
+            for (const id of ['scoreYear','rankYear','heatYear']) {
+                const select=document.getElementById(id);
+                const years=meta.available_years||[2026,2025,2024,2023,2022,2021,2020];
+                select.replaceChildren();
+                if(id==='scoreYear') select.add(new Option('全部年份（平均值）','all'));
+                years.forEach(y=>select.add(new Option(y+'年度',y)));
+                if(years.length)select.value=String(meta.latest_year??years[0]);
+            }
+            const fundMeta=await fetch('/api/years?scope=fund').then(r=>r.json());
+            const resourceYear=document.getElementById('resourceCommonYear');
+            resourceYear.replaceChildren(...fundMeta.years.map(y=>new Option(y+'年度',y)));
+            resourceYear.value=String(fundMeta.latest_year??fundMeta.years[0]);
+        } catch(e) { console.error(e); }
+
 
         // 初始化图表容器
         try {
@@ -1279,6 +1221,7 @@ window.onload = function() {
 </script>
 <script src="/static/js/search.js"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
+<script src="/static/js/research-shell-v1.js?v=3"></script>
 </body>
 </html>
 

@@ -2,7 +2,11 @@
   <header class="header">
     <div class="header-row">
       <div class="header-left">
-        <h1 class="system-title">山东大学政治学与公共管理学院</h1>
+        <div class="brand-lockup">
+          <img class="college-brand-logo" src="/assets/college-brand-gold.png" alt="山东大学政治学与公共管理学院" />
+          <h1 class="sr-only">山东大学政治学与公共管理学院</h1>
+          <span class="brand-subtitle">智慧政管综合门户 · 2026</span>
+        </div>
       </div>
 
       <div class="header-middle">
@@ -14,7 +18,7 @@
           </div>
           <div class="weather">
             <span class="weather-icon">☀️</span>
-            <span class="weather-text">晴 17°C</span>
+            <span class="weather-text">晴 6°C</span>
           </div>
         </div>
       </div>
@@ -40,6 +44,8 @@
               <button v-if="unreadCount > 0" class="mark-read-btn" @click.stop="markAllRead">全部已读</button>
             </div>
             <div class="notification-list">
+              <div v-if="noticesLoading" class="notice-status">正在加载通知…</div>
+              <div v-else-if="!notifications.length" class="notice-status">暂无通知数据</div>
               <div 
                 v-for="item in notifications" 
                 :key="item.id" 
@@ -51,9 +57,12 @@
                 <div class="item-content">
                   <div class="item-title">{{ item.title }}</div>
                   <div class="item-desc">{{ item.description }}</div>
-                  <div class="item-time">{{ item.time }}</div>
+                  <div class="item-time">{{ formatNoticeTime(item.time) }}</div>
                 </div>
                 <div v-if="!item.read" class="unread-dot"></div>
+              </div>
+              <div v-if="!noticesLoading && unavailableNoticeSources.length" class="notice-source-note">
+                暂不可用：{{ unavailableNoticeSources.map(source => `${source.label}（${source.error}）`).join('；') }}
               </div>
             </div>
           </div>
@@ -83,12 +92,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import SearchBar from './SearchBar.vue'
+import { fetchNotices, loadReadIds, saveReadIds } from '../services/noticeService'
 
-const emit = defineEmits(['refresh'])
+const emit = defineEmits(['refresh', 'notification-count'])
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -100,75 +110,66 @@ const showNotifications = ref(false)
 const currentDate = ref('')
 const currentTime = ref('')
 
-const notifications = ref([
-  {
-    id: 1,
-    icon: '📊',
-    title: '数据更新提醒',
-    description: '2026年春季学期学生数据已更新完成，共1320名在校生。',
-    time: '5分钟前',
-    read: false,
-    type: 'data'
-  },
-  {
-    id: 2,
-    icon: '📅',
-    title: '会议通知',
-    description: '明日上午9:00学院会议室召开教学工作研讨会，请相关教师准时参加。',
-    time: '30分钟前',
-    read: false,
-    type: 'meeting'
-  },
-  {
-    id: 3,
-    icon: '⚠️',
-    title: '智能预警提示',
-    description: '检测到3名学生的学习预警状态已更新，请及时关注。',
-    time: '1小时前',
-    read: false,
-    type: 'warning'
-  },
-  {
-    id: 4,
-    icon: '🎓',
-    title: '研究生答辩安排',
-    description: '2026届研究生论文答辩工作将于下周开始，请导师做好准备工作。',
-    time: '2小时前',
-    read: true,
-    type: 'academic'
-  },
-  {
-    id: 5,
-    icon: '📝',
-    title: '系统公告',
-    description: '智慧政管问答系统已完成升级，新增3项智能分析功能。',
-    time: '昨天',
-    read: true,
-    type: 'system'
-  }
-])
+const notifications = ref([])
+const noticeSources = ref([])
+const noticesLoading = ref(false)
+const noticesLoaded = ref(false)
+const noticeReadIds = ref(new Set())
 
+const uid = computed(() => authStore.userInfo?.username || String(authStore.userInfo?.id || 'guest'))
 const unreadCount = computed(() => notifications.value.filter(n => !n.read).length)
-
 const userInfo = computed(() => authStore.userInfo)
+const unavailableNoticeSources = computed(() => noticeSources.value.filter(source => !source.ok))
 
+// 未读通知数变化时上报给 Layout，由 IframeView 同步给当前子系统页面
+watch(unreadCount, (count) => {
+  emit('notification-count', Number(count) || 0)
+}, { immediate: true })
 
+const formatNoticeTime = (value) => {
+  if (!value) return ''
+  const text = String(value)
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00` : text)
+  if (Number.isNaN(date.getTime())) return text
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+const applyReadState = (items) => {
+  noticeReadIds.value = loadReadIds(uid.value)
+  return items.map(item => ({ ...item, read: noticeReadIds.value.has(item.id) || !!item.read }))
+}
+
+const loadNotices = async () => {
+  noticesLoading.value = true
+  noticesLoaded.value = true
+  try {
+    const { items, sources } = await fetchNotices({ limit: 8 })
+    notifications.value = applyReadState(items)
+    noticeSources.value = sources
+  } catch (error) {
+    notifications.value = []
+    noticeSources.value = [{ key: 'all', label: '通知接口', ok: false, error: '加载失败' }]
+  } finally {
+    noticesLoading.value = false
+  }
+}
 
 const updateDateTime = () => {
   const now = new Date()
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-  
+
   const year = now.getFullYear()
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const day = String(now.getDate()).padStart(2, '0')
   const weekday = weekdays[now.getDay()]
-  
+
   currentDate.value = `${year}年${month}月${day}日 ${weekday}`
-  
+
   const hours = String(now.getHours()).padStart(2, '0')
   const minutes = String(now.getMinutes()).padStart(2, '0')
   const seconds = String(now.getSeconds()).padStart(2, '0')
-  
+
   currentTime.value = `${hours}:${minutes}:${seconds}`
 }
 
@@ -189,6 +190,7 @@ const toggleFullscreen = async () => {
 const refreshData = () => {
   isRefreshing.value = true
   emit('refresh')
+  loadNotices()
   setTimeout(() => {
     isRefreshing.value = false
   }, 1000)
@@ -198,31 +200,29 @@ const toggleNotifications = () => {
   showNotifications.value = !showNotifications.value
   if (showNotifications.value) {
     showUserMenu.value = false
+    if (!noticesLoaded.value) loadNotices()
   }
+}
+
+const persistReadState = () => {
+  saveReadIds(uid.value, noticeReadIds.value)
 }
 
 const markAllRead = () => {
   notifications.value.forEach(item => {
     item.read = true
+    noticeReadIds.value.add(item.id)
   })
+  persistReadState()
 }
 
 const handleNotificationClick = (item) => {
   item.read = true
+  noticeReadIds.value.add(item.id)
+  persistReadState()
   showNotifications.value = false
-  console.log('点击通知:', item.title)
-  
-  // 根据通知类型跳转到对应页面
-  const routeMap = {
-    'warning': '/warning',
-    'data': '/dashboard',
-    'meeting': '/dashboard',
-    'academic': '/graduate',
-    'system': '/dashboard'
-  }
-  const path = routeMap[item.type]
-  if (path) {
-    router.push(path)
+  if (item.route) {
+    router.push(item.route)
   }
 }
 
@@ -248,7 +248,8 @@ let dateTimer = null
 onMounted(() => {
   updateDateTime()
   dateTimer = setInterval(updateDateTime, 1000)
-  
+  loadNotices()
+
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.user-menu')) {
       showUserMenu.value = false
@@ -283,6 +284,41 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 15px;
+}
+
+.college-brand-logo {
+  width: clamp(330px, 24vw, 430px);
+  height: 50px;
+  object-fit: contain;
+  object-position: left center;
+  /* 原始素材为金色，统一转成与大屏主色一致的冰蓝单色。 */
+  filter: brightness(0) saturate(100%) invert(84%) sepia(27%) saturate(1248%) hue-rotate(157deg) brightness(101%) contrast(93%) drop-shadow(0 0 10px rgba(85, 216, 244, .16));
+}
+
+.brand-lockup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.brand-subtitle {
+  padding-left: 67px;
+  color: rgba(181, 217, 235, .58);
+  font-size: 11px;
+  letter-spacing: 1.4px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 
@@ -667,5 +703,83 @@ onUnmounted(() => {
 @keyframes rotate {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+@media (max-width: 680px) {
+  .header {
+    min-height: auto;
+    padding: 9px 14px 10px;
+  }
+
+  .header-row {
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+
+  .header-left {
+    width: 100%;
+    min-width: 0;
+    gap: 9px;
+  }
+
+  .college-brand-logo {
+    width: min(300px, calc(100vw - 28px));
+    height: 42px;
+  }
+
+  .brand-lockup {
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .system-title {
+    overflow: hidden;
+    font-size: 14px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .brand-subtitle {
+    padding-left: 53px;
+    font-size: 9px;
+    letter-spacing: .6px;
+  }
+
+  .header-middle {
+    order: 3;
+    width: 100%;
+    flex: 0 0 100%;
+    padding: 0;
+  }
+
+  .header-middle :deep(.search-bar) {
+    width: 100%;
+    max-width: none;
+  }
+
+  .datetime-weather,
+  .header-right {
+    display: none;
+  }
+
+  .notification-panel {
+    width: min(360px, calc(100vw - 28px));
+  }
+}
+
+.notice-status {
+  padding: 26px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.notice-source-note {
+  padding: 10px 14px;
+  border-top: 1px solid rgba(0, 212, 255, 0.1);
+  font-size: 11px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.45);
 }
 </style>

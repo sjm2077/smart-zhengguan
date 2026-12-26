@@ -8,7 +8,16 @@ import math
 import re
 
 from django.shortcuts import render
+from django.views.decorators.csrf import ensure_csrf_cookie
+from .display_scores import display_score_rows
+from .project_scope import business_projects, business_funds, business_budgets, business_cooperations, business_warnings, public_awards_for, showcase_active, SHOWCASE_SOURCE, formal_projects, display_mode
+from .project_archive_display import department_awards
+from .year_scope import DISPLAY_YEARS, latest_observed
+from .presentation_data import PUBLIC_2024, coauthor_graph, teacher_records, real_record_distribution, department_archive
+from .models import ResearchPaper, TeacherEducation
+from .research_data import canonical_papers
 from django.http import HttpResponse, JsonResponse
+from django.db import transaction
 from django.db.models import (
     Sum,
     Count,
@@ -38,19 +47,29 @@ from .research_metrics import teacher_research_metrics, teacher_real_score_rows,
 # 公共年份工具
 # ==================================================
 
+def observed_years(qs, field, end=None, limit=5):
+    values = sorted({int(y) for y in qs.values_list(field, flat=True) if y is not None and (end is None or y <= end)})
+    return values[-limit:] if limit else values
+
+
+def observed_value(qs, field, year, amount=False):
+    rows = qs.filter(**{field: year})
+    return (round(float(rows.aggregate(v=Sum('amount'))['v']), 2) if rows.exists() else None) if amount else (rows.count() if rows.exists() else None)
+
+
 def get_available_years():
     """获取系统中实际存在科研数据的年份"""
     years = set()
 
     # 项目年份
-    project_years = Project.objects.dates(
+    project_years = business_projects().dates(
         'start_date',
         'year'
     )
     years.update(item.year for item in project_years)
 
     # 经费年份
-    fund_years = FundDetail.objects.values_list(
+    fund_years = business_funds().values_list(
         'year',
         flat=True
     ).distinct()
@@ -76,6 +95,7 @@ def get_available_years():
     ).distinct()
     years.update(year for year in score_years if year is not None)
 
+    years.update(observed_years(canonical_papers(),'publish_year',limit=None))
     return sorted(years)
 
 
@@ -100,14 +120,14 @@ def available_years(request):
     response_data = {}
 
     if scope == 'project':
-        project_years = Project.objects.dates(
+        project_years = business_projects().dates(
             'start_date',
             'year',
             order='DESC'
         )
         years = [item.year for item in project_years]
         subjects = list(
-            Project.objects
+            business_projects()
             .exclude(subject__isnull=True)
             .exclude(subject__exact='')
             .values_list('subject', flat=True)
@@ -117,7 +137,7 @@ def available_years(request):
         response_data['subjects'] = subjects
 
     elif scope == 'fund':
-        fund_years = FundDetail.objects.values_list(
+        fund_years = business_funds().values_list(
             'year',
             flat=True
         ).distinct()
@@ -163,24 +183,18 @@ def available_years(request):
     else:
         years = sorted(get_available_years(), reverse=True)
 
-    if years:
-        latest_year = years[0]
-    elif scope == 'achievement':
-        latest_year = None
-    else:
-        latest_year = get_latest_year()
-
     response_data.update({
-        'years': years,
-        'latest_year': latest_year
+        'years': DISPLAY_YEARS,
+        'observed_years': years,
+        'latest_year': latest_observed(years),
     })
     return JsonResponse(response_data)
 
 
 def fund_trend(request):
-    years = get_recent_years(5)
+    years = observed_years(business_funds().all(),'year')
 
-    data = FundDetail.objects.filter(
+    data = business_funds().filter(
         year__in=years
     ).values('year').annotate(
         total=Sum('amount')
@@ -193,7 +207,7 @@ def fund_trend(request):
 
     return JsonResponse({
         'years': years,
-        'values': [result.get(y, 0) for y in years]
+        'values': [result.get(y) for y in years]
     })
 # ==================================================
 # 首页概览接口
@@ -203,11 +217,11 @@ def fund_trend(request):
 def main_card(request):
     year = int(request.GET.get('year', get_latest_year()))
     # 在研项目总数（status='在研'）
-    project_count = Project.objects.filter(status='在研').count()
+    project_count = business_projects().filter(status='在研').count()
     # 经费总额（按年份筛选 FundDetail）
-    fund_total = FundDetail.objects.filter(year=year).aggregate(total=Sum('amount'))['total'] or 0
+    fund_total = business_funds().filter(year=year).aggregate(total=Sum('amount'))['total'] or 0
     # 成果总数（按年份）
-    achievement_count = Achievement.objects.filter(publish_year=year).count()
+    achievement_count = canonical_papers().filter(publish_year=year).count()
     return JsonResponse({
         'project_count': project_count,
         'fund_total': round(fund_total, 2),
@@ -218,7 +232,7 @@ def main_card(request):
 def mini_cards(request):
     year = int(request.GET.get('year', get_latest_year()))
     # 按项目类型统计
-    type_counts = Project.objects.filter(start_date__year=year).values('project_type').annotate(cnt=Count('id'))
+    type_counts = business_projects().filter(start_date__year=year).values('project_type').annotate(cnt=Count('id'))
     type_dict = {item['project_type']: item['cnt'] for item in type_counts}
     national = type_dict.get('国家级', 0)
     provincial = type_dict.get('省部级', 0)
@@ -232,10 +246,11 @@ def mini_cards(request):
         achievement_type='学术著作', publish_year=year
     ).count()
     # 在研率（当年所有项目中在研的比例）
-    total_projects = Project.objects.filter(start_date__year=year).count()
-    ongoing = Project.objects.filter(status='在研', start_date__year=year).count()
-    ongoing_rate = round(ongoing / total_projects * 100) if total_projects else 0
+    total_projects = business_projects().filter(start_date__year=year).count()
+    ongoing = business_projects().filter(status='在研', start_date__year=year).count()
+    ongoing_rate = round(ongoing / total_projects * 100) if total_projects else None
     return JsonResponse({
+        'published_annual': PUBLIC_2024,
         'national': national,
         'provincial': provincial,
         'horizontal': horizontal,
@@ -256,14 +271,14 @@ def trend_project_fund(request):
             if y.strip()
         ]
     else:
-        years = get_recent_years(5)
+        years = sorted(set(observed_years(business_projects().all(),'start_date__year')) | set(observed_years(business_funds().all(),'year')))[-5:]
     
     fund_data = []
     proj_data = []
     for y in years:
-        fund = FundDetail.objects.filter(year=y).aggregate(total=Sum('amount'))['total'] or 0
-        proj = Project.objects.filter(start_date__year=y).count()
-        fund_data.append(round(fund, 2))
+        fund = observed_value(business_funds().all(),'year',y,True)
+        proj = observed_value(business_projects().all(),'start_date__year',y)
+        fund_data.append(fund)
         proj_data.append(proj)
     return JsonResponse({'years': years, 'fund': fund_data, 'project': proj_data})
 
@@ -271,7 +286,7 @@ def trend_project_fund(request):
 def teacher_top_projects(request):
     limit = int(request.GET.get('limit', 10))
     # 按负责人分组计数
-    top_teachers = Project.objects.values('leader__real_name').annotate(cnt=Count('id')).order_by('-cnt')[:limit]
+    top_teachers = business_projects().values('leader__real_name').annotate(cnt=Count('id')).order_by('-cnt')[:limit]
     names = [item['leader__real_name'] for item in top_teachers][::-1]  # 反转用于横向柱状图
     counts = [item['cnt'] for item in top_teachers][::-1]
     return JsonResponse({'names': names, 'values': counts})
@@ -288,7 +303,7 @@ def dept_bubble(request):
         # 团队人数（教师数）
         teacher_count = User.objects.filter(dept=dept, role='teacher').count()
         # 经费总额（该系所有项目的 FundDetail 总和，按项目关联）
-        fund_total = FundDetail.objects.filter(project__dept=dept).aggregate(total=Sum('amount'))['total'] or 0
+        fund_total = business_funds().filter(project__dept=dept).aggregate(total=Sum('amount'))['total'] or 0
         result.append({
             'name': dept.dept_name,
             'achievement': achievement_count,
@@ -300,137 +315,17 @@ def dept_bubble(request):
 
 # ---------- 6. 合作网络图 ----------
 def cooperation_network(request):
-    """
-    科研合作网络。
-    - 传入 teacher_id：教师画像展示该教师负责项目的原有与演示合作关系，并逐条返回数据标记。
-    - 不传 teacher_id：兼容全院网络页面，但默认排除演示关系，避免在未标注页面中混入模拟数据。
-    """
-    raw_teacher_id = request.GET.get('teacher_id', '').strip()
+    raw = request.GET.get("teacher_id", "").strip()
+    raw_year = request.GET.get("year", "").strip()
+    try:
+        teacher_id = int(raw) if raw else None
+        year = int(raw_year) if raw_year and raw_year != "all" else None
+    except ValueError:
+        return JsonResponse({"error": "筛选参数无效"}, status=400)
+    if teacher_id is not None and not User.objects.filter(pk=teacher_id, role="teacher").exists():
+        return JsonResponse({"error": "未找到教师"}, status=404)
+    return JsonResponse(coauthor_graph(teacher_id, year))
 
-    if raw_teacher_id:
-        try:
-            teacher_id = int(raw_teacher_id)
-            if teacher_id <= 0:
-                raise ValueError
-        except (TypeError, ValueError):
-            return JsonResponse({'error': 'teacher_id 必须是正整数'}, status=400)
-
-        try:
-            teacher = User.objects.select_related('dept').get(
-                pk=teacher_id,
-                role='teacher'
-            )
-        except User.DoesNotExist:
-            return JsonResponse({'error': '未找到该教师'}, status=404)
-
-        cooperations = (
-            Cooperation.objects
-            .filter(
-                Q(source=teacher.real_name)
-                | Q(target=teacher.real_name)
-            )
-            .filter(is_demo=False)
-            .select_related('project')
-            .order_by('id')
-        )
-        
-
-
-
-        demo_count = cooperations.filter(is_demo=True).count()
-        existing_count = cooperations.filter(is_demo=False).count()
-        teacher_names = set(
-            User.objects.filter(role='teacher').values_list('real_name', flat=True)
-        )
-        names = set()
-        links = []
-
-        for item in cooperations:
-            source = (item.source or '').strip()
-            target = (item.target or '').strip()
-            if source:
-                names.add(source)
-            if target:
-                names.add(target)
-            if source and target:
-                links.append({
-                    'source': source,
-                    'target': target,
-                    'value': item.coop_count or 1,
-                    'project_name': item.project.project_name,
-                    'is_demo': False,
-                    'data_source': item.data_source or 'unknown',
-                    'source_label': '正式记录',
-                })
-
-        nodes = [
-            {
-                'name': name,
-                'category': 'teacher' if name in teacher_names else 'external',
-                'itemStyle': {
-                    'color': '#409EFF' if name in teacher_names else '#D4AF37'
-                },
-            }
-            for name in sorted(names)
-        ]
-        return JsonResponse({
-            'nodes': nodes,
-            'links': links,
-            'total': len(links),
-            'summary': {
-                'existing_records': existing_count,
-                'demo_records': demo_count,
-            },
-            'has_demo_data': False,
-        })
-
-    # 全院网络兼容模式：不展示模拟关系，防止其他页面无标识地使用演示数据。
-    teachers = User.objects.filter(role='teacher')
-    teacher_names = set(teachers.values_list('real_name', flat=True))
-    cooperations = Cooperation.objects.filter(
-        is_demo=False
-    ).select_related('project').order_by('id')
-    excluded_demo_count = Cooperation.objects.filter(is_demo=True).count()
-    names = set(teacher_names)
-    links = []
-
-    for item in cooperations:
-        source = (item.source or '').strip()
-        target = (item.target or '').strip()
-        if source:
-            names.add(source)
-        if target:
-            names.add(target)
-        if source and target:
-            links.append({
-                'source': source,
-                'target': target,
-                'value': item.coop_count or 1,
-                'is_demo': False,
-                'data_source': item.data_source or 'existing',
-                'source_label': '原有记录',
-            })
-
-    nodes = [
-        {
-            'name': name,
-            'category': 'teacher' if name in teacher_names else 'external',
-            'itemStyle': {
-                'color': '#409EFF' if name in teacher_names else '#D4AF37'
-            },
-        }
-        for name in sorted(names)
-    ]
-    return JsonResponse({
-        'nodes': nodes,
-        'links': links,
-        'total': len(links),
-        'summary': {
-            'existing_records': len(links),
-            'demo_records_excluded': excluded_demo_count,
-        },
-        'has_demo_data': False,
-    })
 
 def sankey(request):
     year = int(request.GET.get('year', 2025))
@@ -442,7 +337,7 @@ def sankey(request):
     links = []
     for src in source_types:
         for dept in depts:
-            amount = FundDetail.objects.filter(
+            amount = business_funds().filter(
                 source_type=src,
                 year=year,
                 project__dept=dept
@@ -483,38 +378,35 @@ def wordcloud(request):
 
 # 2. 历年项目数量趋势
 def trend_project_count(request):
-    years = request.GET.get('years', '2021,2022,2023,2024,2025').split(',')
-    years = [int(y) for y in years]
-    data = []
-    for y in years:
-        cnt = Project.objects.filter(start_date__year=y).count()
-        data.append(cnt)
-    return JsonResponse({'years': years, 'values': data})
+    qs = business_projects().all()
+    raw = request.GET.get('years')
+    try:
+        years = [int(y) for y in raw.split(',')] if raw else observed_years(qs, 'start_date__year')
+    except ValueError:
+        return JsonResponse({'error':'年份参数无效'},status=400)
+    return JsonResponse({'years': years, 'values': [observed_value(qs, 'start_date__year', y, False) for y in years]})
 
-# 3. 历年经费总额趋势
 def trend_fund_total(request):
-    years = request.GET.get('years', '2021,2022,2023,2024,2025').split(',')
-    years = [int(y) for y in years]
-    data = []
-    for y in years:
-        total = FundDetail.objects.filter(year=y).aggregate(total=Sum('amount'))['total'] or 0
-        data.append(round(total, 2))
-    return JsonResponse({'years': years, 'values': data})
+    qs = business_funds().all()
+    raw = request.GET.get('years')
+    try:
+        years = [int(y) for y in raw.split(',')] if raw else observed_years(qs, 'year')
+    except ValueError:
+        return JsonResponse({'error':'年份参数无效'},status=400)
+    return JsonResponse({'years': years, 'values': [observed_value(qs, 'year', y, True) for y in years]})
 
-# 4. 历年成果数量趋势
 def trend_achievement_count(request):
-    years = request.GET.get('years', '2021,2022,2023,2024,2025').split(',')
-    years = [int(y) for y in years]
-    data = []
-    for y in years:
-        cnt = Achievement.objects.filter(publish_year=y).count()
-        data.append(cnt)
-    return JsonResponse({'years': years, 'values': data})
-
+    qs = canonical_papers()
+    raw = request.GET.get('years')
+    try:
+        years = [int(y) for y in raw.split(',')] if raw else observed_years(qs, 'publish_year')
+    except ValueError:
+        return JsonResponse({'error':'年份参数无效'},status=400)
+    return JsonResponse({'years': years, 'values': [observed_value(qs, 'publish_year', y, False) for y in years]})
 
 def _filtered_project_queryset(request):
     """统一解析项目页面的年份和学科筛选条件。"""
-    qs = Project.objects.all()
+    qs = business_projects().all()
     year = request.GET.get('year', 'all')
     subject = request.GET.get('subject', 'all')
 
@@ -556,7 +448,7 @@ def project_status_pie(request):
 
 
 def project_subject_year_counts(request):
-    """按当前筛选条件返回项目学科/年份数量；全部年份时展示最新的三个项目年份。"""
+    """按当前筛选条件返回项目学科/年份数量；全部年份时覆盖完整的项目台账。"""
     year_param = request.GET.get('year', 'all')
     subject = request.GET.get('subject', 'all')
 
@@ -567,12 +459,7 @@ def project_subject_year_counts(request):
             return JsonResponse({'error': '年份参数无效'}, status=400)
         years = [selected_year]
     else:
-        recent_project_years = Project.objects.dates(
-            'start_date',
-            'year',
-            order='DESC'
-        )[:3]
-        years = sorted(item.year for item in recent_project_years)
+        years = sorted(set(DISPLAY_YEARS) | {item.year for item in business_projects().dates('start_date','year')})
 
     if not years:
         return JsonResponse({
@@ -581,7 +468,7 @@ def project_subject_year_counts(request):
             'series': []
         })
 
-    qs = Project.objects.filter(start_date__year__in=years)
+    qs = business_projects().filter(start_date__year__in=years)
     if subject not in ('all', '', None):
         qs = qs.filter(subject=subject)
 
@@ -600,7 +487,8 @@ def project_subject_year_counts(request):
     count_map = {}
     for item in grouped_counts:
         subject_name = item['subject'] or '未分类'
-        count_map[(subject_name, item['start_date__year'])] = item['count']
+        key = (subject_name, item['start_date__year'])
+        count_map[key] = count_map.get(key, 0) + item['count']
 
     series = []
     for project_year in years:
@@ -691,7 +579,7 @@ def project_detail_api(request):
 
     try:
         project = (
-            Project.objects
+            business_projects()
             .select_related('leader', 'leader__dept', 'dept')
             .get(pk=project_id)
         )
@@ -702,21 +590,21 @@ def project_detail_api(request):
         )
 
     fund_queryset = (
-        FundDetail.objects
+        business_funds()
         .filter(project_id=project.id)
         .order_by('year', 'usage_type', 'source_type', 'id')
     )
 
     budget_queryset = (
-        FundBudget.objects
+        business_budgets()
         .filter(project_id=project.id)
         .order_by('year')
     )
 
     # 项目详情默认只展示原有合作记录；教师画像接口会单独展示并标注演示合作关系。
     cooperation_queryset = (
-        Cooperation.objects
-        .filter(project_id=project.id, is_demo=False)
+        business_cooperations()
+        .filter(project_id=project.id)
         .order_by('id')
     )
 
@@ -810,7 +698,7 @@ def project_options_api(request):
         )
 
     leaders = []
-    for user in User.objects.select_related('dept').order_by('real_name', 'id'):
+    for user in User.objects.filter(role='teacher').select_related('dept').order_by('real_name', 'id'):
         leaders.append({
             'id': user.id,
             'name': user.real_name,
@@ -838,6 +726,7 @@ def project_options_api(request):
     })
 
 
+@transaction.atomic
 def project_save_api(request):
     """
     新建或编辑科研项目。
@@ -885,7 +774,7 @@ def project_save_api(request):
             )
 
         try:
-            project = Project.objects.get(pk=project_id)
+            project = business_projects().select_for_update().get(pk=project_id)
         except Project.DoesNotExist:
             return JsonResponse(
                 {'error': '未找到要编辑的项目，该项目可能已被删除'},
@@ -919,7 +808,7 @@ def project_save_api(request):
         return JsonResponse({'error': '请选择有效的项目负责人'}, status=400)
 
     try:
-        leader = User.objects.get(pk=leader_id)
+        leader = User.objects.get(pk=leader_id, role='teacher')
     except User.DoesNotExist:
         return JsonResponse({'error': '所选负责人不存在，请刷新页面后重试'}, status=400)
 
@@ -981,8 +870,17 @@ def project_save_api(request):
     if actual_progress < 0 or actual_progress > 100:
         return JsonResponse({'error': '项目进度范围应为 0 至 100'}, status=400)
 
+    if project is not None:
+        expenses = business_funds().filter(project=project)
+        budgets = business_budgets().filter(project=project)
+        if (expenses.exclude(year__range=(start_date.year,end_date.year)).exists() or
+                budgets.exclude(year__range=(start_date.year,end_date.year)).exists()):
+            return JsonResponse({'error':'调整后的项目周期不能排除已有正式经费记录'}, status=400)
+        if any((qs.aggregate(total=Sum(field))['total'] or 0)>fund_amount
+               for qs,field in ((expenses,'amount'),(budgets,'budget_amount'))):
+            return JsonResponse({'error':'项目金额不能低于已登记支出或预算合计'}, status=400)
     if project is None:
-        project = Project()
+        project = Project(data_source="manual")
 
     project.project_no = project_no
     project.project_name = project_name
@@ -1010,13 +908,13 @@ def project_save_api(request):
 
 def fund_overview(request):
     """科研经费顶部概览：实际经费使用 FundDetail；预算只使用正式 FundBudget。"""
-    year = int(request.GET.get('year', get_latest_year()))
+    year = int(request.GET.get('year', business_funds().aggregate(v=Max('year'))['v'] or get_latest_year()))
     subject = request.GET.get('subject', 'all')
 
-    actual_qs = FundDetail.objects.filter(year=year)
-    last_actual_qs = FundDetail.objects.filter(year=year - 1)
-    budget_qs = FundBudget.objects.filter(year=year, is_demo=False)
-    last_budget_qs = FundBudget.objects.filter(year=year - 1, is_demo=False)
+    actual_qs = business_funds().filter(year=year)
+    last_actual_qs = business_funds().filter(year=year - 1)
+    budget_qs = business_budgets().filter(year=year)
+    last_budget_qs = business_budgets().filter(year=year - 1)
 
     if subject != 'all':
         actual_qs = actual_qs.filter(project__subject=subject)
@@ -1031,7 +929,7 @@ def fund_overview(request):
 
     growth_rate = (
         float((total_amount - last_year_total) / last_year_total * 100)
-        if last_year_total else 0
+        if last_year_total and actual_qs.exists() else None
     )
 
     budget_available = budget_total > 0
@@ -1051,7 +949,10 @@ def fund_overview(request):
         'total_amount': round(float(total_amount), 2),
         'budget_total': round(float(budget_total), 2) if budget_available else None,
         'budget_available': budget_available,
-        'budget_data_mode': 'real' if budget_available else 'none',
+        'fund_record_count': actual_qs.count(),
+        'source_totals': [{'name':x['source_type'],'value':round(float(x['value']),2)} for x in actual_qs.values('source_type').annotate(value=Sum('amount')).order_by('-value')],
+        'fund_project_count': actual_qs.order_by().values('project_id').distinct().count(),
+        'budget_data_mode': ('showcase' if showcase_active() else 'real') if budget_available else 'none',
         'budget_sources': list(
             budget_qs.order_by().values_list('data_source', flat=True).distinct()
         ),
@@ -1061,7 +962,7 @@ def fund_overview(request):
             if execution_rate_change is not None else None
         ),
         'surplus': round(float(surplus), 2) if surplus is not None else None,
-        'growth_rate': round(growth_rate, 2),
+        'growth_rate': round(growth_rate, 2) if growth_rate is not None else None,
     })
 
 def fund_sankey(request):
@@ -1069,51 +970,45 @@ def fund_sankey(request):
     year = request.GET.get('year', get_latest_year())
     subject = request.GET.get('subject', 'all')
     # 获取符合条件的经费明细，并关联项目、学科、负责人
-    qs = FundDetail.objects.filter(year=year).select_related('project__leader', 'project__dept')
+    qs = business_funds().filter(year=year).select_related('project__leader', 'project__dept')
     if subject != 'all':
         qs = qs.filter(project__subject=subject)
+    # Include incomplete metadata instead of silently losing amounts; stage labels distinguish collisions.
+    groups = [{}, {}, {}]
+    edges = [{}, {}]
+    for fd in qs:
+        labels = (fd.source_type or '未登记来源', fd.project.subject or '未分类',
+                  fd.project.leader.real_name or '未登记负责人')
+        for stage, label in enumerate(labels):
+            groups[stage][label] = None
+        for stage in (0, 1):
+            key = (labels[stage], labels[stage+1])
+            edges[stage][key] = edges[stage].get(key, Decimal('0')) + fd.amount
+    names = {}
     nodes = []
-    sources = set()
-    subjects = set()
-    teachers = set()
-    for fd in qs:
-        sources.add(fd.source_type)
-        if fd.project.subject:
-            subjects.add(fd.project.subject)
-        if fd.project.leader.real_name:
-            teachers.add(fd.project.leader.real_name)
-    for s in sources:
-        nodes.append({'name': s})
-    for sub in subjects:
-        nodes.append({'name': sub})
-    for t in teachers:
-        nodes.append({'name': t})
-    # 构建边：来源→学科
-    source_to_subject = {}
-    for fd in qs:
-        key = (fd.source_type, fd.project.subject)
-        source_to_subject[key] = source_to_subject.get(key, 0) + fd.amount
-    links = []
-    for (src, sub), val in source_to_subject.items():
-        if sub:
-            links.append({'source': src, 'target': sub, 'value': round(val, 2)})
-    # 学科→教师
-    subject_to_teacher = {}
-    for fd in qs:
-        if fd.project.subject and fd.project.leader.real_name:
-            key = (fd.project.subject, fd.project.leader.real_name)
-            subject_to_teacher[key] = subject_to_teacher.get(key, 0) + fd.amount
-    for (sub, teacher), val in subject_to_teacher.items():
-        links.append({'source': sub, 'target': teacher, 'value': round(val, 2)})
+    stage_names = ('来源','学科','负责人')
+    for stage, group in enumerate(groups):
+        for label in sorted(group):
+            collision = sum(label in other for other in groups) > 1
+            name = f'{label}（{stage_names[stage]}）' if collision else label
+            while name in names.values():
+                name += '·'
+            names[(stage,label)] = name
+            nodes.append({'name':name,'depth':stage})
+    links = [
+        {'source':names[(stage,src)],'target':names[(stage+1,dst)],'value':round(value,2)}
+        for stage, edge in enumerate(edges) for (src,dst),value in sorted(edge.items())
+    ]
+
     return JsonResponse({'nodes': nodes, 'links': links})
 
 def fund_gauge(request):
     """年度预算执行率仪表盘：仅使用正式预算。"""
-    year = int(request.GET.get('year', get_latest_year()))
+    year = int(request.GET.get('year', business_funds().aggregate(v=Max('year'))['v'] or get_latest_year()))
     subject = request.GET.get('subject', 'all')
 
-    actual_qs = FundDetail.objects.filter(year=year)
-    budget_qs = FundBudget.objects.filter(year=year, is_demo=False)
+    actual_qs = business_funds().filter(year=year)
+    budget_qs = business_budgets().filter(year=year)
 
     if subject != 'all':
         actual_qs = actual_qs.filter(project__subject=subject)
@@ -1130,12 +1025,13 @@ def fund_gauge(request):
             'value': None,
             'actual_total': round(float(actual_total), 2),
             'budget_total': None,
+            'source_totals': list(actual_qs.values('source_type').annotate(value=Sum('amount')).order_by('-value')),
         })
 
     rate = float(actual_total / budget_total * 100)
     return JsonResponse({
         'budget_available': True,
-        'budget_data_mode': 'real',
+        'budget_data_mode': 'showcase' if showcase_active() else 'real',
         'budget_sources': list(
             budget_qs.order_by().values_list('data_source', flat=True).distinct()
         ),
@@ -1150,7 +1046,7 @@ def fund_expense_bar(request):
     subject = request.GET.get('subject', 'all')
 
     # 如果前端没有传年份，则默认使用经费数据中的最新年份
-    latest_fund_year = FundDetail.objects.aggregate(
+    latest_fund_year = business_funds().aggregate(
         latest=Max('year')
     )['latest']
 
@@ -1175,12 +1071,13 @@ def fund_expense_bar(request):
         year: {
             '设备费': 0,
             '业务费': 0,
-            '劳务费': 0
+            '劳务费': 0,
+            '其他支出': 0
         }
         for year in years
     }
 
-    qs = FundDetail.objects.filter(
+    qs = business_funds().filter(
         year__in=years
     ).select_related('project')
 
@@ -1190,13 +1087,8 @@ def fund_expense_bar(request):
         )
 
     for fd in qs:
-        if (
-            fd.year in result and
-            fd.usage_type in result[fd.year]
-        ):
-            result[fd.year][fd.usage_type] += float(
-                fd.amount
-            )
+        usage = fd.usage_type if fd.usage_type in ('设备费','业务费','劳务费') else '其他支出'
+        result[fd.year][usage] += float(fd.amount)
 
     return JsonResponse({
         'years': years,
@@ -1212,17 +1104,17 @@ def fund_expense_bar(request):
             result[year]['劳务费']
             for year in years
         ],
+        'other': [result[year]['其他支出'] for year in years],
     })
 
 def fund_dept_ring(request):
     """各学科经费分配环形图"""
     year = request.GET.get('year', get_latest_year())
-    qs = FundDetail.objects.filter(year=year).select_related('project')
+    qs = business_funds().filter(year=year).select_related('project')
     dept_funds = {}
     for fd in qs:
-        sub = fd.project.subject
-        if sub:
-            dept_funds[sub] = dept_funds.get(sub, 0) + fd.amount
+        sub = fd.project.subject or '未分类'
+        dept_funds[sub] = dept_funds.get(sub, 0) + fd.amount
     data = [{'name': sub, 'value': round(val,2)} for sub, val in dept_funds.items()]
     return JsonResponse({'data': data})
 
@@ -1246,7 +1138,7 @@ def fund_export(request):
                 status=400
             )
     else:
-        year = FundDetail.objects.aggregate(latest=Max('year'))['latest']
+        year = business_funds().aggregate(latest=Max('year'))['latest']
         if year is None:
             return JsonResponse(
                 {'error': '当前没有可导出的科研经费数据。'},
@@ -1257,7 +1149,7 @@ def fund_export(request):
     subject = subject.strip() if isinstance(subject, str) else 'all'
 
     queryset = (
-        FundDetail.objects
+        business_funds()
         .filter(year=year)
         .select_related('project', 'project__leader')
         .order_by(
@@ -1500,103 +1392,24 @@ def achievement_bubble(request):
 
 
 def achievement_bar(request):
-    """按真实成果年份和学科统计成果数量；默认展示最近三个有数据的年份。"""
-    raw_years = request.GET.get('years', '').strip()
-
-    available_years = sorted({
-        int(year)
-        for year in Achievement.objects.values_list(
-            'publish_year',
-            flat=True
-        ).distinct()
-        if year is not None
-    })
-
-    if raw_years:
-        try:
-            years = [
-                int(value.strip())
-                for value in raw_years.split(',')
-                if value.strip()
-            ]
-        except (TypeError, ValueError):
-            return JsonResponse(
-                {'error': '年份参数无效'},
-                status=400
-            )
-
-        # 去重并保留调用方传入的顺序，避免无意中生成过长的图表。
-        years = list(dict.fromkeys(years))
-        if len(years) > 10:
-            return JsonResponse(
-                {'error': '一次最多查询10个年份'},
-                status=400
-            )
-    else:
-        years = sorted(available_years, reverse=True)[:3]
-        years.sort()
-
-    if not years:
-        return JsonResponse({
-            'years': [],
-            'subjects': [],
-            'series': [],
-            'total': 0
-        })
-
-    qs = Achievement.objects.filter(
-        publish_year__in=years
-    )
-
-    grouped_counts = qs.values(
-        'subject',
-        'publish_year'
-    ).annotate(
-        count=Count('id')
-    )
-
-    subjects = sorted({
-        item['subject']
-        for item in grouped_counts
-        if item['subject']
-    })
-    has_unclassified = qs.filter(
-        Q(subject__isnull=True) | Q(subject__exact='')
-    ).exists()
-    if has_unclassified and '未分类' not in subjects:
-        subjects.append('未分类')
-
-    count_map = {}
-    for item in grouped_counts:
-        subject_name = item['subject'] or '未分类'
-        key = (subject_name, int(item['publish_year']))
-        count_map[key] = count_map.get(key, 0) + item['count']
-
-    palette = ['#366092', '#48A999', '#F09868', '#9C27B0', '#17A2B8']
-    series = []
-    for index, year in enumerate(years):
-        series.append({
-            'name': str(year),
-            'type': 'bar',
-            'barMaxWidth': 48,
-            'data': [
-                count_map.get((subject_name, year), 0)
-                for subject_name in subjects
-            ],
-            'itemStyle': {
-                'color': palette[index % len(palette)]
-            }
-        })
-
-    return JsonResponse({
-        'years': years,
-        'subjects': subjects,
-        'series': series,
-        'total': sum(
-            sum(item['data'])
-            for item in series
-        )
-    })
+    """Canonical archived output by linked department, deduplicated within department."""
+    from .real_research_views import Snapshot
+    snap=Snapshot()
+    known=sorted({r['publish_year'] for r in snap.records.values() if r['publish_year']})
+    raw=request.GET.get('years','')
+    try: years=sorted(set(int(v) for v in raw.split(',') if v.strip())) if raw else known[-3:]
+    except ValueError:return JsonResponse({'error':'年份参数无效'},status=400)
+    if len(years)>10:return JsonResponse({'error':'一次最多查询10个年份'},status=400)
+    years=[y for y in years if y in known]
+    counts=Counter()
+    for pk,r in snap.records.items():
+        y=r['publish_year']
+        if y not in years:continue
+        departments={snap.teachers[t].dept.dept_name for t in snap.author_ids.get(pk,()) if snap.teachers[t].dept_id}
+        for dept in departments or {'其他成果'}:counts[y,dept]+=1
+    subjects=sorted({d for y,d in counts})
+    series=[{'name':str(y),'type':'bar','barMaxWidth':48,'data':[counts[y,d] for d in subjects]} for y in years]
+    return JsonResponse({'years':years,'subjects':subjects,'series':series,'total':sum(counts.values())})
 
 
 def achievement_top(request):
@@ -1721,7 +1534,7 @@ def achievement_wordcloud(request):
 
 def _achievement_management_queryset(request):
     """统一解析成果管理列表和导出的筛选条件。"""
-    qs = Achievement.objects.select_related('author', 'dept').all()
+    qs = Achievement.objects.select_related('author', 'dept').filter(is_demo=False).exclude(title__icontains='验收测试').exclude(title__icontains='保存测试')
 
     query = request.GET.get('q', '').strip()
     if len(query) > 100:
@@ -1796,11 +1609,7 @@ def achievement_options_api(request):
         {'id': dept.id, 'name': dept.dept_name}
         for dept in Dept.objects.order_by('dept_name', 'id')
     ]
-    years = sorted({
-        int(year)
-        for year in Achievement.objects.values_list('publish_year', flat=True).distinct()
-        if year is not None
-    }, reverse=True)
+    years = DISPLAY_YEARS
     levels = sorted({
         value.strip()
         for value in Achievement.objects.exclude(level__isnull=True).exclude(level__exact='')
@@ -2135,105 +1944,76 @@ def teacher_directory(request):
             'title': teacher.title or '',
             'dept': teacher.dept.dept_name if teacher.dept else '未分配',
             'project_count': metrics['project_count'],
-            'achievement_count': metrics['achievements_count'],
+            'achievement_count': teacher_records(teacher).count(),
         })
     return JsonResponse({'teachers': data, 'total': len(data)})
 
 def teacher_info(request):
-    teacher, error_response = _teacher_from_request(request)
-    if error_response is not None:
-        return error_response
+    teacher, error = _teacher_from_request(request)
+    if error is not None: return error
     metrics = teacher_research_metrics(teacher)
+    records = teacher_records(teacher)
+    score_rows, demo = display_score_rows(teacher=teacher)
+    score_years = sorted({r.year for r in score_rows})
+    latest = score_rows[-1] if score_rows else None
+    first = score_rows[-3] if len(score_rows)>=3 else (score_rows[0] if len(score_rows)>1 else None)
+    growth = _growth(float(latest.comprehensive_score),float(first.comprehensive_score)) if latest and first else None
+    years = observed_years(records,'publish_year',limit=None)
+    graph = coauthor_graph(teacher.pk)
+    awards=public_awards_for(teacher=teacher)
+    approved=awards.aggregate(v=Sum('award_amount'))['v']
+    personal_projects=formal_projects().filter(leader=teacher)
+    personal_fund_records=business_funds().filter(project__leader=teacher)
     return JsonResponse({
-        'id': teacher.id,
-        'real_name': teacher.real_name,
-        'title': teacher.title or '',
-        'dept': teacher.dept.dept_name if teacher.dept else '未分配',
-        'join_year': None,
-        'project_count': metrics['project_count'],
-        'ongoing_projects': metrics['ongoing_projects'],
-        'fund_total': metrics['fund_total'],
-        'achievements_count': metrics['achievements_count'],
-        'total_citation': metrics['total_citation'],
-        'h_index': metrics['h_index'],
-        'cooperation_count': metrics['cooperation_count'],
-        'comprehensive': metrics['comprehensive'],
-        'score_year': metrics['score_year'],
-        'growth_rate': metrics['growth_rate'],
-        'years': metrics['years'],
-        'score_years': metrics['score_years'],
-        'latest_year': metrics['years'][-1] if metrics['years'] else None,
-        'score_is_demo': False,
-        'growth_rate_is_demo': False,
-        'demo_score_count': 0,
-        'demo_cooperation_count': 0,
-        'existing_cooperation_count': metrics['cooperation_count'],
-        'has_demo_score_data': False,
-        'has_demo_cooperation_data': False,
-        'has_demo_data': False,
+        'id':teacher.pk,'real_name':teacher.real_name,'title':teacher.title or '',
+        'dept':teacher.dept.dept_name if teacher.dept else '未分配','join_year':None,
+        'education_records':list(TeacherEducation.objects.filter(teacher=teacher,match_status='matched').values('degree_stage','institution_name')),
+        'research_keywords':keyword_cloud(records,limit=8),
+        'project_count': metrics['project_count'],'public_award_count':awards.count(),
+        'public_award_amount':float(approved) if approved is not None else None,
+        'project_record_count':personal_projects.count(),'fund_record_count':personal_fund_records.count(),'ongoing_projects':metrics['ongoing_projects'],'fund_total':metrics['fund_total'],
+        'achievements_count':records.count(),'total_citation':None,'h_index':None,'cooperation_count':graph['total'],
+        'comprehensive':float(latest.comprehensive_score) if latest else None,'score_year':latest.year if latest else None,
+        'growth_rate':growth,'years':years,'score_years':score_years,'available_years':DISPLAY_YEARS,'latest_year':years[-1] if years else None,
+        'score_is_demo':demo,'growth_rate_is_demo':demo,'demo_score_count':len(score_rows) if demo else 0,
+        'demo_cooperation_count':0,'existing_cooperation_count':graph['total'],'has_demo_score_data':demo,
+        'has_demo_cooperation_data':False,'has_demo_data':demo,
     })
+
 
 def teacher_trend(request):
-    teacher, error_response = _teacher_from_request(request)
-    if error_response is not None:
-        return error_response
-    trend_type = request.GET.get('type', '5year')
-    limits = {'5year': 5, '3year': 3, 'all': None}
-    if trend_type not in limits:
-        return JsonResponse({'error': 'type 仅支持 5year、3year 或 all'}, status=400)
-    years = teacher_real_years(teacher)
-    limit = limits[trend_type]
-    if limit is not None:
-        years = years[-limit:]
-    score_map = {}
-    for score in teacher_real_score_rows(teacher):
-        score_map[score.year] = score
-    scores = []
-    projects = []
-    achievements = []
-    for year in years:
-        score = score_map.get(year)
-        scores.append(round(float(score.comprehensive_score), 2) if score else None)
-        projects.append(Project.objects.filter(leader=teacher, start_date__year=year).count())
-        achievements.append(Achievement.objects.filter(author=teacher, publish_year=year).count())
-    return JsonResponse({
-        'years': years,
-        'scores': scores,
-        'projects': projects,
-        'achievements': achievements,
-        'score_is_demo': [False for _ in years],
-        'score_data_sources': ['formal' if value is not None else None for value in scores],
-        'has_demo_scores': False,
-    })
+    teacher,error = _teacher_from_request(request)
+    if error is not None: return error
+    limits={'5year':5,'3year':3,'all':None}
+    trend_type=request.GET.get('type','5year')
+    if trend_type not in limits: return JsonResponse({'error':'年份范围无效'},status=400)
+    rows,demo=display_score_rows(teacher=teacher)
+    scores={r.year:float(r.comprehensive_score) for r in rows}
+    records=teacher_records(teacher)
+    limit=limits[trend_type]
+    achievement_years=observed_years(records,'publish_year',limit=limit)
+    years=sorted(scores)
+    if limit: years=years[-limit:]
+    return JsonResponse({'years':years,'scores':[scores[y] for y in years],
+      'projects':[observed_value(business_projects().filter(leader=teacher),'start_date__year',y) for y in years],
+      'achievements':[observed_value(records,'publish_year',y) for y in years],
+      'achievement_years':achievement_years,'achievement_counts':[records.filter(publish_year=y).count() for y in achievement_years],
+      'score_is_demo':[demo for y in years],'score_data_sources':['simulation' if demo else 'formal' for y in years],
+      'has_demo_scores':demo})
+
 
 def teacher_ability(request):
-    teacher, error_response = _teacher_from_request(request)
-    if error_response is not None:
-        return error_response
-    raw_year = request.GET.get('year', '').strip()
-    scores = teacher_real_score_rows(teacher)
-    if raw_year:
-        try:
-            year = int(raw_year)
-        except (TypeError, ValueError):
-            return JsonResponse({'error': 'year 必须是有效年份'}, status=400)
-    else:
-        year = scores.order_by('-year', '-id').values_list('year', flat=True).first()
-    if year is None:
-        return JsonResponse({'year': None, 'data': [], 'is_demo': False, 'data_source': None})
-    score = scores.filter(year=year).order_by('-id').first()
-    if score is None:
-        return JsonResponse({'year': year, 'data': [], 'is_demo': False, 'data_source': None})
-    return JsonResponse({
-        'year': year,
-        'data': [
-            {'name': '科研得分', 'value': round(float(score.research_score), 2)},
-            {'name': '教学得分', 'value': round(float(score.teaching_score), 2)},
-            {'name': '服务得分', 'value': round(float(score.service_score), 2)},
-        ],
-        'is_demo': False,
-        'data_source': score.data_source or 'formal',
-    })
+    teacher,error=_teacher_from_request(request)
+    if error is not None:return error
+    rows,demo=display_score_rows(teacher=teacher)
+    try: year=int(request.GET.get('year') or max((r.year for r in rows),default=0))
+    except ValueError:return JsonResponse({'error':'年份参数无效'},status=400)
+    row=next((r for r in rows if r.year==year),None)
+    return JsonResponse({'year':year,'data':[
+      {'name':label,'value':float(getattr(row,field))} for label,field in
+      [('科研得分','research_score'),('教学得分','teaching_score'),('服务得分','service_score')]
+      ] if row else [],'is_demo':demo,'data_source':'simulation' if demo else 'formal'})
+
 
 def teacher_projects_progress(request):
     """返回该教师全部项目的实际状态、进度和时间信息。"""
@@ -2241,7 +2021,7 @@ def teacher_projects_progress(request):
     if error_response is not None:
         return error_response
 
-    projects = Project.objects.filter(leader=teacher).order_by('-start_date', 'project_name')
+    projects = business_projects().filter(leader=teacher).order_by('-start_date', 'project_name')
     data = [
         {
             'id': project.id,
@@ -2256,37 +2036,25 @@ def teacher_projects_progress(request):
         }
         for project in projects
     ]
-    return JsonResponse({'data': data, 'total': len(data)})
+    awards=[{'title':a.title,'project_no':a.official_no,'category':a.category,
+             'award_year':a.award_year,'announcement_year':a.announcement_year,
+             'award_amount':float(a.award_amount) if a.award_amount is not None else None,
+             'source_url':a.source_url,'paper_count':a.paper_links.count()}
+            for a in public_awards_for(teacher=teacher)]
+    return JsonResponse({'data': data, 'total': len(data),'public_awards':awards})
 
 
 def teacher_achievement_types(request):
-    """按选定年份统计该教师实际成果类型；不把成果类型替换成推测的期刊等级。"""
     teacher, error_response = _teacher_from_request(request)
     if error_response is not None:
         return error_response
-
-    raw_year = request.GET.get('year', '').strip()
-    queryset = Achievement.objects.filter(author=teacher)
-    year = None
-    if raw_year:
-        try:
-            year = int(raw_year)
-        except (TypeError, ValueError):
-            return JsonResponse({'error': 'year 必须是有效年份'}, status=400)
-        queryset = queryset.filter(publish_year=year)
-
-    grouped = queryset.values('achievement_type').annotate(
-        count=Count('id')
-    ).order_by('-count', 'achievement_type')
-    data = [
-        {'name': item['achievement_type'] or '未分类', 'value': item['count']}
-        for item in grouped
-    ]
-    return JsonResponse({
-        'year': year,
-        'data': data,
-        'total': sum(item['value'] for item in data),
-    })
+    raw = request.GET.get("year", "").strip()
+    try:
+        year = int(raw) if raw else None
+    except ValueError:
+        return JsonResponse({"error": "年份参数无效"}, status=400)
+    data = real_record_distribution(teacher, year)
+    return JsonResponse({"year": year, "data": data, "total": sum(r["value"] for r in data)})
 
 
 def teacher_fund_usage(request):
@@ -2295,8 +2063,8 @@ def teacher_fund_usage(request):
     if error_response is not None:
         return error_response
 
-    projects = Project.objects.filter(leader=teacher).order_by('project_name', 'id')
-    queryset = FundDetail.objects.filter(project__leader=teacher)
+    projects = business_projects().filter(leader=teacher).order_by('project_name', 'id')
+    queryset = business_funds().filter(project__leader=teacher)
 
     raw_project_id = request.GET.get('project_id', '').strip()
     if raw_project_id:
@@ -2319,6 +2087,7 @@ def teacher_fund_usage(request):
         item['usage_type']: float(item['total'] or 0)
         for item in usage_totals
     }
+    categories += sorted(set(usage_map)-set(categories))
     values = [round(usage_map.get(category, 0), 2) for category in categories]
 
     yearly_totals = queryset.values('year').annotate(
@@ -2340,6 +2109,30 @@ def teacher_fund_usage(request):
         'year_totals': year_totals,
         'projects': project_options,
     })
+
+
+def teacher_project_reference(request):
+    """Department preview for missing personal records. No simulated rows belong to the teacher."""
+    teacher,error=_teacher_from_request(request)
+    if error is not None:return error
+    projects=Project.objects.filter(is_demo=True,data_source=SHOWCASE_SOURCE,dept_id=teacher.dept_id) if teacher.dept_id and display_mode(request)=='showcase' else Project.objects.none()
+    options=list(projects.order_by('project_name').values('id','project_name'))
+    counts=projects.values('status').annotate(value=Count('id')).order_by('status')
+    statuses=[{'name':x['status'] or '未设置','value':x['value']} for x in counts]
+    funds=FundDetail.objects.filter(project__in=projects,is_demo=True,data_source=SHOWCASE_SOURCE)
+    annual=[{'year':x['year'],'total':float(x['total'])} for x in funds.values('year').annotate(total=Sum('amount')).order_by('year')]
+    raw=request.GET.get('project_id','').strip()
+    if raw:
+        try: pid=int(raw)
+        except ValueError:return JsonResponse({'error':'project_id 必须是有效整数'},status=400)
+        if not projects.filter(pk=pid).exists():
+            return JsonResponse({'error':'该项目不在当前系别参考范围'},status=404)
+        funds=funds.filter(project_id=pid)
+    categories=[x[0] for x in FundDetail.USAGE_CHOICES]
+    amounts={x['usage_type']:float(x['total']) for x in funds.values('usage_type').annotate(total=Sum('amount'))}
+    return JsonResponse({'scope':'department_showcase','department':teacher.dept.dept_name if teacher.dept_id else '',
+        'status':statuses,'year_totals':annual,'categories':categories,'values':[amounts.get(x,0) for x in categories],
+        'has_data':funds.exists(),'projects':[{'id':x['id'],'name':x['project_name']} for x in options]})
 
 
 def _get_project_risk_info(project, today):
@@ -2399,7 +2192,7 @@ def teacher_risk_warnings(request):
         return error_response
 
     today = date.today()
-    projects = Project.objects.filter(
+    projects = business_projects().filter(
         leader=teacher,
         status__in=['在研', '立项'],
     ).select_related('leader').order_by('end_date', 'project_name')
@@ -2428,178 +2221,70 @@ def teacher_risk_warnings(request):
 # ==================== 管理员版智能分析 API ====================
 
 
-def admin_perf_bubble(request):
-    """全院绩效气泡图数据（科研能力 vs 教学质量，气泡大小=综合得分）"""
-    year = request.GET.get('year', '2024')
-    teachers = User.objects.filter(role='teacher')
+def _score_scope(request):
+    rows,demo=display_score_rows()
+    raw=request.GET.get('year','all')
+    if raw!='all':
+        rows=[r for r in rows if str(r.year)==raw]
+    return rows,demo
 
-    if year == 'all':
-        # 取近5年平均 (2021-2025)
-        years = [2021, 2022, 2023, 2024, 2025]
-        result = []
-        for t in teachers:
-            scores = TeacherScore.objects.filter(
-                teacher=t, year__in=years, is_demo=False
-            )
-            if not scores.exists():
-                continue
-            avg_research = scores.aggregate(avg=Avg('research_score'))['avg'] or 0
-            avg_teaching = scores.aggregate(avg=Avg('teaching_score'))['avg'] or 0
-            avg_compre = scores.aggregate(avg=Avg('comprehensive_score'))['avg'] or 0
-            result.append({
-                'teacher_id': t.id,
-                'name': t.real_name,
-                'value': [round(float(avg_research), 1), round(float(avg_teaching), 1), round(float(avg_compre), 1)]
-            })
-        return JsonResponse({'data': result})
-    else:
-        year = int(year)
-        scores = TeacherScore.objects.filter(
-            year=year, is_demo=False
-        ).select_related('teacher')
-        data = []
-        for s in scores:
-            data.append({
-                'teacher_id': s.teacher_id,
-                'name': s.teacher.real_name,
-                'value': [float(s.research_score), float(s.teaching_score), float(s.comprehensive_score)]
-            })
-        return JsonResponse({'data': data})
+
+def admin_perf_bubble(request):
+    rows,demo=_score_scope(request)
+    groups={}
+    for r in rows:groups.setdefault(r.teacher_id,[]).append(r)
+    data=[{'teacher_id':tid,'name':rs[0].teacher.real_name, 'dept':rs[0].teacher.dept.dept_name if rs[0].teacher.dept else '未分配',
+           'value':[round(sum(float(getattr(r,f)) for r in rs)/len(rs),1)
+                    for f in ('research_score','teaching_score','comprehensive_score')]} for tid,rs in groups.items()]
+    return JsonResponse({'data':data,'is_demo':demo})
 
 
 def admin_rank(request):
-    """全院教师教学/科研/服务得分排行（取前12名）"""
-    year = int(request.GET.get('year', '2024'))
-    scores = TeacherScore.objects.filter(
-        year=year, is_demo=False
-    ).select_related('teacher').order_by('-comprehensive_score')[:12]
-    names = [s.teacher.real_name[0] for s in scores]  # 取姓氏（或全名，视情况）
-    teach = [float(s.teaching_score) for s in scores]
-    research = [float(s.research_score) for s in scores]
-    service = [float(s.service_score) for s in scores]
-    return JsonResponse({'names': names, 'teach': teach, 'research': research, 'service': service})
-
+    rows,demo=_score_scope(request)
+    rows=sorted(rows,key=lambda r:float(r.comprehensive_score),reverse=True)[:12]
+    return JsonResponse({'names':[r.teacher.real_name for r in rows],
+       'teach':[float(r.teaching_score) for r in rows],'research':[float(r.research_score) for r in rows],
+       'service':[float(r.service_score) for r in rows],'is_demo':demo})
 
 
 def admin_trend(request):
-    """全院年度绩效趋势：只统计正式 TeacherScore。"""
-    rows = (
-        TeacherScore.objects.filter(is_demo=False)
-        .values('year')
-        .annotate(avg=Avg('comprehensive_score'))
-        .order_by('year')
-    )
-    years = [str(item['year']) for item in rows if item['avg'] is not None]
-    scores = [round(float(item['avg']), 2) for item in rows if item['avg'] is not None]
-    return JsonResponse({
-        'months': years,
-        'years': years,
-        'scores': scores,
-        'granularity': 'year',
-    })
+    rows,demo=display_score_rows()
+    years=sorted({r.year for r in rows})[-5:]
+    scores=[round(sum(float(r.comprehensive_score) for r in rows if r.year==y)/sum(r.year==y for r in rows),2) for y in years]
+    return JsonResponse({'years':years,'months':years,'scores':scores,'granularity':'year','is_demo':demo,'available_years':DISPLAY_YEARS,'latest_year':latest_observed(years)})
+
 
 def admin_develop(request):
-    """全院发展轨迹：返回真实项目数、成果数和实际经费。"""
-    year_candidates = set(
-        y for y in Project.objects.values_list('start_date__year', flat=True) if y
-    )
-    year_candidates.update(
-        y for y in Achievement.objects.values_list('publish_year', flat=True) if y
-    )
-    year_candidates.update(
-        y for y in FundDetail.objects.values_list('year', flat=True) if y
-    )
-    years = sorted(year_candidates)[-5:] if year_candidates else get_recent_years(5)
+    p=business_projects().all(); a=canonical_papers(); f=business_funds().all()
+    years=sorted(set(observed_years(p,'start_date__year')) | set(observed_years(a,'publish_year')) | set(observed_years(f,'year')))[-5:]
+    pc=[observed_value(p,'start_date__year',y) for y in years]
+    return JsonResponse({'years':years,'scale':pc,'project_counts':pc,
+      'achievements':[observed_value(a,'publish_year',y) for y in years],
+      'funds':[observed_value(f,'year',y,True) for y in years],'fund_unit':'万元'})
 
-    project_counts = []
-    achievement_counts = []
-    fund_totals = []
-    for year in years:
-        project_counts.append(Project.objects.filter(start_date__year=year).count())
-        achievement_counts.append(Achievement.objects.filter(publish_year=year).count())
-        total = (
-            FundDetail.objects.filter(year=year)
-            .aggregate(total=Sum('amount'))['total']
-            or Decimal('0')
-        )
-        fund_totals.append(round(float(total), 2))
-
-    return JsonResponse({
-        'years': years,
-        'scale': project_counts,
-        'project_counts': project_counts,
-        'achievements': achievement_counts,
-        'funds': fund_totals,
-        'fund_unit': '万元',
-    })
 
 def admin_heat(request):
-    """教师科研表现热力图：直接使用正式科研得分，不估算晋升概率。"""
-    year = int(request.GET.get('year', '2024'))
-    titles = ['教授', '副教授', '讲师', '助教', '其他']
-    scores = (
-        TeacherScore.objects.filter(year=year, is_demo=False)
-        .select_related('teacher')
-        .order_by('-research_score', 'teacher__real_name')
-    )
+    rows,demo=_score_scope(request)
+    fields = [('科研','research_score'),('教学','teaching_score'),('服务','service_score'),('综合','comprehensive_score')]
+    rows=sorted(rows,key=lambda r:(-float(r.comprehensive_score),r.teacher_id))
+    return JsonResponse({'data':[[j,i,float(getattr(r,f))] for i,r in enumerate(rows) for j,(_,f) in enumerate(fields)],
+       'xAxis':[label for label,_ in fields],'yAxis':[r.teacher.real_name for r in rows],
+       'is_demo':demo,'metric':'performance_dimensions'})
 
-    data = []
-    y_axis_labels = []
-    for idx, score in enumerate(scores):
-        teacher = score.teacher
-        title = teacher.title if teacher.title in titles[:-1] else '其他'
-        data.append([titles.index(title), idx, round(float(score.research_score), 1)])
-        y_axis_labels.append(teacher.real_name)
-
-    return JsonResponse({
-        'data': data,
-        'xAxis': titles,
-        'yAxis': y_axis_labels,
-        'metric': 'research_score',
-        'year': year,
-    })
 
 def admin_teacher_status(request):
-    """基于最新正式综合得分的教师绩效分层。"""
-    latest_year = (
-        TeacherScore.objects.filter(is_demo=False)
-        .aggregate(max_year=Max('year'))['max_year']
-    )
-    if latest_year is None:
-        return JsonResponse({'year': None, 'high': [], 'middle': [], 'low': [], 'total': 0})
-
-    scores = (
-        TeacherScore.objects.filter(year=latest_year, is_demo=False)
-        .select_related('teacher')
-        .order_by('-comprehensive_score', 'teacher__real_name')
-    )
-
-    high, middle, low = [], [], []
-    for score in scores:
-        item = {
-            'teacher_id': score.teacher_id,
-            'name': score.teacher.real_name,
-            'score': round(float(score.comprehensive_score), 1),
-        }
-        if item['score'] >= 85:
-            high.append(item)
-        elif item['score'] >= 60:
-            middle.append(item)
-        else:
-            low.append(item)
-
-    return JsonResponse({
-        'year': latest_year,
-        'high': high,
-        'middle': middle,
-        'low': low,
-        'total': len(high) + len(middle) + len(low),
-    })
+    rows,demo=display_score_rows()
+    latest=max((r.year for r in rows),default=None)
+    high,middle,low=[],[],[]
+    for r in sorted((r for r in rows if r.year==latest),key=lambda r:float(r.comprehensive_score),reverse=True):
+        v=float(r.comprehensive_score)
+        (high if v>=85 else middle if v>=60 else low).append({'teacher_id':r.teacher_id,'name':r.teacher.real_name,'score':v})
+    return JsonResponse({'year':latest,'high':high,'middle':middle,'low':low,'total':len(high)+len(middle)+len(low),'is_demo':demo})
 
 
 def admin_progress_gauge(request):
     """全院科研整体进度（所有在研/立项项目的平均进度）"""
-    projects = Project.objects.filter(status__in=['在研', '立项'])
+    projects = business_projects().filter(status__in=['在研', '立项'])
     if not projects.exists():
         avg_progress = 0
     else:
@@ -2608,32 +2293,25 @@ def admin_progress_gauge(request):
     return JsonResponse({'value': avg_progress})
 
 def admin_resource(request):
-    """学科资源分配占比及投入产出对比"""
-    year = int(request.GET.get('year', '2024'))
-    depts = Dept.objects.all()
-    subjects = [d.dept_name for d in depts]
-    input_vals = []
-    output_vals = []
-    pie_data = []
-    for d in depts:
-        res = DeptResource.objects.filter(dept=d, year=year).first()
-        input_amt = float(res.input_amount) if res else 0
-        output_amt = float(res.output_amount) if res else 0
-        input_vals.append(input_amt)
-        output_vals.append(output_amt)
-        if input_amt > 0:
-            pie_data.append({'name': d.dept_name, 'value': input_amt})
-    return JsonResponse({
-        'subjects': subjects,
-        'input': input_vals,
-        'output': output_vals,
-        'pieData': pie_data
-    })
+    """Compare recorded funding and new project volume; never invent output efficiency."""
+    year = int(request.GET.get('year', '2026'))
+    depts=list(Dept.objects.order_by('dept_name'))
+    funds=[float(business_funds().filter(project__dept=d,year=year).aggregate(v=Sum('amount'))['v'] or 0) for d in depts]
+    projects=[business_projects().filter(dept=d,start_date__year=year).count() for d in depts]
+    subjects=[d.dept_name for d in depts]
+    unassigned_fund=business_funds().filter(project__dept__isnull=True,year=year)
+    unassigned_projects=business_projects().filter(dept__isnull=True,start_date__year=year)
+    if unassigned_fund.exists() or unassigned_projects.exists():
+        subjects.append('未归属系别')
+        funds.append(float(unassigned_fund.aggregate(v=Sum('amount'))['v'] or 0))
+        projects.append(unassigned_projects.count())
+    return JsonResponse({'subjects':subjects,'input':funds,'output':projects,
+        'pieData':[{'name':d,'value':v} for d,v in zip(subjects,funds) if v>0]})
 
 def admin_risk_projects(request):
     """全院科研风险项目预警：统一使用项目进度和结题期限规则。"""
     today = date.today()
-    projects = Project.objects.filter(
+    projects = business_projects().filter(
         status__in=['在研', '立项'],
     ).select_related('leader').order_by('end_date', 'project_name')
 
@@ -2660,7 +2338,7 @@ def admin_risk_projects(request):
     })
 
 def _filtered_dept_scope(dept, year_param):
-    projects = Project.objects.filter(dept=dept)
+    projects = business_projects().filter(dept=dept)
     achievements = Achievement.objects.filter(dept=dept)
     if year_param != 'all':
         year = int(year_param)
@@ -2712,33 +2390,61 @@ def _growth_rate(current, previous):
 
 
 def _dept_scope(dept, year_param):
-    projects = Project.objects.filter(dept=dept)
-    achievements = Achievement.objects.filter(dept=dept)
+    projects = business_projects().filter(dept=dept)
+    achievements = Achievement.objects.filter(dept=dept,is_demo=False)
     if year_param != 'all':
         year = int(year_param)
         projects = projects.filter(start_date__year=year)
         achievements = achievements.filter(publish_year=year)
     return projects, achievements
 
-def _activity_percent(values):
-    if not values or max(values) <= 0:
-        return [0 for _ in values]
-    mx=max(values)
-    return [round(v/mx*100,1) for v in values]
+def _activity_percent(values, total):
+    """Share of all collected records matching each direction, multi-label."""
+    return [round(v/total*100,1) if total else 0 for v in values]
 
 def _growth(current, previous):
     if not previous:
         return None
     return round((current-previous)/previous*100,1)
 
+def _metric(value, label, unit="", detail="", signed=False):
+    return {"value": value, "label": label, "unit": unit, "detail": detail, "signed": signed}
+
+def _ratio_metric(n, d, label, fallback, detail=""):
+    if d:
+        return _metric(round(n/d*100,1), label, "%", f"{n} / {d}；{detail}")
+    return _metric(n, fallback, "", "当前范围没有有效分母；显示实际收录数量。")
+
+def _growth_metric(current, previous, year, label, fallback):
+    # A zero or missing comparison year is not evidence of zero growth.
+    if previous is not None and previous > 0 and current is not None:
+        return _metric(_growth(current,previous), label, "%", f"{year}年 {current} 条 / {year-1}年 {previous} 条；按已收录记录计算。", True)
+    return _metric(current or 0, fallback, "", f"{year}年收录数量；上年无有效比较基数，不计算增速。" if year else "当前范围暂无记录。")
+
+def _project_direction_count(rows, dept_name, label):
+    from .research_analysis import archive_directions
+    return sum(label == p.research_direction or label in archive_directions(dept_name,
+               (p.project_name or "")+" "+(p.keywords or "")) for p in rows)
+
+def _department_cloud(archive, archive_all):
+    from .research_analysis import cloud_with_context
+    return cloud_with_context(archive["cloud"], archive_all["cloud"])
+
+@department_awards("科学社会主义系")
 def dept_science(request):
     year_param=request.GET.get('year','all')
+    if year_param != 'all' and (not year_param.isdigit() or not 1900 <= int(year_param) <= 2100):
+        return JsonResponse({'error': '年份参数无效'}, status=400)
     try: dept=Dept.objects.get(dept_name='科学社会主义系')
     except Dept.DoesNotExist: return JsonResponse({'error':'科学社会主义系不存在'},status=404)
-    projects=Project.objects.filter(dept=dept)
-    achievements=Achievement.objects.filter(dept=dept)
+    projects=business_projects().filter(dept=dept)
+    achievements=Achievement.objects.filter(dept=dept,is_demo=False)
     scoped_p,scoped_a=_dept_scope(dept,year_param)
-    funds=FundDetail.objects.filter(project__dept=dept)
+    archive = department_archive(dept, None if year_param == 'all' else int(year_param))
+    archive_all = archive if year_param == 'all' else department_archive(dept)
+    cutoff = None if year_param == 'all' else int(year_param)
+    archive_years = sorted(y for y in archive_all['years'] if y is not None and (cutoff is None or y <= cutoff))[-5:]
+    funds=business_funds().filter(project__dept=dept)
     teachers=User.objects.filter(dept=dept,role='teacher')
 
     pie=list(scoped_a.values('achievement_type').annotate(value=Count('id')).values(name=F('achievement_type'),value=F('value')))
@@ -2747,42 +2453,55 @@ def dept_science(request):
     cloud=keyword_cloud(list(scoped_p)+list(scoped_a))
 
     labels=['中国特色社会主义','国家治理与现代化','党的建设与政党治理','共同富裕与社会发展','马克思主义理论']
-    raw=direction_counts(list(scoped_p)+list(scoped_a),labels)
+    raw=[archive['directions'][k] for k in labels]
 
-    years=list(range(2021,2026))
-    series=[]
-    for typ in ['期刊论文','学术著作','研究报告','决策咨询','获奖']:
-        series.append({'name':typ,'data':[achievements.filter(publish_year=y,achievement_type=typ).count() for y in years]})
+    last_year = int(year_param) if year_param != 'all' else (max(archive_years) if archive_years else get_latest_year())
+    years=archive_years
+    from .real_research_views import TYPE_LABELS
+    kinds = sorted({k for y,k in archive_all['by_year_type'] if y in years})
+    series=[{'name':TYPE_LABELS[k],'data':[archive_all['by_year_type'][y,k] for y in years]} for k in kinds]
+    score_rows, score_demo = display_score_rows(dept=dept)
+    latest = cutoff if cutoff is not None else max((r.year for r in score_rows),default=None)
+    bubbles=[{'teacher_id':r.teacher_id,'name':r.teacher.real_name,'dept':dept.dept_name,'value':[float(r.research_score),float(r.teaching_score),float(r.comprehensive_score)]} for r in score_rows if r.year==latest]
 
-    latest=TeacherScore.objects.filter(teacher__dept=dept,is_demo=False).aggregate(v=Max('year'))['v']
-    bubbles=[]
-    if latest:
-        for s in TeacherScore.objects.filter(teacher__dept=dept,is_demo=False,year=latest).select_related('teacher'):
-            bubbles.append({'teacher_id':s.teacher_id,'name':s.teacher.real_name,'value':[float(s.research_score),float(s.teaching_score),float(s.comprehensive_score)]})
+    card_funds = funds if year_param == 'all' else funds.filter(year=int(year_param))
 
-    return JsonResponse({
+    available = sorted(set(observed_years(projects,'start_date__year',limit=None)) | set(observed_years(funds,'year',limit=None)) | {y for y in archive_all['years'] if y is not None}, reverse=True)
+    return JsonResponse({'available_years':DISPLAY_YEARS,'observed_years':available,
       'stat_cards':{
-        'teacher_count':teachers.count(),'project_count':projects.count(),
-        'total_fund':round(float(funds.aggregate(v=Sum('amount'))['v'] or 0),2),
-        'achievement_count':achievements.count(),
-        'national_ratio':round(projects.filter(project_type='国家级').count()/projects.count()*100,1) if projects.count() else 0,
-        'young_output_rate':round(achievements.filter(author__title__in=['讲师','助教']).count()/achievements.count()*100,1) if achievements.count() else 0,
+        'teacher_count':teachers.count(),'project_count':scoped_p.count(),
+        'total_fund':round(float(card_funds.aggregate(v=Sum('amount'))['v'] or 0),2),
+        'achievement_count':archive['count'],
+        'national_ratio':round(scoped_p.filter(project_type='国家级').count()/scoped_p.count()*100,1) if scoped_p.count() else 0,
+        'young_output_rate':round(len(archive['teacher_ids'])/teachers.count()*100,1) if teachers.count() else 0,
       },
-      'pie_data':pie,'bar_categories':categories,'bar_values':values,
-      'wordcloud_data':cloud,'radar_labels':labels,'radar_data':_activity_percent(raw),
-      'trend_years':years,'trend_series':series,'bubble_data':bubbles,
-      'achievements_table':[{'序号':i,'成果名称':a.title,'负责人':a.author.real_name,'类型':a.achievement_type,'年份':a.publish_year} for i,a in enumerate(scoped_a.select_related('author').order_by('-publish_year','id')[:10],1)],
-      'projects_table':[{'项目名称':x.project_name,'负责人':x.leader.real_name,'级别':x.project_type,'进度':f'{x.actual_progress}%','状态':x.status} for x in scoped_p.select_related('leader').filter(project_type='国家级')[:15]],
+      'stat_card_meta':{
+        'national_ratio':_ratio_metric(scoped_p.filter(project_type='国家级').count(),scoped_p.count(),'国家级项目占比','国家级项目数','筛选范围内立项'),
+        'young_output_rate':_ratio_metric(len(archive['teacher_ids']),teachers.count(),'教师成果覆盖率','有成果记录教师数','按去重后的作者关联计算；年龄资料不完整，不推断青年身份'),
+      },
+      'pie_data':archive['structure_data'],'structure_title':archive['structure_title'],'bar_categories':categories,'bar_values':values,
+      'wordcloud_data':_department_cloud(archive,archive_all),'direction_record_count':archive['count'],'radar_labels':labels,'radar_data':_activity_percent(raw, archive["count"]),
+      'trend_years':years,'trend_series':series,'bubble_data':bubbles,'score_is_demo':score_demo,
+      'achievements_table':archive['recent'],
+      'projects_table':[{'项目名称':x.project_name,'负责人':x.leader.real_name,'级别':x.project_type,'进度':f'{x.actual_progress}%','状态':x.status} for x in scoped_p.select_related('leader').order_by('-start_date','id')[:15]],
     })
 
+@department_awards("政治学系")
 def dept_political(request):
     year_param=request.GET.get('year','all')
+    if year_param != 'all' and (not year_param.isdigit() or not 1900 <= int(year_param) <= 2100):
+        return JsonResponse({'error': '年份参数无效'}, status=400)
     try: dept=Dept.objects.get(dept_name='政治学系')
     except Dept.DoesNotExist: return JsonResponse({'error':'政治学系不存在'},status=404)
-    projects=Project.objects.filter(dept=dept); achievements=Achievement.objects.filter(dept=dept); funds=FundDetail.objects.filter(project__dept=dept)
+    projects=business_projects().filter(dept=dept); achievements=Achievement.objects.filter(dept=dept,is_demo=False); funds=business_funds().filter(project__dept=dept)
     scoped_p,scoped_a=_dept_scope(dept,year_param)
+    archive = department_archive(dept, None if year_param == 'all' else int(year_param))
+    archive_all = archive if year_param == 'all' else department_archive(dept)
+    cutoff = None if year_param == 'all' else int(year_param)
+    archive_years = sorted(y for y in archive_all['years'] if y is not None and (cutoff is None or y <= cutoff))[-5:]
 
-    years=list(range(2021,2026))
+    last_year = int(year_param) if year_param != 'all' else (max(archive_years) if archive_years else get_latest_year())
+    years=observed_years(funds,'year',cutoff)
     fund_trend={'all':[],'national':[],'provincial':[],'school':[],'horizontal':[]}
     for y in years:
         vals={}
@@ -2791,45 +2510,58 @@ def dept_political(request):
             fund_trend[key].append(round(vals[key],2))
         fund_trend['all'].append(round(sum(vals.values()),2))
 
-    ring=list(scoped_a.values('achievement_type').annotate(value=Count('id')).values(name=F('achievement_type'),value=F('value')))
-    level_rows=list(scoped_a.exclude(level='').values('level').annotate(count=Count('id')).order_by('-count','level'))
-    missing=scoped_a.filter(Q(level='')|Q(level__isnull=True)).count()
-    categories=[r['level'] for r in level_rows]; values=[r['count'] for r in level_rows]
-    if missing: categories.append('未填写'); values.append(missing)
+    bar_title='成果年度分布'
+    categories=[str(y) for y in sorted(y for y in archive['years'] if y is not None)]
+    values=[archive['years'][int(y)] for y in categories]
 
     labels=['政治思想与理论','比较政治与制度','政党政治','民主与治理','公共政策与智库']
-    raw=direction_counts(list(scoped_p)+list(scoped_a),labels)
+    raw=[archive['directions'][k] for k in labels]
 
-    y24=achievements.filter(publish_year=2024,level='CSSCI').count()
-    y23=achievements.filter(publish_year=2023,level='CSSCI').count()
+    y24=archive_all['by_year_type'][last_year,'paper'] if archive_all['years'][last_year] else None
+    y23=archive_all['by_year_type'][last_year-1,'paper'] if archive_all['years'][last_year-1] else None
+    paper_growth=_metric(sum(v for (y,k),v in archive['by_year_type'].items() if k=='paper'),'期刊论文收录量','','未有可靠核心期刊分级和完整年度覆盖，不推断核心期刊增速')
 
-    return JsonResponse({
+    card_funds = funds if year_param == 'all' else funds.filter(year=int(year_param))
+
+    available = sorted(set(observed_years(projects,'start_date__year',limit=None)) | set(observed_years(funds,'year',limit=None)) | {y for y in archive_all['years'] if y is not None}, reverse=True)
+    return JsonResponse({'available_years':DISPLAY_YEARS,'observed_years':available,
       'stat_cards':{
         'teacher_count':User.objects.filter(dept=dept,role='teacher').count(),
-        'project_count':projects.count(),'total_fund':round(float(funds.aggregate(v=Sum('amount'))['v'] or 0),2),
-        'achievement_count':achievements.count(),
-        'high_level_ratio':round(projects.filter(project_type__in=['国家级','省部级']).count()/projects.count()*100,1) if projects.count() else 0,
-        'csci_growth':_growth(y24,y23)
+        'project_count':scoped_p.count(),'total_fund':round(float(card_funds.aggregate(v=Sum('amount'))['v'] or 0),2),
+        'achievement_count':archive['count'],
+        'high_level_ratio':round(scoped_p.filter(project_type__in=['国家级','省部级']).count()/scoped_p.count()*100,1) if scoped_p.count() else 0,
+        'csci_growth':paper_growth['value']
       },
-      'fund_trend':fund_trend,'fund_years':years,'ring_data':ring,
-      'bar_categories':categories,'bar_values':values,'bar_title':'成果级别 / 收录分布',
-      'radar_labels':labels,'radar_data':_activity_percent(raw),
-      'wordcloud_data':keyword_cloud(list(scoped_p)+list(scoped_a)),
-      'achievements_table':[{'序号':i,'成果名称':a.title,'负责人':a.author.real_name,'成果类型':a.achievement_type,'年度':a.publish_year} for i,a in enumerate(scoped_a.select_related('author').order_by('-publish_year','id')[:10],1)],
-      'projects_table':[{'项目名称':x.project_name,'负责人':x.leader.real_name,'项目类型':x.project_type,'进度':f'{x.actual_progress}%','状态':x.status} for x in scoped_p.select_related('leader').filter(project_type__in=['省部级','横向'],status__in=['在研','立项'])[:15]],
+      'stat_card_meta':{
+        'high_level_ratio':_ratio_metric(scoped_p.filter(project_type__in=['国家级','省部级']).count(),scoped_p.count(),'省部级以上占比','省部级以上项目数','筛选范围内立项'),
+        'csci_growth':paper_growth,
+      },
+      'fund_trend':fund_trend,'fund_years':years,'ring_data':archive['structure_data'],'structure_title':archive['structure_title'],
+      'bar_categories':categories,'bar_values':values,'bar_title':bar_title,
+      'direction_record_count':archive['count'],'radar_labels':labels,'radar_data':_activity_percent(raw, archive["count"]),
+      'wordcloud_data':_department_cloud(archive,archive_all),
+      'achievements_table':archive['recent'],
+      'projects_table':[{'项目名称':x.project_name,'负责人':x.leader.real_name,'项目类型':x.project_type,'进度':f'{x.actual_progress}%','状态':x.status} for x in scoped_p.select_related('leader').order_by('-start_date','id')[:15]],
     })
 
+@department_awards("国际政治系")
 def dept_international(request):
     year_param = request.GET.get('year', 'all')
+    if year_param != 'all' and (not year_param.isdigit() or not 1900 <= int(year_param) <= 2100):
+        return JsonResponse({'error': '年份参数无效'}, status=400)
     try:
         dept = Dept.objects.get(dept_name='国际政治系')
     except Dept.DoesNotExist:
         return JsonResponse({'error': '国际政治系不存在'}, status=404)
 
-    projects = Project.objects.filter(dept=dept)
-    achievements = Achievement.objects.filter(dept=dept)
-    funds = FundDetail.objects.filter(project__dept=dept)
+    projects = business_projects().filter(dept=dept)
+    achievements = Achievement.objects.filter(dept=dept,is_demo=False)
+    funds = business_funds().filter(project__dept=dept)
     scoped_p, scoped_a = _dept_scope(dept, year_param)
+    archive = department_archive(dept, None if year_param == 'all' else int(year_param))
+    archive_all = archive if year_param == 'all' else department_archive(dept)
+    cutoff = None if year_param == 'all' else int(year_param)
+    archive_years = sorted(y for y in archive_all['years'] if y is not None and (cutoff is None or y <= cutoff))[-5:]
 
     international_directions = [
         '地缘政治与区域格局',
@@ -2855,7 +2587,7 @@ def dept_international(request):
     )
 
     foreign_projects = projects.filter(project_signal).distinct()
-    active_foreign_projects = foreign_projects.filter(status__in=['在研', '立项'])
+    active_foreign_projects = scoped_p.filter(project_signal,status__in=['在研', '立项'])
 
     achievement_signal = (
         Q(is_international=True) |
@@ -2863,44 +2595,38 @@ def dept_international(request):
         (~Q(country_or_region__isnull=True) & ~Q(country_or_region='')) |
         Q(research_direction__in=international_directions)
     )
-    foreign_achievements = achievements.filter(achievement_signal).distinct()
+    foreign_achievements = scoped_a.filter(achievement_signal).distinct()
 
-    geo_tokens = set()
-    for row in list(scoped_p.only('country_or_region', 'region')) + list(scoped_a.only('country_or_region', 'region')):
-        country = (row.country_or_region or '').strip()
-        region = (row.region or '').strip()
-        if country:
-            for token in re.split(r'[、,，;/；\s]+', country):
-                if token:
-                    geo_tokens.add(token)
-        elif region:
-            geo_tokens.add(region)
-
-    country_coverage = len(geo_tokens) if geo_tokens else None
+    from .research_analysis import geo_mentions
+    geo_tokens = set(archive["locations"])
+    for row in scoped_p:
+        text=" ".join((row.country_or_region or "",row.region or "",row.project_name or "",row.keywords or ""))
+        geo_tokens.update(geo_mentions(text))
+    country_coverage = len(geo_tokens)
 
     foreign_project_ids = foreign_projects.values_list('id', flat=True)
-    total_foreign_fund = funds.filter(project_id__in=foreign_project_ids).aggregate(
+    total_foreign_fund = (funds if year_param == 'all' else funds.filter(year=int(year_param))).filter(project_id__in=foreign_project_ids).aggregate(
         total=Sum('amount')
     )['total'] or Decimal(0)
 
     national_foreign_ratio = (
         round(
-            foreign_projects.filter(project_type='国家级').count()
-            / foreign_projects.count() * 100,
+            scoped_p.filter(project_signal, project_type='国家级').count()
+            / scoped_p.filter(project_signal).count() * 100,
             1
         )
-        if foreign_projects.exists()
+        if scoped_p.filter(project_signal).exists()
         else 0
     )
 
-    latest_year = projects.aggregate(max_year=Max('start_date__year'))['max_year']
-    foreign_growth = None
-    if latest_year:
-        current_count = foreign_projects.filter(start_date__year=latest_year).count()
-        previous_count = foreign_projects.filter(start_date__year=latest_year - 1).count()
-        foreign_growth = _growth(current_count, previous_count)
-
-    years = list(range(2021, 2026))
+    latest_year = int(year_param) if year_param != 'all' else projects.aggregate(max_year=Max('start_date__year'))['max_year']
+    current_count = foreign_projects.filter(start_date__year=latest_year).count() if latest_year and projects.filter(start_date__year=latest_year).exists() else None
+    previous_count = foreign_projects.filter(start_date__year=latest_year-1).count() if latest_year and projects.filter(start_date__year=latest_year-1).exists() else None
+    foreign_growth = _growth_metric(current_count,previous_count,latest_year,'涉外项目立项同比','当年涉外项目立项数')
+    if foreign_growth['unit']!='%' and year_param=='all':
+        foreign_growth=_metric(foreign_projects.count(),'涉外项目收录量','','无有效同比基数，展示全部已收录涉外项目数。')
+    last_year = int(year_param) if year_param != 'all' else (max(archive_years) if archive_years else get_latest_year())
+    years = observed_years(funds,'year',cutoff)
     foreign_funds, domestic_funds = [], []
     for year in years:
         total = funds.filter(year=year).aggregate(total=Sum('amount'))['total'] or Decimal(0)
@@ -2927,7 +2653,8 @@ def dept_international(request):
         .order_by('-value', 'name')
     )
 
-    radar_values = _activity_percent(direction_values)
+    direction_values = [archive['directions'][k] for k in direction_labels]
+    radar_values = _activity_percent(direction_values, archive["count"])
     wordcloud_data = keyword_cloud(list(scoped_p) + list(scoped_a))
 
     achievement_rows = (
@@ -2945,7 +2672,6 @@ def dept_international(request):
 
     project_rows = (
         scoped_p.filter(project_signal)
-        .filter(status__in=['在研', '立项'])
         .select_related('leader')
         .order_by('-start_date', 'id')[:15]
     )
@@ -2957,14 +2683,23 @@ def dept_international(request):
         '状态': proj.status,
     } for proj in project_rows]
 
-    return JsonResponse({
+
+    available = sorted(set(observed_years(projects,'start_date__year',limit=None)) | set(observed_years(funds,'year',limit=None)) | {y for y in archive_all['years'] if y is not None}, reverse=True)
+    return JsonResponse({'available_years':DISPLAY_YEARS,'observed_years':available,
         'stat_cards': {
             'country_coverage': country_coverage,
             'international_projects': active_foreign_projects.count(),
             'total_foreign_fund': round(float(total_foreign_fund), 2),
-            'international_publications': foreign_achievements.count(),
+            'international_publications': archive['count'],
             'national_foreign_ratio': national_foreign_ratio,
-            'academic_exchange_growth': foreign_growth,
+            'academic_exchange_growth': foreign_growth['value'],
+        },
+        'stat_card_meta':{
+            'country_coverage':_metric(country_coverage,'已识别国别/地区数','','依据题名、关键词、项目地区字段去重；不是实际访问国家数'),
+            'international_projects':_metric(active_foreign_projects.count(),'范围内在研涉外项目','','按立项年份筛选且状态为在研或立项'),
+            'international_publications':_metric(archive['count'],'国际政治系成果收录量','','与成果结构图使用同一档案来源'),
+            'national_foreign_ratio':_ratio_metric(scoped_p.filter(project_signal,project_type='国家级').count(),scoped_p.filter(project_signal).count(),'国家级涉外项目占比','国家级涉外项目数','筛选范围内立项'),
+            'academic_exchange_growth':foreign_growth,
         },
         'fund_trend': {
             'years': years,
@@ -2972,74 +2707,90 @@ def dept_international(request):
             'foreign': foreign_funds,
         },
         'continents': direction_labels,
-        'continent_data': direction_values,
+        'continent_data': [archive['directions'][k] for k in direction_labels],
         'continent_available': any(direction_values),
         'region_labels': regions,
-        'region_values': region_values,
+        'region_values': [archive['regions'][r] for r in regions],
         'identified_geo': sorted(geo_tokens),
-        'ring_data': ring_data,
+        'ring_data': archive['structure_data'], 'structure_title':archive['structure_title'],
         'radar_labels': direction_labels,
-        'radar_data': radar_values,
-        'wordcloud_data': wordcloud_data,
-        'achievements_table': achievements_table,
+        'radar_data': radar_values, 'direction_record_count':archive['count'],
+        'wordcloud_data': _department_cloud(archive,archive_all),
+        'achievements_table': archive['recent'],
         'projects_table': projects_table,
     })
 
+@department_awards("公共管理系")
 def dept_public(request):
     year_param=request.GET.get('year','all')
+    if year_param != 'all' and (not year_param.isdigit() or not 1900 <= int(year_param) <= 2100):
+        return JsonResponse({'error': '年份参数无效'}, status=400)
     try: dept=Dept.objects.get(dept_name='公共管理系')
     except Dept.DoesNotExist: return JsonResponse({'error':'公共管理系不存在'},status=404)
-    projects=Project.objects.filter(dept=dept); achievements=Achievement.objects.filter(dept=dept); funds=FundDetail.objects.filter(project__dept=dept)
+    projects=business_projects().filter(dept=dept); achievements=Achievement.objects.filter(dept=dept,is_demo=False); funds=business_funds().filter(project__dept=dept)
     scoped_p,scoped_a=_dept_scope(dept,year_param)
+    archive = department_archive(dept, None if year_param == 'all' else int(year_param))
+    archive_all = archive if year_param == 'all' else department_archive(dept)
+    cutoff = None if year_param == 'all' else int(year_param)
+    archive_years = sorted(y for y in archive_all['years'] if y is not None and (cutoff is None or y <= cutoff))[-5:]
 
-    years=list(range(2021,2026))
+    last_year = int(year_param) if year_param != 'all' else (max(archive_years) if archive_years else get_latest_year())
+    years=observed_years(funds,'year',cutoff)
     vertical=[round(float(funds.filter(year=y,project__project_type__in=['国家级','省部级']).aggregate(v=Sum('amount'))['v'] or 0),2) for y in years]
     horizontal=[round(float(funds.filter(year=y,project__project_type='横向').aggregate(v=Sum('amount'))['v'] or 0),2) for y in years]
 
     labels=['数字治理','公共政策','社区与基层治理','应急与风险治理','公共服务与社会保障','政府改革与行政管理']
-    raw=direction_counts(list(scoped_p)+list(scoped_a),labels)
+    raw=[archive['directions'][k] for k in labels]
     achievement_raw=direction_counts(list(scoped_a),labels)
 
     source_map=[('国家级课题','国家级'),('省部级课题','省部级'),('横向课题','横向'),('校级课题','校级')]
     pie=[{'name':name,'value':scoped_p.filter(project_type=typ).count()} for name,typ in source_map]
     pie=[x for x in pie if x['value']>0]
 
-    latest=projects.aggregate(v=Max('start_date__year'))['v']
-    cg=None
-    if latest:
-        cg=_growth(projects.filter(start_date__year=latest,research_direction='社区与基层治理').count(),
-                   projects.filter(start_date__year=latest-1,research_direction='社区与基层治理').count())
+    latest=int(year_param) if year_param != 'all' else projects.aggregate(v=Max('start_date__year'))['v']
+    current_community=_project_direction_count(projects.filter(start_date__year=latest),dept.dept_name,'社区与基层治理') if latest and projects.filter(start_date__year=latest).exists() else None
+    previous_community=_project_direction_count(projects.filter(start_date__year=latest-1),dept.dept_name,'社区与基层治理') if latest and projects.filter(start_date__year=latest-1).exists() else None
+    community_metric=_growth_metric(current_community,previous_community,latest,'社区治理项目立项同比','当年社区治理项目数')
+    if community_metric['unit']!='%' and year_param=='all':
+        community_metric=_metric(_project_direction_count(scoped_p,dept.dept_name,'社区与基层治理'),'社区治理项目收录量','','无有效同比基数，展示全部已收录社区治理项目数。')
 
-    result_years=years
-    journal=[achievements.filter(publish_year=y,achievement_type='期刊论文').count() for y in years]
-    mono=[achievements.filter(publish_year=y,achievement_type='学术著作').count() for y in years]
-    report=[achievements.filter(publish_year=y,achievement_type='研究报告').count() for y in years]
-
+    result_years=archive_years
+    journal=[archive_all['by_year_type'][y,'paper'] for y in result_years]
+    mono=[archive_all['by_year_type'][y,'book']+archive_all['by_year_type'][y,'translation'] for y in result_years]
+    report=[archive_all["by_year_type"][y,"report"]+archive_all["by_year_type"][y,"consultation"] for y in result_years]
     ranked=sorted(zip(labels,raw),key=lambda x:(-x[1],x[0]))
     active=[x for x in ranked if x[1]>0]
     if active:
-        summary=f'当前记录中，{active[0][0]}关联项目/成果最多（{active[0][1]}条）。'
-        weak=f'相对较少的方向为{active[-1][0]}（{active[-1][1]}条）。'
-        suggest='建议结合现有项目和成果结构，继续完善相对薄弱方向的课题与成果布局。'
+        summary=f'当前记录中，{active[0][0]}匹配的收录成果最多（{active[0][1]}条）。'
+        weak=(f'已匹配方向中收录较少的是{active[-1][0]}（{active[-1][1]}条）；不能仅据此评价研究实力。' if len(active)>1 else '当前只识别出一个方向，不能据此判断其他方向的研究实力。')
+        suggest=f'当前 {archive["classified_count"]} / {archive["count"]} 条成果识别到研究方向；未匹配记录不等于该方向没有研究。'
     else:
         summary='当前筛选范围暂无可用于方向分析的记录。'; weak='暂无足够数据识别相对薄弱方向。'; suggest='建议完善项目与成果的研究方向和关键词信息。'
 
-    return JsonResponse({
+    card_funds = funds if year_param == 'all' else funds.filter(year=int(year_param))
+
+    available = sorted(set(observed_years(projects,'start_date__year',limit=None)) | set(observed_years(funds,'year',limit=None)) | {y for y in archive_all['years'] if y is not None}, reverse=True)
+    return JsonResponse({'available_years':DISPLAY_YEARS,'observed_years':available,
       'stat_cards':{
-        'gov_projects':projects.filter(project_type='横向').count(),
-        'horizontal_projects':projects.filter(project_type='横向').count(),
-        'total_fund':round(float(funds.aggregate(v=Sum('amount'))['v'] or 0),2),
-        'core_achievements':achievements.filter(level__in=['CSSCI','核心期刊']).count(),
-        'digital_gov_projects':projects.filter(research_direction='数字治理').count(),
-        'community_growth':cg,
-        'emergency_projects':projects.filter(research_direction='应急与风险治理').count(),
+        'gov_projects':scoped_p.filter(project_type='横向',status__in=['在研','立项']).count(),
+        'horizontal_projects':scoped_p.filter(project_type='横向').count(),
+        'total_fund':round(float(card_funds.aggregate(v=Sum('amount'))['v'] or 0),2),
+        'core_achievements':sum(v for (y,k),v in archive['by_year_type'].items() if k=='paper'),
+        'digital_gov_projects':_project_direction_count(scoped_p,dept.dept_name,'数字治理'),
+        'community_growth':community_metric['value'],
+        'emergency_projects':_project_direction_count(scoped_p,dept.dept_name,'应急与风险治理'),
+      },
+      'stat_card_meta':{
+        'community_growth':community_metric,
+        'core_achievements':_metric(sum(v for (y,k),v in archive['by_year_type'].items() if k=='paper'),'期刊论文收录量','','未有可靠核心期刊分级，不将普通论文当作核心论文'),
+        'gov_projects':_metric(scoped_p.filter(project_type='横向',status__in=['在研','立项']).count(),'范围内在研横向项目','','按立项年份与项目状态筛选'),
       },
       'fund_trend':{'years':years,'vertical':vertical,'horizontal':horizontal},
-      'directions':labels,'dir_counts':achievement_raw,'pie_data':pie,'radar_values':_activity_percent(raw),
-      'wordcloud_data':keyword_cloud(list(scoped_p)+list(scoped_a)),
+      'directions':labels,'dir_counts':[archive['directions'][k] for k in labels],'pie_data':pie,'radar_values':_activity_percent(raw, archive["count"]),'direction_record_count':archive['count'],
+      'wordcloud_data':_department_cloud(archive,archive_all),
       'result_years':result_years,'journal_counts':journal,'monograph_counts':mono,'report_counts':report,
-      'achievements_table':[{'序号':i,'成果名称':a.title,'负责人':a.author.real_name,'成果类型':a.achievement_type,'发布年份':a.publish_year} for i,a in enumerate(scoped_a.select_related('author').order_by('-publish_year','id')[:10],1)],
-      'projects_table':[{'项目名称':x.project_name,'负责人':x.leader.real_name,'项目类型':x.project_type,'进度':f'{x.actual_progress}%','状态':x.status} for x in scoped_p.select_related('leader').filter(Q(project_type='横向')|Q(project_name__icontains='政府'),status__in=['在研','立项'])[:15]],
+      'achievements_table':archive['recent'],
+      'projects_table':[{'项目名称':x.project_name,'负责人':x.leader.real_name,'项目类型':x.project_type,'进度':f'{x.actual_progress}%','状态':x.status} for x in scoped_p.select_related('leader').order_by('-start_date','id')[:15]],
       'analysis':{'summary':summary,'weak':weak,'suggest':suggest},
     })
 
@@ -3047,7 +2798,7 @@ def fund_project_options(request):
     """返回经费登记表可关联的项目选项。"""
     if request.method != 'GET':
         return JsonResponse({'error': '仅支持 GET 请求'}, status=405)
-    projects = Project.objects.select_related('leader').order_by('project_name', 'id')
+    projects = business_projects().select_related('leader').order_by('project_name', 'id')
     data = [{
         'id': item.id,
         'project_no': item.project_no or '',
@@ -3063,7 +2814,7 @@ def fund_details_api(request):
         return JsonResponse({'error': '仅支持 GET 请求'}, status=405)
 
     raw_id = request.GET.get('id', '').strip()
-    queryset = FundDetail.objects.select_related('project', 'project__leader').all()
+    queryset = business_funds().select_related('project', 'project__leader').all()
     if raw_id:
         try:
             record_id = int(raw_id)
@@ -3143,6 +2894,7 @@ def fund_details_api(request):
     })
 
 
+@transaction.atomic
 def fund_save_api(request):
     """新增或编辑经费明细。不修改 FundBudget，不自动生成预算。"""
     if request.method != 'POST':
@@ -3176,15 +2928,28 @@ def fund_save_api(request):
         return JsonResponse({'error': '经费用途不在允许范围内'}, status=400)
 
     try:
-        project = Project.objects.get(pk=project_id)
+        project = business_projects().select_for_update().get(pk=project_id)
     except Project.DoesNotExist:
         return JsonResponse({'error': '关联科研项目不存在，请重新选择'}, status=404)
 
+    if not project.start_date.year <= year <= project.end_date.year:
+        return JsonResponse({'error':'经费年度必须位于项目执行周期内'},status=400)
+    if amount.as_tuple().exponent < -2:
+        return JsonResponse({'error':'经费金额最多保留两位小数'},status=400)
     raw_id = payload.get('id')
+    existing = business_funds().filter(project=project)
+    if raw_id not in (None, ''):
+        try: existing = existing.exclude(pk=int(raw_id))
+        except (TypeError,ValueError): return JsonResponse({'error':'经费明细编号无效'},status=400)
+    if (existing.aggregate(total=Sum('amount'))['total'] or 0)+amount > project.fund_amount:
+        return JsonResponse({'error':'累计支出不得超过项目金额'},status=400)
+    budget = business_budgets().filter(project=project,year=year).aggregate(total=Sum('budget_amount'))['total']
+    if budget is not None and (existing.filter(year=year).aggregate(total=Sum('amount'))['total'] or 0)+amount > budget:
+        return JsonResponse({'error':'累计年度支出超过已登记预算'},status=400)
     if raw_id not in (None, ''):
         try:
             record_id = int(raw_id)
-            record = FundDetail.objects.get(pk=record_id)
+            record = business_funds().get(pk=record_id)
         except (TypeError, ValueError):
             return JsonResponse({'error': '经费明细编号无效'}, status=400)
         except FundDetail.DoesNotExist:
@@ -3203,6 +2968,7 @@ def fund_save_api(request):
             amount=amount,
             source_type=source_type,
             usage_type=usage_type,
+            data_source="manual",
         )
         message = '经费明细登记成功'
 
@@ -3211,14 +2977,22 @@ def fund_save_api(request):
 def index(request):
     return render(request, '首页.html')
 
+@ensure_csrf_cookie
 def project_page(request):
-    return render(request, '科研项目.html')
+    from .models import ProjectAwardArchive
+    awards = ProjectAwardArchive.objects.select_related('teacher__dept').annotate(paper_count=Count('paper_links',distinct=True))
+    known = awards.filter(award_amount__isnull=False)
+    return render(request, '科研项目.html', {'public_awards': awards, 'operational_count': business_projects().count(),
+        'award_amount_known': known.count(), 'award_amount_total': known.aggregate(total=Sum('award_amount'))['total'],
+        'award_teacher_count': awards.exclude(teacher__isnull=True).values('teacher').distinct().count()})
 
+@ensure_csrf_cookie
 def fund_page(request):
     return render(request, '科研经费.html')
 
+@ensure_csrf_cookie
 def achievement_page(request):
-    return render(request, '科研成果.html')
+    return render(request, '科研成果.html', {'maintenance': request.GET.get('mode') == 'maintenance'})
 
 def teacher_analysis_page(request):
     return render(request, '智能分析教师版.html')
@@ -3254,7 +3028,7 @@ def search(request):
         return JsonResponse({'projects': [], 'achievements': [], 'teachers': []})
 
     # 搜索项目（按项目名称、负责人姓名、学科）
-    projects = Project.objects.filter(
+    projects = business_projects().filter(
         Q(project_name__icontains=q) |
         Q(leader__real_name__icontains=q) |
         Q(subject__icontains=q)
@@ -3300,7 +3074,7 @@ def search(request):
 
 def workbench_options(request):
     project_subjects = set(
-        Project.objects.exclude(subject__isnull=True).exclude(subject__exact='')
+        business_projects().exclude(subject__isnull=True).exclude(subject__exact='')
         .values_list('subject', flat=True)
     )
     achievement_subjects = set(
@@ -3312,7 +3086,7 @@ def workbench_options(request):
         .values('id', 'real_name', 'title', 'dept__dept_name')
     )
     return JsonResponse({
-        'years': sorted(get_available_years(), reverse=True),
+        'years': DISPLAY_YEARS,
         'subjects': sorted(project_subjects | achievement_subjects),
         'teachers': teachers,
         'statuses': [{'value': v, 'label': l} for v, l in Project.STATUS_CHOICES],
@@ -3345,8 +3119,14 @@ def workbench_overview(request):
     if status and status not in {value for value, _ in Project.STATUS_CHOICES}:
         return JsonResponse({'error': '项目状态不在允许范围内'}, status=400)
 
-    projects = Project.objects.select_related('leader', 'dept').all()
-    achievements = Achievement.objects.select_related('author', 'dept').all()
+    projects = business_projects().select_related('leader', 'dept').exclude(project_name__icontains='验收测试').exclude(project_name__icontains='保存测试')
+    from .real_research_views import Snapshot
+    snap = Snapshot()
+    ids = {pk for pk, row in snap.records.items()
+           if (not year or row['publish_year']==year)
+           and (not teacher_id or teacher_id in snap.author_ids.get(pk, ()))
+           and snap.matches_text(pk, keyword)
+           and (not subject or snap.matches_text(pk, subject))}
 
     if keyword:
         projects = projects.filter(
@@ -3356,42 +3136,30 @@ def workbench_overview(request):
             Q(subject__icontains=keyword) |
             Q(dept__dept_name__icontains=keyword)
         )
-        achievements = achievements.filter(
-            Q(title__icontains=keyword) |
-            Q(author__real_name__icontains=keyword) |
-            Q(subject__icontains=keyword) |
-            Q(dept__dept_name__icontains=keyword)
-        )
 
     if year:
         projects = projects.filter(start_date__year=year)
-        achievements = achievements.filter(publish_year=year)
     if subject:
         projects = projects.filter(subject=subject)
-        achievements = achievements.filter(subject=subject)
     if teacher_id:
         projects = projects.filter(leader_id=teacher_id)
-        achievements = achievements.filter(author_id=teacher_id)
     if status:
         projects = projects.filter(status=status)
 
     projects = projects.order_by('-start_date', '-id')
-    achievements = achievements.order_by('-publish_year', '-id')
 
-    teacher_ids = set(projects.values_list('leader_id', flat=True)) | set(
-        achievements.values_list('author_id', flat=True)
-    )
+    teacher_ids = set(projects.values_list('leader_id', flat=True)) | set().union(*(snap.author_ids.get(pk,set()) for pk in ids))
     teachers = (
         User.objects.filter(role='teacher', id__in=teacher_ids)
         .select_related('dept')
         .annotate(
-            project_count=Count('projects', distinct=True),
+            project_count=Count('projects', filter=Q(projects__is_demo=False) & ~Q(projects__data_source='legacy_quarantined'), distinct=True),
             achievement_count=Count('achievements', distinct=True),
         )
         .order_by('real_name')
     )
 
-    fund_qs = FundDetail.objects.filter(project__in=projects)
+    fund_qs = business_funds().filter(project__in=projects)
     if year:
         fund_qs = fund_qs.filter(year=year)
     fund_total = fund_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0')
@@ -3406,12 +3174,11 @@ def workbench_overview(request):
         row['end_date'] = row['end_date'].isoformat() if row['end_date'] else None
         row['url'] = f"/project-detail/?id={row['id']}"
 
-    achievement_rows = list(achievements.values(
-        'id', 'title', 'author__real_name', 'dept__dept_name',
-        'achievement_type', 'level', 'publish_year', 'subject'
-    )[:8])
-    for row in achievement_rows:
-        row['url'] = f"/achievement-detail/?id={row['id']}"
+    achievement_rows = []
+    for pk in snap.sorted_ids(ids)[:8]:
+        item = snap.item(pk)
+        achievement_rows.append({'id':pk,'title':item['title'],'author__real_name':item['authors_raw'] or '、'.join(t['name'] for t in item['linked_teachers']),
+            'achievement_type':item['record_type_label'],'publish_year':item['publish_year'],'url':f'/achievement/?record_id={pk}#archive-analytics'})
 
     teacher_rows = [{
         'id': t.id,
@@ -3419,7 +3186,7 @@ def workbench_overview(request):
         'title': t.title,
         'dept': t.dept.dept_name if t.dept else '',
         'project_count': t.project_count,
-        'achievement_count': t.achievement_count,
+        'achievement_count': sum(t.id in tids for tids in snap.author_ids.values()),
         'url': f"/analysis/teacher/?teacher_id={t.id}",
     } for t in teachers[:8]]
 
@@ -3430,7 +3197,7 @@ def workbench_overview(request):
     due_soon_qs = unfinished.filter(end_date__gte=today, end_date__lte=due_soon_end)
     missing_subject_qs = projects.filter(Q(subject__isnull=True) | Q(subject__exact=''))
     existing_warning_qs = (
-        RiskWarning.objects.filter(is_resolved=False, project__in=projects)
+        business_warnings().filter(is_resolved=False, project__in=projects)
         .select_related('project', 'project__leader')
         .order_by('-warning_date', '-id')
     )
@@ -3484,7 +3251,7 @@ def workbench_overview(request):
         },
         'summary': {
             'project_count': projects.count(),
-            'achievement_count': achievements.count(),
+            'achievement_count': len(ids),
             'teacher_count': teachers.count(),
             'fund_total': round(float(fund_total), 2),
         },
@@ -3534,8 +3301,8 @@ def workbench_search_api(request):
     if status and status not in {value for value, _ in Project.STATUS_CHOICES}:
         return JsonResponse({'error': '项目状态不在允许范围内'}, status=400)
 
-    projects = Project.objects.select_related('leader', 'dept').all()
-    achievements = Achievement.objects.select_related('author', 'dept').all()
+    projects = business_projects().select_related('leader', 'dept').exclude(project_name__icontains='验收测试').exclude(project_name__icontains='保存测试')
+    achievements = Achievement.objects.select_related('author', 'dept').filter(is_demo=False).exclude(title__icontains='验收测试').exclude(title__icontains='保存测试')
 
     if keyword:
         projects = projects.filter(
@@ -3574,13 +3341,13 @@ def workbench_search_api(request):
         User.objects.filter(role='teacher', id__in=teacher_ids)
         .select_related('dept')
         .annotate(
-            project_count=Count('projects', distinct=True),
+            project_count=Count('projects', filter=Q(projects__is_demo=False) & ~Q(projects__data_source='legacy_quarantined'), distinct=True),
             achievement_count=Count('achievements', distinct=True),
         )
         .order_by('real_name')
     )
 
-    fund_qs = FundDetail.objects.filter(project__in=projects)
+    fund_qs = business_funds().filter(project__in=projects)
     if year:
         fund_qs = fund_qs.filter(year=year)
     fund_total = fund_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0')
@@ -3637,7 +3404,7 @@ def workbench_search_api(request):
                 'title': item.title or '',
                 'dept': item.dept.dept_name if item.dept else '',
                 'project_count': item.project_count,
-                'achievement_count': item.achievement_count,
+                'achievement_count': teacher_records(item).count(),
                 'url': f'/analysis/teacher/?teacher_id={item.id}',
             })
 
@@ -3686,7 +3453,7 @@ def project_overview_api(request):
 
     try:
         project = (
-            Project.objects
+            business_projects()
             .select_related('leader', 'leader__dept', 'dept')
             .get(pk=project_id)
         )
@@ -3694,19 +3461,19 @@ def project_overview_api(request):
         return JsonResponse({'error': '未找到该项目'}, status=404)
 
     funds = list(
-        FundDetail.objects
+        business_funds()
         .filter(project=project)
         .order_by('year', 'id')
         .values('id', 'year', 'source_type', 'usage_type', 'amount')
     )
     budgets = list(
-        FundBudget.objects
+        business_budgets()
         .filter(project=project)
         .order_by('year', 'id')
         .values('id', 'year', 'budget_amount', 'is_demo', 'data_source')
     )
     warnings = list(
-        RiskWarning.objects
+        business_warnings()
         .filter(project=project)
         .order_by('-warning_date', '-id')
         .values(
@@ -3715,8 +3482,8 @@ def project_overview_api(request):
         )
     )
     cooperations = list(
-        Cooperation.objects
-        .filter(project=project, is_demo=False)
+        business_cooperations()
+        .filter(project=project)
         .order_by('-coop_count', 'id')
         .values('id', 'source', 'target', 'coop_count')
     )
@@ -3808,7 +3575,7 @@ def project_overview_api(request):
             'dept': project.leader.dept.dept_name if project.leader.dept else '',
             'project_count': leader_project_count,
             'achievement_count': leader_achievement_count,
-            'profile_url': f'/analysis/teacher/?teacher_id={project.leader.id}',
+            'profile_url': f'/analysis/teacher/?teacher_id={project.leader.id}' if not showcase_active() else '',
         },
         'fund': {
             'project_fund_amount': round(float(project.fund_amount or 0), 2),
@@ -3847,17 +3614,17 @@ def achievement_overview_page(request):
 # ==================================================
 
 def research_query_options_v2(request):
-    years = sorted(get_available_years(), reverse=True)
+    years = DISPLAY_YEARS
     depts = list(
         Dept.objects.values_list('dept_name', flat=True)
         .distinct().order_by('dept_name')
     )
     subjects = sorted(set(
-        list(Project.objects.exclude(subject__isnull=True).exclude(subject='').values_list('subject', flat=True))
+        list(business_projects().exclude(subject__isnull=True).exclude(subject='').values_list('subject', flat=True))
         + list(Achievement.objects.exclude(subject__isnull=True).exclude(subject='').values_list('subject', flat=True))
     ))
     teachers = list(
-        User.objects.filter(role='teacher')
+        User.objects.filter(Q(role='teacher') | Q(pk__in=business_projects().values('leader_id')))
         .select_related('dept')
         .order_by('dept__dept_name', 'real_name')
         .values('id', 'real_name', 'title', 'dept__dept_name')
@@ -3917,8 +3684,8 @@ def research_query_search_v2(request):
     if international not in {'', 'true', 'false'}:
         return JsonResponse({'error': '国际发表筛选值无效'}, status=400)
 
-    projects = Project.objects.select_related('leader', 'dept').all()
-    achievements = Achievement.objects.select_related('author', 'dept').all()
+    projects = business_projects().select_related('leader', 'dept').exclude(project_name__icontains='验收测试').exclude(project_name__icontains='保存测试')
+    achievements = Achievement.objects.select_related('author', 'dept').filter(is_demo=False).exclude(title__icontains='验收测试').exclude(title__icontains='保存测试')
 
     # 通用条件
     if keyword:
@@ -3954,10 +3721,11 @@ def research_query_search_v2(request):
         projects = projects.filter(status=status)
     if project_type:
         projects = projects.filter(project_type=project_type)
-    if fund_source:
-        projects = projects.filter(funds__source_type=fund_source)
-    if fund_year:
-        projects = projects.filter(funds__year=fund_year)
+    if fund_source or fund_year:
+        selected_funds=business_funds()
+        if fund_source: selected_funds=selected_funds.filter(source_type=fund_source)
+        if fund_year: selected_funds=selected_funds.filter(year=fund_year)
+        projects=projects.filter(pk__in=selected_funds.values('project_id'))
 
     # 成果专属条件
     if achievement_type:
@@ -3981,20 +3749,29 @@ def research_query_search_v2(request):
         User.objects.filter(role='teacher', id__in=related_teacher_ids)
         .select_related('dept')
         .annotate(
-            project_count=Count('projects', distinct=True),
+            project_count=Count('projects', filter=Q(projects__is_demo=False) & ~Q(projects__data_source='legacy_quarantined'), distinct=True),
             achievement_count=Count('achievements', distinct=True),
         )
         .order_by('dept__dept_name', 'real_name', 'id')
     )
 
+    if result_type == 'teacher':
+        teachers = User.objects.filter(role='teacher').select_related('dept').order_by('dept__dept_name','real_name','id')
+        if keyword:
+            teachers = teachers.filter(Q(real_name__icontains=keyword)|Q(employee_no__icontains=keyword)|Q(title__icontains=keyword)|Q(dept__dept_name__icontains=keyword))
+        if dept:
+            teachers = teachers.filter(dept__dept_name=dept)
+        teachers = teachers.annotate(project_count=Count('projects',filter=Q(projects__is_demo=False) & ~Q(projects__data_source='legacy_quarantined'),distinct=True),achievement_count=Count('achievements',distinct=True))
     # 当用户明确指定教师时，结果只保留该教师。
     if teacher_id:
         teachers = teachers.filter(id=teacher_id)
 
     # 关联经费基于当前项目集合；如指定经费年份，则按该年份汇总。
-    fund_qs = FundDetail.objects.filter(project__in=projects)
+    fund_qs = business_funds().filter(project__in=projects)
     if fund_year:
         fund_qs = fund_qs.filter(year=fund_year)
+    if fund_source:
+        fund_qs = fund_qs.filter(source_type=fund_source)
     fund_total = fund_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
     counts = {
@@ -4050,7 +3827,7 @@ def research_query_search_v2(request):
                 'title': item.title or '',
                 'dept': item.dept.dept_name if item.dept else '',
                 'project_count': item.project_count,
-                'achievement_count': item.achievement_count,
+                'achievement_count': teacher_records(item).count(),
                 'url': f'/analysis/teacher/?teacher_id={item.id}',
             })
 
@@ -4074,6 +3851,7 @@ def research_query_search_v2(request):
             'project_count': counts['project'],
             'achievement_count': counts['achievement'],
             'teacher_count': counts['teacher'],
+            'project_leader_count': projects.order_by().values('leader_id').distinct().count(),
             'fund_total': round(float(fund_total), 2),
         },
         'counts': counts,
@@ -4085,3 +3863,124 @@ def research_query_search_v2(request):
         },
         'rows': rows,
     })
+
+
+# 主门户科研整合只读 API；内部 is_demo/data_source 不对业务前端输出。
+from django.views.decorators.http import require_GET
+
+
+def _platform_teacher_payload(teacher):
+    metrics = teacher_research_metrics(teacher)
+    return {
+        "employee_no": teacher.employee_no or "",
+        "name": teacher.real_name,
+        "department": teacher.dept.dept_name if teacher.dept else "未分配",
+        "title": teacher.title or "",
+        "project_count": metrics["project_count"],
+        "ongoing_projects": metrics["ongoing_projects"],
+        "achievement_count": teacher_records(teacher).count(),
+        "total_citation": metrics["total_citation"],
+        "h_index": metrics["h_index"],
+        "fund_total": metrics["fund_total"],
+        "cooperation_count": coauthor_graph(teacher.pk)["total"],
+    }
+
+
+@require_GET
+def platform_teacher_directory(request):
+    query = request.GET.get("q", "").strip()
+    employee_no = request.GET.get("employee_no", "").strip()
+    qs = User.objects.filter(role="teacher").select_related("dept")
+    if employee_no:
+        qs = qs.filter(employee_no=employee_no)
+    if query:
+        qs = qs.filter(Q(real_name__icontains=query) | Q(employee_no__icontains=query)
+                       | Q(title__icontains=query) | Q(dept__dept_name__icontains=query))
+    teachers = qs.order_by("dept__dept_name", "real_name", "id")[:200]
+    items = [_platform_teacher_payload(t) for t in teachers]
+    return JsonResponse({"items": items, "total": len(items)})
+
+
+@require_GET
+def platform_teacher_summary(request, employee_no):
+    try:
+        teacher = User.objects.select_related("dept").get(role="teacher", employee_no=employee_no.strip())
+    except User.DoesNotExist:
+        return JsonResponse({"error": "未找到对应教师"}, status=404)
+    except User.MultipleObjectsReturned:
+        return JsonResponse({"error": "教师工号重复，请先核查映射"}, status=409)
+    return JsonResponse(_platform_teacher_payload(teacher))
+
+
+@require_GET
+def platform_search(request):
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("type", "all").strip()
+    if kind not in {"all", "teacher", "project", "achievement"}:
+        return JsonResponse({"error": "type 参数无效"}, status=400)
+    if not query:
+        return JsonResponse({"items": [], "total": 0})
+    items = []
+    if kind in ("all", "teacher"):
+        for t in User.objects.filter(role="teacher").filter(
+            Q(real_name__icontains=query) | Q(employee_no__icontains=query)
+        ).select_related("dept").order_by("real_name")[:20]:
+            items.append({"id": f"teacher-{t.id}", "type": "teacher", "title": t.real_name,
+                          "subtitle": t.dept.dept_name if t.dept else "",
+                          "employee_no": t.employee_no or "", "source": "research",
+                          "detail_url": f"/analysis/teacher/?teacher_id={t.id}"})
+    if kind in ("all", "project"):
+        for p in business_projects().select_related("leader", "dept").filter(
+            Q(project_name__icontains=query) | Q(project_no__icontains=query)
+            | Q(leader__real_name__icontains=query) | Q(leader__employee_no__icontains=query)
+        ).order_by("-start_date", "-id")[:20]:
+            items.append({"id": f"project-{p.id}", "type": "project", "title": p.project_name,
+                          "subtitle": p.project_no or "", "employee_no": p.leader.employee_no or "",
+                          "source": "research", "detail_url": f"/project-detail/?id={p.id}"})
+        # Publicly announced projects are searchable even before a verified business record is available.
+        from .models import ProjectAwardArchive
+        awards=ProjectAwardArchive.objects.exclude(project__in=formal_projects()).filter(
+            Q(title__icontains=query)|Q(official_no__icontains=query)|Q(leader_name__icontains=query)
+            |Q(teacher__employee_no__icontains=query)).select_related('teacher').order_by('-announcement_year','id')[:20]
+        for a in awards:
+            items.append({"id":f"project-award-{a.pk}","type":"project","title":a.title,
+                          "subtitle":a.official_no or a.category,"employee_no":a.teacher.employee_no or "" if a.teacher_id else "",
+                          "source":"research","detail_url":f"/project/#award-{a.pk}"})
+    if kind in ("all", "achievement"):
+        from .real_research_views import Snapshot
+        snap=Snapshot()
+        for pk in snap.sorted_ids(pk for pk in snap.records if snap.matches_text(pk,query))[:20]:
+            item=snap.item(pk)
+            items.append({"id": f"achievement-{pk}", "type":"achievement","title":item["title"],
+                          "subtitle":item["record_type_label"],"employee_no":"","source":"research",
+                          "detail_url":f"/achievement/?record_id={pk}#archive-analytics"})
+    items = items[:50]
+    return JsonResponse({"items": items, "total": len(items)})
+
+
+@require_GET
+def platform_warnings(request):
+    today = date.today()
+    qs = business_projects().filter(status__in=["在研", "立项"]).select_related("leader").order_by("end_date", "project_name")
+    items = []
+    for project in qs:
+        risk = _get_project_risk_info(project, today)
+        if risk is None:
+            continue
+        items.append({
+            "id": f"research-project-{project.id}", "type": "project_risk",
+            "title": "科研项目风险预警", "object_id": project.id,
+            "object_name": project.project_name,
+            "employee_no": project.leader.employee_no or "",
+            "severity": {"高": "high", "中": "medium", "低": "low"}.get(risk["risk_level"], "medium"),
+            "status": "pending", "summary": risk["risk_reason"],
+            "suggestion": risk["suggestion"], "end_date": risk["end_date"],
+            "days_remaining": risk["days_remaining"],
+            "detail_url": f"/project-detail/?id={project.id}",
+        })
+    items.sort(key=lambda x: (0 if x["severity"] == "high" else 1,
+                              x["days_remaining"] if x["days_remaining"] is not None else 999999))
+    return JsonResponse({"items": items, "total": len(items),
+                         "high_risk_count": sum(x["severity"] == "high" for x in items),
+                         "medium_risk_count": sum(x["severity"] == "medium" for x in items),
+                         "check_date": today.isoformat()})

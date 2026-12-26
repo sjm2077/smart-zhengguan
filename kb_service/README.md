@@ -14,7 +14,7 @@
 | 制度条款 | 研究生奖学金评审办法有哪些规定？学籍管理规定？ | `kb_search`（制度文件 7 份） |
 | 论文成果 | 谁研究地方政府信任？ | `kb_search`（官网论文题录 395 + CNKI 题录） |
 | 平台自述 | 我们平台的大屏是怎么做的？ | `kb_search`（项目汇报文档，仅问平台类问题时参与） |
-| 无关问题（负向） | 火星殖民的氧气循环方案？ | 直接回答"知识库没有检索到"，**不编造** |
+| 未收录问题 | 火星殖民的氧气循环方案？ | 有模型时提供明确标注的通用辅助回答；无模型时说明没有检索到，学院事实不编造 |
 
 ## 2. 数据来源与可信级别
 
@@ -68,7 +68,7 @@ kb_service/
 | GET | `/health` | 索引状态、分块数、大模型模式 |
 | GET | `/stats` | 知识库构成（按类型）、官方口径数字、数据覆盖（`corpus`/`achievement`）、来源清单 |
 | GET | `/search?q=&topk=&type=` | 检索，`type` 可选 `notice/policy/achievement/faculty/paper/profile` |
-| POST | `/ask` `{"question": "..."}` | 智能体问答，返回 `answer / citations / tools_used / mode` |
+| POST | `/ask` `{"question": "...", "attachments": [...]}` | 普通文字本地命中直接返回摘录；未命中或有附件时调用模型，返回 `answer / citations / tools_used / mode` |
 | GET | `/faculty?name=&dept=&title=` | 官网教师名录过滤（含研究方向） |
 | GET | `/notices?q=&limit=` | 官网通知公告 |
 | POST | `/rebuild` | 重建索引（爬虫更新后调用） |
@@ -78,11 +78,29 @@ kb_service/
 三种模式，优先级从上到下：
 
 1. `kb_service/.env` 里配 `KB_LLM_API_KEY` + `KB_LLM_BASE_URL`（OpenAI 兼容接口）→ 直连生成；
-2. **默认**：`KB_LLM_PROXY=http://127.0.0.1:8000/api/v1/chat-proxy/` → 复用研究生系统已有的后端代理，
-   Key 只在那个服务的 `.env` 里，不落到本服务、更不落到前端（主门户 AI 助手走的也是这条路）；
-3. 两者都不可用 → **纯检索模式**：只返回原文摘录 + 引用，界面明确标注"未配置大模型 Key"。
+2. 如果没有 `KB_LLM_*`，知识库会兼容读取已有后端 `.env` 中的 `PREDICTION_LLM_API_KEY`、
+   `PREDICTION_LLM_BASE_URL`、`PREDICTION_LLM_MODEL`，仍只在服务端使用，不会进入前端；
+3. **默认代理**：`KB_LLM_PROXY=http://127.0.0.1:8000/api/v1/chat-proxy/` → 复用研究生系统已有的后端代理；
+4. 上述配置都不可用 → **纯检索模式**：只返回原文摘录 + 引用，界面明确标注未配置大模型 Key。
 
-> Key 只允许放 `kb_service/.env` 或系统环境变量，**不要写进前端**。
+> Key 只允许放服务端 `.env`（知识库或已有后端）或系统环境变量，**不要写进前端**。
+
+问答页支持拖入 `txt/md/csv/json/pdf/docx/png/jpg/jpeg/webp` 自动发送，也保留回形针选择附件后手动发送的入口，以及引用的原文链接。最多 5 个附件，每个不超过 8 MB；超限、格式不支持或读取失败会显示提示。
+
+普通文字问题本地命中时，直接返回完整的命中分块及编号引用，不调用模型。未命中时才调用已配置模型，并标注辅助回答不作为学院官方依据；图片和文档分析也走模型。图片需要直连模型支持视觉输入，纯文本代理无法识图时会明确提示。
+
+文件只在当前请求内处理，不自动写入知识库索引。浏览器历史保存问题、回复和附件名称，不保存附件二进制；刷新页面后若需重发失败附件，必须重新选择文件。浏览器存储不可用不会阻断发送。
+
+PDF 文本提取可选安装 `pypdf`（在启动知识库服务的 Python 环境运行 `python -m pip install pypdf`）；缺少解析库、损坏或扫描 PDF 无法抽取时会明确提示，不把 PDF 二进制当正文。扫描 PDF 可改为上传图片交给视觉模型。
+
+路由和附件交互回归（不调用外部模型）：
+
+```powershell
+python -m unittest discover -s kb_service -p test_agent_routing.py -v
+node --test scripts/test_knowledge_composer.mjs
+python kb_service/selftest.py
+npm run build
+```
 
 ## 7. 检索是怎么做的（为什么不用向量库）
 

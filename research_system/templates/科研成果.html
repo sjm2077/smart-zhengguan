@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -462,6 +462,7 @@
     <script src="/static/js/research-chart-theme-v2.js?v=20261122-v2"></script>
     <link rel="stylesheet" href="/static/css/research-final-polish-v4.css?v=20261123-v4">
     <link rel="stylesheet" href="/static/css/research-ui-cleanup-v1.css?v=20261123-clean2">
+<style>[hidden]{display:none!important}</style><link rel="stylesheet" href="/static/css/research-shell-v1.css?v=2">
 </head>
 <body>
 
@@ -484,56 +485,44 @@
     </div>
 
     <div class="container">
-        <div class="sidebar">
-    <div class="menu-item" onclick="location.href='/'">
-        <i class="fa fa-dashboard"></i> 科研总览
-    </div>
-            <div class="menu-item" onclick="location.href='/research-query/'">
-                <i class="fa fa-search"></i> 综合查询
-            </div>
-
-    <div class="menu-item" onclick="location.href='/project/'">
-        <i class="fa fa-folder-open"></i> 科研项目
-    </div>
-    <div class="menu-item" onclick="location.href='/fund/'">
-        <i class="fa fa-money"></i> 科研经费
-    </div>
-    <div class="menu-item" onclick="location.href='/achievement/'">
-        <i class="fa fa-trophy"></i> 科研成果
-    </div>
-    <div class="menu-item" onclick="goToSmartAnalysis()">
-        <i class="fa fa-lightbulb-o"></i> 智能分析
-    </div>
-
-    <!-- 子学科菜单 -->
-    <div class="menu-item" onclick="toggleSubmenu(this)">
-        <i class="fa fa-book"></i> 学科分析
-        <i class="fa fa-angle-down" style="margin-left:auto;"></i>
-    </div>
-    <div class="submenu">
-        <div class="menu-item" onclick="location.href='/dept/science/'">
-            <i class="fa fa-angle-right"></i> 科学社会主义系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/political/'">
-            <i class="fa fa-angle-right"></i> 政治学系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/international/'">
-            <i class="fa fa-angle-right"></i> 国际政治系
-        </div>
-        <div class="menu-item" onclick="location.href='/dept/public/'">
-            <i class="fa fa-angle-right"></i> 公共管理系
-        </div>
-    </div>
-</div>
+        {% include "includes/research_sidebar.html" %}
 
         <div class="content">
             <div class="page-title">
                 <i class="fa fa-trophy" style="color:#409EFF"></i> 科研成果管理
             </div>
 
-            <div class="card achievement-management-card">
+            {% if not maintenance %}
+<section id="archive-analytics" class="card">
+<div class="card-title"><i class="fa fa-bar-chart"></i> 科研成果统计</div>
+<div class="archive-stat-grid" id="archiveStats"></div>
+<details style="margin:16px 0;padding:14px 18px;background:#f7f9fc;border:1px solid #e2e9f2;border-radius:8px">
+<summary style="cursor:pointer;color:#183b69;font-weight:600">学院公开成果年度统计</summary>
+<p>2025年度：高水平论文 132 篇（CSSCI 99 篇、国际索引 33 篇），著作 10 部，省级社科优秀成果奖 8 项，智库研究优秀成果 3 项。</p>
+<p>2025年亚太研究所课题结项：资政报告 4 篇、研究报告 1 篇。</p>
+<p><a href="https://pspa.sdu.edu.cn/info/1081/18030.htm" target="_blank" rel="noopener">年度公告</a> · <a href="https://pspa.sdu.edu.cn/info/1081/17921.htm" target="_blank" rel="noopener">课题结项公告</a>。</p>
+</details>
+<div class="archive-chart-grid">
+<div><h4>年度收录成果（2020—2026）</h4><div id="archiveAnnual" style="height:300px"></div></div>
+<div><h4>成果类型占比</h4><div id="archiveType" style="height:300px"></div></div>
+</div>
+<div class="card-title"><i class="fa fa-database"></i> 科研成果台账 <a href="?mode=maintenance" style="margin-left:auto;font-size:13px;font-weight:normal;color:#53657b">历史台账维护</a></div>
+<form id="archiveSearchForm" class="archive-controls">
+<input id="archiveQuery" placeholder="成果名称、作者、关键词" aria-label="成果检索">
+<select id="archiveYear" aria-label="年份"><option value="">全部年份</option></select>
+<select id="archiveKind" aria-label="类型"><option value="">全部类型</option></select>
+<select id="archiveDept" aria-label="所属系别"><option value="">全部系别</option></select>
+<button type="submit">查询</button><button type="button" id="archiveReset">重置</button><button type="button" id="archiveExport"><i class="fa fa-download"></i> 导出 CSV</button>
+</form>
+<div style="overflow-x:auto"><table class="archive-table"><thead><tr><th style="width:42%">成果名称</th><th style="width:20%">作者</th><th style="width:17%">所属系别</th><th>类型</th><th>年份</th></tr></thead><tbody id="archiveRecent"></tbody></table></div>
+<div class="archive-controls"><button type="button" id="archivePrev">上一页</button><span id="archivePage"></span><button type="button" id="archiveNext">下一页</button></div>
+<dialog id="archiveDetail" class="archive-detail"><div class="card-title">成果详情<button type="button" id="archiveClose" style="margin-left:auto">关闭</button></div><h3 id="archiveDetailTitle"></h3><div id="archiveDetailBody"></div></dialog>
+
+</section>
+{% else %}
+<div class="card achievement-management-card">
                 <div class="card-title">
-                    <i class="fa fa-database"></i> 成果台账
+                    <i class="fa fa-database"></i> 历史台账维护 <a href="?" style="font-size:13px;margin-left:12px;font-weight:normal;color:#53657b">返回科研成果</a>
                     <span id="achievementTotalBadge" style="margin-left:auto;color:#6b7f99;font-size:13px;font-weight:normal;">正在加载成果记录…</span>
                 </div>
                 <div class="achievement-toolbar">
@@ -581,10 +570,11 @@
             </div>
 
 
-            <div class="card">
-                <div class="card-title"><i class="fa fa-bar-chart"></i> 近年学科成果数量统计</div>
+            {% endif %}
+            {% if not maintenance %}<div class="card">
+                <div class="card-title"><i class="fa fa-bar-chart"></i> 近年各系科研成果数量</div>
                 <div id="resultBarChart" class="chart-full"></div>
-            </div>
+            </div>{% endif %}
 
             </div>
     </div>
@@ -597,6 +587,7 @@
                 <button type="button" class="achievement-modal-close" id="btnCloseAchievementModal" aria-label="关闭">×</button>
             </div>
             <form id="achievementForm">
+                {% csrf_token %}
                 <input type="hidden" id="achievementRecordId">
                 <div class="achievement-form-grid">
                     <label class="span-2">成果名称（必填）
@@ -738,16 +729,11 @@
         }
 
         function refreshBarChart() {
-            const years = ((achievementOptions && achievementOptions.years) || [])
-                .slice(0, 3).map(Number).sort((a, b) => a - b);
-            if (!years.length) {
-                showChartMessage(resultBarChart, '暂无成果数据');
-                return;
-            }
-            fetch(`/api/achievement/bar?years=${years.join(',')}`)
+            if (!resultBarChart) return;
+            fetch('/api/achievement/bar')
                 .then(res => res.json())
                 .then(data => {
-                    const legendYears = (data.years || years).map(String);
+                    const legendYears = (data.years || []).map(String);
                     if (!data.series || !data.series.length) {
                         showChartMessage(resultBarChart, '暂无成果数据');
                         return;
@@ -842,7 +828,7 @@
             try {
                 payload = await response.json();
             } catch (error) {
-                throw new Error('服务器返回的数据不是有效 JSON');
+                throw new Error(response.status === 403 ? '请求验证失败，请刷新页面后重试' : '保存请求失败（HTTP ' + response.status + '）');
             }
             if (!response.ok) throw new Error(payload.error || `请求失败（HTTP ${response.status}）`);
             return payload;
@@ -1030,7 +1016,7 @@
 
         async function openAchievementModal(mode, id = null) {
             if ((mode === 'create' || mode === 'edit') && currentRole !== 'admin') {
-                alert('当前演示身份仅允许查看成果；请切换管理员身份进行登记或编辑。');
+                alert('当前身份仅允许查看成果；请切换管理员身份进行登记或编辑。');
                 return;
             }
             try {
@@ -1133,7 +1119,7 @@
             });
             document.getElementById('achievementForm').addEventListener('submit', async event => {
                 event.preventDefault();
-                if (currentRole !== 'admin') { alert('当前演示身份无权登记或编辑成果。'); return; }
+                if (currentRole !== 'admin') { alert('当前身份无权登记或编辑成果。'); return; }
                 const recordId = document.getElementById('achievementRecordId').value;
                 const payload = {
                     title: document.getElementById('achievementTitleInput').value.trim(),
@@ -1152,7 +1138,7 @@
                 try {
                     const result = await achievementFetchJson('/api/achievement/save', {
                         method: recordId ? 'PUT' : 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('#achievementForm input[name=csrfmiddlewaretoken]').value },
                         body: JSON.stringify(payload),
                     });
                     closeAchievementModal();
@@ -1175,7 +1161,12 @@
             document.getElementById('btnTeacher').style.background = currentRole === 'teacher' ? '#409EFF' : '#666';
             setActiveMenu();
 
-            resultBarChart = echarts.init(document.getElementById('resultBarChart'));
+            if (document.getElementById('resultBarChart')) {
+                resultBarChart = echarts.init(document.getElementById('resultBarChart'));
+                refreshBarChart();
+                window.addEventListener('resize', () => resultBarChart.resize());
+                return;
+            }
 
             initializeAchievementManagement();
             try {
@@ -1186,15 +1177,12 @@
                 document.getElementById('achievementTotalBadge').textContent = '初始化失败';
                 console.error('成果管理初始化失败', error);
             }
-            refreshBarChart();
 
-            window.addEventListener('resize', () => {
-                resultBarChart.resize();
-            });
         };
     </script>
 <script src="/static/js/search.js"></script>
     <script src="/static/js/research-ui-cleanup-v1.js?v=20261123-clean2"></script>
+<script src="/static/js/research-dept-viz-v2.js?v=4"></script><script src="/static/js/research-archive-inline-v1.js?v=4"></script><script src="/static/js/research-shell-v1.js?v=3"></script>
 </body>
 </html>
 

@@ -17,29 +17,57 @@
 
   function wordCloud(chart,data,message){
     if(!Array.isArray(data) || !data.length){ empty(chart,message || '当前筛选范围暂无可提取研究主题'); return; }
-    const max=Math.max(...data.map(x=>Number(x.value)||0),1);
-    const min=Math.min(...data.map(x=>Number(x.value)||0),max);
+    const historical=data.some(x=>x.scope==='historical');
+    const max=Math.max(...data.filter(x=>x.scope!=='historical').map(x=>Number(x.value)||0),1);
     const normalized=data.map((x,i)=>({
       name:x.name,
-      value:Number(x.value)||0,
-      textStyle:{color:palette[i%palette.length]}
+      value: x.scope==='historical' ? 1 : Math.max(2,2+Math.round(8*(Number(x.value)||0)/max)),
+      recordCount:Number(x.value)||0, scope:x.scope,
+      textStyle:{color:x.scope==='historical'?'#91a2b9':palette[i%palette.length]}
     }));
+    const sparse=normalized.length<14;
+    const dom=chart.getDom();
+    if(dom && dom.id==='wordCloudChart') {
+      dom.style.height=sparse?'300px':'400px';
+      dom.style.minHeight=sparse?'300px':'400px';
+      chart.resize();
+    }
     chart.clear();
     chart.setOption({
-      tooltip:{show:true,formatter:p=>`${p.name}：${p.value}`},
+      title: historical?{subtext:'彩色：当前筛选范围   ·   灰蓝：历年档案主题参考',left:'center',top:0,subtextStyle:{fontSize:12,color:'#65758b'}}:undefined,
+      tooltip:{show:true,formatter:p=>String(p.name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'：'+p.data.recordCount+' 条'+(p.data.scope==='historical'?'（历年档案）':'（当前范围）')},
       series:[{
-        type:'wordCloud',
-        shape:'circle',
-        gridSize:10,
-        sizeRange:[18, Math.max(34, Math.min(58, 24 + normalized.length*1.2))],
-        rotationRange:[-18,18],
-        rotationStep:18,
-        width:'92%', height:'88%',
-        left:'center', top:'center',
-        drawOutOfBound:false,
-        data:normalized
+        type:'wordCloud',shape:'circle',gridSize:6,
+        sizeRange:[16,sparse?42:58],
+        rotationRange:[-15,15],rotationStep:15,
+        width:'96%',height:historical?'79%':'92%',
+        left:'center',top:historical?'12%':'center',drawOutOfBound:false,data:normalized
       }]
     },true);
+  }
+
+  // Every card uses the same finite-number formatter and backend-defined semantics.
+  function statCard(id,data,key,unit=''){
+    const el=document.getElementById(id);
+    if(!el)return;
+    const meta=(data.stat_card_meta||{})[key];
+    const raw=meta?meta.value:data.stat_cards[key];
+    const valid=raw!==null && raw!==undefined && Number.isFinite(Number(raw));
+    const value=valid?Number(raw):0;
+    const suffix=meta?meta.unit:unit;
+    el.textContent=(meta?.signed&&value>0?'+':'')+value.toLocaleString('zh-CN',{maximumFractionDigits:2})+suffix;
+    const card=el.closest('.stat-card');
+    if(card){
+      const label=card.querySelector('.label');
+      if(label){if(!label.dataset.originalLabel)label.dataset.originalLabel=label.textContent;label.textContent=meta?meta.label:label.dataset.originalLabel;}
+      card.title=meta?.detail || (valid?'当前筛选范围内已收录统计':'当前范围暂无已收录记录');
+      card.setAttribute('aria-label',(label?.textContent||'')+' '+el.textContent+' '+card.title);
+      // Display the qualification, rather than hide it in hover-only content.
+      let note=card.querySelector('.stat-basis-note');
+      if(!note){note=document.createElement('span');note.className='stat-basis-note';note.style.cssText='display:block;font-size:11px;color:#718096;line-height:1.35;margin-top:4px;max-width:220px';(label||el).appendChild(note);}
+      note.textContent=meta?.detail && /不计算增速|没有有效分母|无有效同比基数/.test(meta.detail)?'按收录数量展示':meta?.detail && /年龄资料|未有可靠/.test(meta.detail)?'按科研档案统计':'';
+      note.style.display=note.textContent?'block':'none';
+    }
   }
 
   function bar(chart,categories,values,opts){
@@ -60,67 +88,33 @@
     chart.clear();
     chart.setOption({
       tooltip:{trigger:'item',formatter:'{b}<br>{c}（{d}%）'},
-      legend:{bottom:4,left:'center'},
-      series:[{type:'pie',radius:['38%','66%'],center:['50%','44%'],avoidLabelOverlap:true,data:data,label:{formatter:'{b}\\n{c}'},itemStyle:{borderColor:'#fff',borderWidth:2}}]
+      color:palette,
+      legend:{bottom:4,left:'center',type:'scroll',textStyle:{fontSize:12},formatter:name=>{const v=data.find(x=>x.name===name);return name+' '+(v?v.value:0)}},
+      series:[{type:'pie',radius:['38%','66%'],center:['50%','44%'],avoidLabelOverlap:true,data:data,label:{show:false},labelLine:{show:false},itemStyle:{borderColor:'#fff',borderWidth:2}}]
     },true);
   }
 
-  function radar(chart,indicators,values,message){
-    if(!hasPositive(values)){ empty(chart,message || '当前筛选范围暂无研究方向数据'); return; }
+  function radar(chart,indicators,values,message,total){
     chart.clear();
+    const max=100;
     chart.setOption({
-      tooltip:{},
-      radar:{indicator:indicators.map(n=>({name:n,max:100})),radius:'62%',splitNumber:4,axisName:{color:'#475569'}},
-      series:[{type:'radar',data:[{value:values,name:'相对活跃度'}],symbolSize:6,areaStyle:{opacity:.18}}]
+      title:{text:'成果覆盖率 · '+(Number.isInteger(total)?total+' 条成果（方向可多选）':''),left:'center',textStyle:{fontSize:12,color:'#66758a',fontWeight:'normal'}},
+      tooltip:{trigger:'axis',valueFormatter:v=>v+'%'},
+      grid:{left:16,right:52,top:50,bottom:30,containLabel:true},
+      xAxis:{type:'value',min:0,max:max,axisLabel:{formatter:'{value}%'}},
+      yAxis:{type:'category',data:indicators,inverse:true,axisLabel:{fontSize:13,color:'#475569',interval:0}},
+      series:[{type:'bar',data:values,barMaxWidth:26,showBackground:true,backgroundStyle:{color:'#edf2f8'},itemStyle:{color:palette[0],borderRadius:[0,5,5,0]},label:{show:true,position:'right',formatter:'{c}%'}}]
     },true);
   }
 
 
   function barWithFrame(chart,categories,values,opts){
-    opts=opts||{};
-    if(hasPositive(values)){ bar(chart,categories,values,opts); return; }
-    chart.clear();
-    const labels=Array.isArray(categories)?categories:[];
-    const horizontal=!!opts.horizontal;
-    chart.setOption({
-      animation:false,
-      grid:{left:horizontal?125:54,right:34,top:30,bottom:horizontal?28:55,containLabel:true},
-      xAxis:horizontal
-        ? {type:'value',min:0,max:5,axisLabel:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:'#edf1f6',type:'dashed'}}}
-        : {type:'category',data:labels,axisLabel:{color:'#8793a5',interval:0,rotate:labels.length>5?18:0},axisLine:{lineStyle:{color:'#dfe5ee'}}},
-      yAxis:horizontal
-        ? {type:'category',data:labels,axisLabel:{color:'#8793a5',interval:0},axisLine:{show:false}}
-        : {type:'value',min:0,max:5,axisLabel:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:'#edf1f6',type:'dashed'}}},
-      series:[],
-      graphic:[
-        {type:'text',left:'center',top:'43%',style:{text:'图表结构已就绪',fill:'#64748b',fontSize:17,fontWeight:600}},
-        {type:'text',left:'center',top:'53%',style:{text:'真实统计数据待补充',fill:'#9aa5b5',fontSize:13}}
-      ]
-    },true);
+    bar(chart,categories,values,opts);
   }
 
-  function radarWithFrame(chart,indicators,values,message){
-    if(hasPositive(values)){ radar(chart,indicators,values,message); return; }
-    const names=Array.isArray(indicators)?indicators:[];
-    chart.clear();
-    chart.setOption({
-      animation:false,
-      radar:{
-        indicator:names.map(n=>({name:n,max:100})),
-        radius:'62%',
-        splitNumber:4,
-        axisName:{color:'#718096',fontSize:12},
-        axisLine:{lineStyle:{color:'#dfe6ef'}},
-        splitLine:{lineStyle:{color:'#e8edf4'}},
-        splitArea:{areaStyle:{color:['rgba(64,158,255,.025)','rgba(64,158,255,.055)']}}
-      },
-      series:[],
-      graphic:[
-        {type:'text',left:'center',top:'43%',style:{text:'活跃度评价模型已就绪',fill:'#64748b',fontSize:17,fontWeight:600}},
-        {type:'text',left:'center',top:'51%',style:{text:'待补充研究方向标注后生成真实评价',fill:'#9aa5b5',fontSize:13}}
-      ]
-    },true);
+  function radarWithFrame(chart,indicators,values,message,total){
+    radar(chart,indicators,values,message,total);
   }
 
-  window.ResearchDeptViz={empty,wordCloud,bar,pie,radar,barWithFrame,radarWithFrame,hasPositive};
+  window.ResearchDeptViz={statCard,empty,wordCloud,bar,pie,radar,barWithFrame,radarWithFrame,hasPositive};
 })();

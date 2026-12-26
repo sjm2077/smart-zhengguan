@@ -1,8 +1,9 @@
-﻿from decimal import Decimal
+from decimal import Decimal
 
 from django.db.models import Sum
 
 from .models import Project, FundDetail, Achievement, TeacherScore, Cooperation
+from .project_scope import business_projects, business_funds, business_cooperations, public_awards_for
 
 
 def teacher_real_score_rows(teacher):
@@ -21,12 +22,12 @@ def teacher_real_years(teacher):
         if y is not None
     )
     years.update(
-        int(y) for y in Project.objects.filter(leader=teacher)
+        int(y) for y in business_projects().filter(leader=teacher)
         .values_list('start_date__year', flat=True).distinct()
         if y is not None
     )
     years.update(
-        int(y) for y in FundDetail.objects.filter(project__leader=teacher)
+        int(y) for y in business_funds().filter(project__leader=teacher)
         .values_list('year', flat=True).distinct()
         if y is not None
     )
@@ -47,7 +48,7 @@ def _h_index(citations):
 
 
 def teacher_research_metrics(teacher):
-    projects = Project.objects.filter(leader=teacher)
+    projects = business_projects().filter(leader=teacher)
     achievements = Achievement.objects.filter(author=teacher)
 
     citations = list(achievements.values_list('citation_count', flat=True))
@@ -55,12 +56,12 @@ def teacher_research_metrics(teacher):
     h_index = _h_index(citations)
 
     fund_total = (
-        FundDetail.objects.filter(project__leader=teacher)
+        business_funds().filter(project__leader=teacher)
         .aggregate(total=Sum('amount'))['total']
         or Decimal('0')
     )
 
-    cooperation_count = Cooperation.objects.filter(
+    cooperation_count = business_cooperations().filter(
         project__leader=teacher,
         is_demo=False,
     ).count()
@@ -87,7 +88,8 @@ def teacher_research_metrics(teacher):
                 growth_rate = round((last - first) / first * 100, 1)
 
     return {
-        'project_count': projects.count(),
+        'project_count': projects.count()+public_awards_for(teacher=teacher).exclude(project__in=projects).count(),
+        'public_award_count':public_awards_for(teacher=teacher).count(),
         'ongoing_projects': projects.filter(status='在研').count(),
         'fund_total': round(float(fund_total), 2),
         'achievements_count': achievements.count(),

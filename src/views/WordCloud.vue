@@ -222,7 +222,7 @@ const setChartRef = (el, key) => {
 }
 
 const getTagColor = (idx) => {
-  const colors = ['#00d4ff', '#a855f7', '#ff9500', '#4ecdc4', '#ffe66d']
+  const colors = ['#00d4ff', '#7b2cbf', '#faad14', '#52c41a', '#eb2f96']
   return colors[idx % colors.length]
 }
 
@@ -538,13 +538,13 @@ onUnmounted(() => {
 }
 .wordcloud-page {
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 20px;
+  gap: var(--zg-gap);
+  padding: 0;
   box-sizing: border-box;
-  background: linear-gradient(135deg, #080e20 0%, #0a1628 50%, #0d1f3c 100%);
+  background: transparent;
   position: relative;
   overflow: hidden;
 }
@@ -577,13 +577,13 @@ onUnmounted(() => {
 }
 
 .page-header h2 {
-  font-size: 28px;
+  font-size: var(--zg-page-title);
   color: #fff;
   margin: 0 0 8px 0;
   background: linear-gradient(135deg, #00d4ff, #a855f7, #ff9500);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 2px;
   text-shadow: 0 0 40px rgba(0, 212, 255, 0.2);
 }
@@ -599,7 +599,7 @@ onUnmounted(() => {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  gap: var(--zg-gap);
   min-height: 500px;
   position: relative;
   z-index: 1;
@@ -607,7 +607,7 @@ onUnmounted(() => {
 
 .galaxy-panel {
   background: rgba(0, 0, 0, 0.75);
-  border-radius: 16px;
+  border-radius: var(--zg-card-radius);
   border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
   position: relative;
@@ -704,7 +704,7 @@ onUnmounted(() => {
 
 .detail-panel {
   background: rgba(5, 10, 25, 0.95);
-  border-radius: 16px;
+  border-radius: var(--zg-card-radius);
   border: 1px solid rgba(0, 212, 255, 0.25);
   padding: 20px;
   margin-top: 10px;

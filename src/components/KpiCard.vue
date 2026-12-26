@@ -138,7 +138,7 @@ watch(() => props.value, (newVal) => {
 }
 
 .card-title {
-  font-size: 13px;
+  font-size: var(--zg-body);
   color: rgba(255, 255, 255, 0.65);
   font-weight: 500;
   letter-spacing: 0.5px;
@@ -149,9 +149,9 @@ watch(() => props.value, (newVal) => {
   display: inline-block;
   margin-left: 6px;
   padding: 0 5px;
-  font-size: 9px;
+  font-size: var(--zg-mini);
   font-weight: 400;
-  line-height: 15px;
+  line-height: 16px;
   border-radius: 7px;
   border: 1px solid currentColor;
   opacity: 0.9;
@@ -212,7 +212,7 @@ watch(() => props.value, (newVal) => {
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: var(--zg-mini);
   padding: 2px 8px;
   border-radius: 10px;
   flex-shrink: 0;

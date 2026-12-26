@@ -49,6 +49,14 @@
                 <span class="info-value">{{ userInfo?.username }}</span>
               </div>
               <div class="info-row">
+                <span class="info-label">真实姓名</span>
+                <span class="info-value">{{ userInfo?.realName || userInfo?.name }}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">工号 / 学号</span>
+                <span class="info-value">{{ userInfo?.studentId || '未登记' }}</span>
+              </div>
+              <div class="info-row">
                 <span class="info-label">所属部门</span>
                 <span class="info-value">{{ userInfo?.college }}</span>
               </div>
@@ -358,15 +366,16 @@ const changePassword = () => {
   }
 
   pwdSaving.value = true
-  // 模拟修改
-  setTimeout(() => {
-    pwdSaving.value = false
-    pwdSuccess.value = '密码修改成功！'
+  try {
+    authStore.changePassword({ current: pwdForm.value.current, next: pwdForm.value.newPwd })
+    pwdSuccess.value = '密码修改成功，已保存到本地账号数据库。'
     showToast('密码修改成功！', 'success')
-    setTimeout(() => {
-      showPwdDialog.value = false
-    }, 800)
-  }, 600)
+    setTimeout(() => { showPwdDialog.value = false }, 800)
+  } catch (error) {
+    pwdError.value = error.message || '密码修改失败'
+  } finally {
+    pwdSaving.value = false
+  }
 }
 
 // 粒子样式
@@ -409,7 +418,7 @@ watch(showPwdDialog, (val) => {
 /* ===== 全局 ===== */
 .profile-page {
   min-height: 100%;
-  background: #0a1f44;
+  background: transparent;
   position: relative;
   overflow-x: hidden;
 }

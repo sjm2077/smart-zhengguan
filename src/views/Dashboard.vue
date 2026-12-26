@@ -1291,14 +1291,13 @@ onUnmounted(() => {
 /* ==================== 全局基础 ==================== */
 .dashboard {
   width: 100%;
-  /* 父容器（Layout.main-content）已为固定底部导航预留 90px，这里只填满可见区域 */
+  /* 统一页面骨架：底色与内边距由 Layout 提供，页面内不再重复设置 */
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 0 16px 24px;
-  background: #0a1628;
-  overflow-y: auto;
+  gap: var(--zg-gap);
+  padding: 0;
+  background: transparent;
   overflow-x: hidden;
   animation: fadeIn 0.6s ease;
   transform-origin: center top;
@@ -1354,7 +1353,7 @@ onUnmounted(() => {
 }
 
 .title-name {
-  font-size: 15px;
+  font-size: var(--zg-card-title);
   font-weight: 600;
   color: #fff;
   letter-spacing: 1px;
@@ -1406,7 +1405,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--zg-card-radius);
   background: rgba(16, 32, 64, 0.6);
   border: 1px solid rgba(0, 212, 255, 0.25);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -1436,7 +1435,7 @@ onUnmounted(() => {
 }
 
 .card-title {
-  font-size: 15px;
+  font-size: var(--zg-card-title);
   color: #fff;
   font-weight: 600;
   margin: 0;
@@ -1448,7 +1447,7 @@ onUnmounted(() => {
   display: inline-block;
   margin-left: 6px;
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--zg-mini);
   font-weight: 400;
   line-height: 1.4;
   color: #faad14;
@@ -1569,13 +1568,13 @@ onUnmounted(() => {
 /* ==================== 响应式 ==================== */
 @media (max-width: 1600px) {
   .dashboard {
-    gap: 10px;
-    padding: 0 10px 20px;
+    gap: var(--zg-gap-inner);
+    padding: 0;
   }
   .kpi-section { gap: 10px; }
-  .main-section { gap: 10px; }
-  .cards-wrapper { gap: 10px; }
-  .bottom-cards { gap: 10px; }
+  .main-section { gap: var(--zg-gap-inner); }
+  .cards-wrapper { gap: var(--zg-gap-inner); }
+  .bottom-cards { gap: var(--zg-gap-inner); }
   .card-header { padding: 12px 12px 8px; }
   .chart-body { padding: 0 12px 12px; }
   .map-body { padding: 14px 16px 16px; }
@@ -1583,9 +1582,13 @@ onUnmounted(() => {
 
 @media (max-width: 1366px) {
   .dashboard { min-height: 100%; }
-  .card-title { font-size: 12px; }
-  .title-name { font-size: 14px; }
+  .card-title { font-size: var(--zg-body); }
+  .title-name { font-size: var(--zg-body); }
   .bottom-section { height: 220px; }
+}
+
+@media (max-width: 1400px) {
+  .kpi-section { grid-template-columns: repeat(3, 1fr); }
 }
 
 @media (max-width: 1200px) {
@@ -1593,7 +1596,7 @@ onUnmounted(() => {
     height: auto;
     min-height: auto;
     overflow: visible;
-    padding-bottom: 25px;
+    padding-bottom: 0;
   }
   .main-section { grid-template-columns: 1fr; height: auto; }
   .col-left, .col-right { display: block; }
